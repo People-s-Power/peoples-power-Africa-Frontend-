@@ -1,5 +1,5 @@
 import { UserAtom } from "atoms/UserAtom"
-import { Menu, Megaphone, X } from "lucide-react"
+import { Menu, X } from "lucide-react"
 import Link from "next/link"
 import React, { useState } from "react"
 import { useRecoilValue } from "recoil"
@@ -21,9 +21,7 @@ const SiteNav = (): JSX.Element => {
 			<nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3" aria-label="Main">
 				<Link href="/">
 					<a className="flex items-center gap-2 text-xl font-extrabold text-[#0B6E4F] no-underline hover:text-[#095a41]">
-						<span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B6E4F] text-white" aria-hidden="true">
-							<Megaphone size={20} />
-						</span>
+						<img src="/images/logo.svg" alt="" aria-hidden="true" width={40} height={40} className="h-10 w-10" />
 						People Power
 					</a>
 				</Link>
