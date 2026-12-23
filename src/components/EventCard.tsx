@@ -17,14 +17,22 @@ const EventCard = ({ event }: { event: any }): JSX.Element => {
     const author = useRecoilValue(UserAtom);
     const [open, setOpen] = useState(false)
     const handelClick = () => setOpen(!open)
-    const [interestedIn, setInterested] = useState(event.interested);
+    // event.interested / event.author can be null from the API, and `author`
+    // (the logged-in user) is null for visitors. Previously `author.id` and
+    // `event.interested.length` threw and crashed /events client-side.
+    const [interestedIn, setInterested] = useState<any[]>(Array.isArray(event?.interested) ? event.interested : []);
+    const attendees: any[] = Array.isArray(event?.interested) ? event.interested : [];
 
     const interested = async (event: any) => {
+        if (!author?.id) {
+            window.location.href = "/login?mode=login"
+            return
+        }
         try {
             const { data } = await axios.post(SERVER_URL + '/graphql', {
                 query: print(INTERESTED),
                 variables: {
-                    eventId: event._id,
+                    eventId: event?._id,
                     authorId: author.id,
                     authorImg: author.image,
                     name: author.name,
@@ -35,7 +43,7 @@ const EventCard = ({ event }: { event: any }): JSX.Element => {
             toast.success("Registered successfully")
         } catch (error) {
             console.log(error);
-            toast.warn("Oops an error occoured!")
+            toast.warn("Oops, an error occurred!")
         }
     }
 
@@ -43,36 +51,36 @@ const EventCard = ({ event }: { event: any }): JSX.Element => {
         <div className='lg:w-[48%] my-4'>
             <div className="flex justify-between my-3">
                 <div className='flex'>
-                    <img className="w-12 h-12 rounded-full" src={event.author.image} alt="" />
+                    <img className="w-12 h-12 rounded-full" src={event?.author?.image || "/images/logo.svg"} alt="" />
                     <div className="ml-2">
-                        <div className="text-base">{event.author.name} <span className="text-xs"> created this event</span></div>
+                        <div className="text-base">{event?.author?.name || "People Power member"} <span className="text-xs"> created this event</span></div>
                         <div className="text-xs">Following</div>
                     </div>
                 </div>
             </div>
             <div className=' rounded-md shadow-sm'>
-                <ImageCarousel image={event.asset} />
+                <ImageCarousel image={Array.isArray(event?.asset) ? event.asset : []} />
                 <div className='my-auto w-full p-4' >
-                    <div className='text-xl my-3'>{event.name}</div>
+                    <div className='text-xl my-3'>{event?.name}</div>
                     <div className='text-sm'>
-                        {event.startDate} {event.time}
+                        {event?.startDate || ""} {event?.time || ""}
                     </div>
-                    <div className='text-sm'>{event.type}</div>
+                    <div className='text-sm'>{event?.type}</div>
 
-                    {event.interested.length >= 2 ? <div className="flex my-6">
+                    {attendees.length >= 2 ? <div className="flex my-6">
                         <div className="flex">
-                            {event.interested.slice(0, 2).map((item, index) => (
-                                <img key={index} src={item.image} className="rounded-full w-10 h-10" alt="" />
+                            {attendees.slice(0, 2).map((item, index) => (
+                                <img key={index} src={item?.image} className="rounded-full w-10 h-10" alt="" />
                             ))}
                         </div>
                         <div className="text-sm ml-2">
-                            {event.interested[0]?.name} and {event.interested?.length} others are attending
+                            {attendees[0]?.name} and {attendees.length - 1} others are attending
                         </div>
                     </div> : null}
 
                     <div className="flex sm:mb-2">
                         {
-                            event.author._id === author.id ?
+                            author?.id && event?.author?._id === author.id ?
                                 <button onClick={() => handelClick()} className="bg-transparent text-sm flex justify-between w-44 my-4">View all attendees <img className="my-auto w-6 h-2" src="/images/btn-arrow.png" alt="" /></button> : <button onClick={() => interested(event)} className="p-3 bg-warning text-white w-72 rounded-md mr-8">
                                     Interested
                                 </button>
@@ -103,7 +111,7 @@ const EventCard = ({ event }: { event: any }): JSX.Element => {
                         <input type="text" onChange={(e) => { }} className="p-3 lg:w-96 w-full rounded-full  pl-10 mb-4 text-sm" placeholder="Search" />
                         {
                             interestedIn.length > 0 ?
-                                interestedIn.map((item, index) => (
+                                interestedIn.map((item: any, index) => (
                                     <div key={index} className='lg:flex w-full my-3 justify-between'>
                                         <div className="flex">
                                             <img src={item.image} className='rounded-full sm:my-auto w-20 h-20' alt="" />

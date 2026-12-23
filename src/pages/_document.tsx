@@ -39,9 +39,13 @@ export default class MyDocument extends Document {
 
 	render(): JSX.Element {
 		return (
-			<Html>
+			<Html lang="en">
 				<Head>
 					<link rel="stylesheet" href="/nprogress.css" />
+					<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+					<link rel="icon" href="/favicon.ico" sizes="any" />
+					<link rel="apple-touch-icon" href="/favicon.svg" />
+					<meta name="theme-color" content="#0B6E4F" />
 				</Head>
 				<body>
 					<Main />

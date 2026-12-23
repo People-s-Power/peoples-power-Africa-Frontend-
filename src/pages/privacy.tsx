@@ -1,30 +1,144 @@
-import FrontLayout from "layout/FrontLayout";
-import React, { Fragment } from "react";
-import Head from "next/head";
-import styled from "styled-components";
-// import { GetStaticProps, NextPage } from "next";
-// import { apolloStrapi } from "apollo";
-// import { gql } from "@apollo/client";
-// import ReactMarkdown from "react-markdown";
+import { LegalLayout, LegalSection, P, UL } from "components/legal/LegalLayout"
+import React from "react"
+import {
+	ADDRESS,
+	DPO_EMAIL,
+	DPO_NAME,
+	ENTITY_NAME,
+	PAYMENT_PROVIDER,
+	PHONE,
+	PRIVACY_EMAIL,
+	RETENTION_YEARS,
+} from "utils/siteConfig"
 
-const PrivacyPage = () => {
-	return (
-		<Fragment>
-			<Head>
-				<title>Privacy</title>
-			</Head>
-			<FrontLayout showFooter={false}>
+/* Launch pack Part C: Privacy Policy (draft), verbatim. Placeholders live in src/utils/siteConfig.ts. */
 
-				<Wrapper className="privacy-policy py-5">
-					<div className="container">
-						<iframe width="100%" height="3500" src="https://docs.google.com/document/d/e/2PACX-1vS9WeduCRmpPm5qsOAe_5cmr51I2nP1UJj7eHa9DjH9oyGBKjsPMrxrhkv2gSbESphBR6e-BllV0Vx8/pub?embedded=true"></iframe>
-					</div>
-				</Wrapper>
-			</FrontLayout>
-		</Fragment>
-	);
-};
+const PrivacyPage = (): JSX.Element => (
+	<LegalLayout
+		title="Privacy Policy"
+		description="How People Power collects, uses, shares and protects your personal data, and your rights under the Nigeria Data Protection Act 2023."
+		path="/privacy"
+		draftNote="[DRAFT: insert the legal entity name, RC number and address. Register with, and confirm the obligations under, the Nigeria Data Protection Commission. Confirm the section references against the Nigeria Data Protection Act 2023 before publishing.]"
+	>
+		<LegalSection id="who-we-are" heading="1. Who we are">
+			<P>
+				peoplespower.live (&quot;People Power&quot;, &quot;we&quot;, &quot;us&quot;) is operated by {ENTITY_NAME}, {ADDRESS}, Nigeria. We are
+				the data controller for personal data collected through the platform. Data Protection Officer: {DPO_NAME}, {DPO_EMAIL}.
+			</P>
+		</LegalSection>
 
-export default PrivacyPage;
+		<LegalSection id="what-we-collect" heading="2. What we collect">
+			<UL
+				items={[
+					<>
+						<strong>Account data:</strong> name, email address, phone number and password (stored encrypted).
+					</>,
+					<>
+						<strong>Complaint and petition data:</strong> your account of events, dates, places, the authorities or persons involved, and any
+						documents, photos, audio or video you upload.
+					</>,
+					<>
+						<strong>Sensitive personal data:</strong> complaints often reveal health, sex life, religious or political views, ethnicity, or
+						alleged criminal matters. We process this data only with your explicit consent, or where the law otherwise allows, and we protect
+						it with extra safeguards.
+					</>,
+					<>
+						<strong>Payment data:</strong> our payment processor ({PAYMENT_PROVIDER}) handles payments. We do not store full card details.
+					</>,
+					<>
+						<strong>Technical data:</strong> device, browser, IP address and usage logs, used for security and to improve the service.
+					</>,
+				]}
+			/>
+		</LegalSection>
 
-const Wrapper = styled.div``;
+		<LegalSection id="lawful-basis" heading="3. Why we use it, and our lawful basis">
+			<UL
+				items={[
+					"To create and manage your account (contract).",
+					"To prepare, submit and track your complaints and petitions, including sending them to the authority you choose (your consent and contract).",
+					"To let partner lawyers or advocates review your case, but only if you ask for it (your consent).",
+					"To keep the platform safe, prevent abuse and meet our legal obligations (legal obligation and legitimate interests).",
+					"To send updates and newsletters, but only if you opt in. You can withdraw at any time (consent).",
+				]}
+			/>
+		</LegalSection>
+
+		<LegalSection id="public-and-confidential" heading="4. Public and confidential petitions">
+			<P>
+				If you publish a petition, its title, text and your display name are public and can be shared. If you choose{" "}
+				<strong>confidential filing</strong>, your identity is hidden from the public and from the persons named. It is visible only to
+				authorised People Power staff and, where you agree, to the authority or the professional handling your case. Do not put your phone
+				number or address in the public text of a petition.
+			</P>
+		</LegalSection>
+
+		<LegalSection id="sharing" heading="5. Who we share data with">
+			<UL
+				items={[
+					<>
+						<strong>The authority you direct your complaint to</strong> (for example the National Human Rights Commission or the Public
+						Complaints Commission).
+					</>,
+					<>
+						<strong>Partner lawyers and advocates</strong>, but only for cases you ask to have reviewed. They are bound by confidentiality.
+					</>,
+					<>
+						<strong>Service providers</strong> (hosting, email, SMS and payments), under written data processing agreements.
+					</>,
+					<>
+						<strong>Law enforcement or courts</strong>, but only where the law requires it. We will resist requests that are not lawful and,
+						where the law permits, tell you about them.
+					</>,
+				]}
+			/>
+			<P>We never sell your personal data.</P>
+		</LegalSection>
+
+		<LegalSection id="international-transfers" heading="6. International transfers">
+			<P>
+				Some of our service providers store data outside Nigeria. We transfer data only where the Nigeria Data Protection Act 2023 allows it,
+				for example to a country with adequate protection or under appropriate contractual safeguards.
+			</P>
+		</LegalSection>
+
+		<LegalSection id="retention" heading="7. How long we keep it">
+			<P>
+				We keep account data while your account is active. We keep complaint records for {RETENTION_YEARS} years after a case is closed, for
+				follow-up and accountability, unless you ask us to delete them earlier and the law allows it. Anonymised statistics may be kept
+				indefinitely.
+			</P>
+		</LegalSection>
+
+		<LegalSection id="your-rights" heading="8. Your rights">
+			<P>
+				You can ask to access, correct or delete your data, to restrict or object to its use, to withdraw consent, or to receive your data in a
+				portable format. Write to {DPO_EMAIL}. If you are not satisfied with our response, you may complain to the Nigeria Data Protection
+				Commission.
+			</P>
+		</LegalSection>
+
+		<LegalSection id="security" heading="9. Security">
+			<P>
+				We use encryption in transit and at rest, role-based access control, and access logs for staff who handle confidential cases. If a
+				personal data breach is likely to put your rights at risk, we will notify the Nigeria Data Protection Commission within the time the law
+				requires, and tell you without undue delay.
+			</P>
+		</LegalSection>
+
+		<LegalSection id="children" heading="10. Children">
+			<P>
+				You must be 18 or older to open an account. A parent, guardian or recognised organisation may file a complaint on behalf of a child. We
+				apply extra protection to information about children and never publish their identities.
+			</P>
+		</LegalSection>
+
+		<LegalSection id="changes-and-contact" heading="11. Changes and contact">
+			<P>
+				We will post any changes here and tell you about significant ones. Contact: {PRIVACY_EMAIL}, {ADDRESS}, {PHONE}.
+			</P>
+		</LegalSection>
+	</LegalLayout>
+)
+
+export default PrivacyPage

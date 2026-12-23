@@ -112,9 +112,15 @@ const SwipeToSlide = () => {
 									</span>
 								)}
 								<div className="text-white absolute -top-36 p-2 w-11/12">
-									<strong className="d-block text-capitalize">{camp?.title.substring(0, 80)}</strong>
+									<strong
+										className="text-capitalize"
+										title={camp?.title}
+										style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+									>
+										{camp?.title}
+									</strong>
 									<small className="mt-10 pt-0 break-all">
-										<span className="text-xs">{camp?.excerpt.substring(0, 100)}
+										<span className="text-xs">{camp?.excerpt?.substring(0, 100)}
 											<button type="button" className="text-xs text-warning" onClick={() => {
 												setShowModal(true)
 												setPosition(i)

@@ -64,13 +64,13 @@ const authGuard = (
 				console.log(error?.message);
 
 				if (ctx?.res) {
-					ctx.res.writeHead(307, { Location: "/?mode=login" });
+					ctx.res.writeHead(307, { Location: "/login?mode=login" });
 					ctx.res.end();
 				}
 			}
 		} else {
 			if (ctx?.res) {
-				ctx.res.writeHead(307, { Location: "/?mode=login" });
+				ctx.res.writeHead(307, { Location: "/login?mode=login" });
 				ctx.res.end();
 			}
 		}

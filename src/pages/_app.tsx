@@ -25,6 +25,7 @@ import { getIP } from "utils"
 import Cookies from "js-cookie"
 import Script from "next/script"
 import { GoogleOAuthProvider } from "@react-oauth/google"
+import SEO from "components/SEO"
 
 import TimeAgo from "javascript-time-ago"
 
@@ -71,16 +72,12 @@ function MyApp({ Component, pageProps }: AppProps): JSX.Element {
 		<Fragment>
 			<Head>
 				<meta charSet="utf-8" />
-				<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1.0"></meta>
-				<meta name="keywords" content="human right, activist, campaign, Nigeria" />
-				<title>{`People Power`}</title>
-				{/* 				<link rel="icon" type="image/png" href="/images/logo.png"/> */}
-				<meta
-					name="description"
-					content="People Power is a web-based technology and innovative platform that provides a space for individuals to voice their personal or social issues and connect with experts who can offer relevant solutions. The platform creates a forum where people can freely discuss their concerns and feel heard."
-				/>
+				<meta key="viewport" name="viewport" content="width=device-width, initial-scale=1" />
+				<meta name="keywords" content="human rights, petition, complaint, activist, campaign, Nigeria" />
 				<Script src="../scripts/wisernotify.js"></Script>
 			</Head>
+			{/* Site-wide default title/description/Open Graph tags; pages override via <SEO /> */}
+			<SEO />
 			<ApolloProvider client={client}>
 				<ThemeProvider theme={theme}>
 					<RecoilRoot>

@@ -23,15 +23,15 @@ const LoginPage = (): JSX.Element => {
 					<div className="d-flex flex-column justify-content-end">
 						<h2 className="text-secondary fw-bold">Sign In</h2>
 						<p className="m-0 mb-3 fs-5">
-							Don't have an account
-							<Link href="/?mode=signup">
+							Don't have an account?{" "}
+							<Link href="/login?mode=signup">
 								<a className="text-warning fw-bold c-hand ms-2">create one</a>
 							</Link>
 						</p>
 					</div>
-					<p className="fs-5 mb-3">Sign in with your social media accounts for easy syncing and more secure privacy.</p>
+					<p className="fs-5 mb-3">Welcome back. Log in to track your petitions.</p>
 					<LoginComp onSuccess={(data) => ((window.location.href = `/feeds`), localStorage.setItem("page", user?.id))} />
-					<Link href="/?mode=forgot password">
+					<Link href="/login?mode=forgot password">
 						<a className="text-decoration-none text-center d-block">Forgot Password</a>
 					</Link>
 				</div>

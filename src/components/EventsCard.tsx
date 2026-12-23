@@ -57,7 +57,7 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 			// toast.success(data[0].message)
 		} catch (error) {
 			console.log(error.response)
-			toast.warn("Oops an error occoured!")
+			toast.warn("Oops, an error occurred!")
 		}
 	}
 	const share = async () => {

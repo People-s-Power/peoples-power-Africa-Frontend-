@@ -17,7 +17,6 @@ const FrontLayout: React.FC<IProps> = ({
 	showHeader,
 	msg
 }: IProps): JSX.Element => {
-	const text = `People Power`
 	const [show, setShow] = useState(msg)
 
 	useEffect(() => {
@@ -28,7 +27,6 @@ const FrontLayout: React.FC<IProps> = ({
 
 	return (
 		<Fragment>
-			<title>{text}</title>
 			<div className="front">
 				<ChatWidget />
 				{showHeader === false ? null : <HeaderComp />}

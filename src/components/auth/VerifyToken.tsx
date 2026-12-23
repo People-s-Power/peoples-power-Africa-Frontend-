@@ -19,7 +19,7 @@ const VerifyToken = (): JSX.Element => {
 			toast(
 				"Your account has been verified. Continue to login with your password",
 			);
-			router.push("/");
+			router.push("/login?mode=login");
 			// router.push(`/?mode=change password&&id=${data}`);
 			setLoading(false);
 		} catch (error) {

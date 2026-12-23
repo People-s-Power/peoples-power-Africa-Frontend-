@@ -21,7 +21,15 @@ html {
 	@media screen and (min-width: 768px) {
 		font-size: 16px;
 	}
+
 	color: #000;
+}
+
+// The rule above sets color on every element, which breaks colour inheritance
+// inside SVG icons (lucide paths use stroke="currentColor"). Restore it.
+:where(svg.lucide),
+svg.lucide * {
+	color: inherit;
 }
 
 aside::-webkit-scrollbar {

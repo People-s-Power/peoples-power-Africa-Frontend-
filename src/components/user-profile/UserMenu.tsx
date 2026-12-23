@@ -14,7 +14,7 @@ const UserMenu = (): JSX.Element => {
 	const logout = async () => {
 		Cookies.remove(TOKEN_NAME);
 		Cookies.remove("user_id");
-		router.push(`/`)
+		router.push(`/login?mode=login`)
 		localStorage.clear()
 	};
 

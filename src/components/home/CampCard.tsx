@@ -18,7 +18,7 @@ const CampaignCard = ({ camp }: { camp: any }): JSX.Element => {
 			<a className="text-decoration-none link-dark">
 				{/* <img src={camp?.asset[0]} className="card-image h-52 w-full" alt={camp?.title} /> */}
 				{
-					camp?.asset[0]?.type === 'image' ? <img className="card-image h-52 w-full object-cover" src={camp?.asset[0].url} alt="" />
+					camp?.asset?.[0]?.type === 'image' ? <img className="card-image h-52 w-full object-cover" src={camp?.asset?.[0]?.url} alt="" />
 						: <video
 							src={camp?.asset[0]?.url}
 							autoPlay muted
@@ -28,12 +28,14 @@ const CampaignCard = ({ camp }: { camp: any }): JSX.Element => {
 						</video>
 				}
 				<div className="card-body p-3">
-					<p className="card-title fs-5 fw-bold text-[#4F4F4F] capitalize">
-						{camp?.title?.length > 30
-							? `${camp?.title?.slice(0, 30)}...`
-							: camp?.title}
+					<p
+						className="card-title fs-5 fw-bold text-[#4F4F4F] capitalize"
+						title={camp?.title}
+						style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+					>
+						{camp?.title}
 					</p>
-					<p className="card-text break-all text-[#666666] my-2">{camp?.body.substring(0, 230)}</p>
+					<p className="card-text break-words text-[#666666] my-2">{(camp?.excerpt || camp?.body || "").substring(0, 230)}</p>
 					<Link href={`/campaigns/${camp?.slug}`}>
 						<button className="text-warning text-xs">Read More</button>
 					</Link>

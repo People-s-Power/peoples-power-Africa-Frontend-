@@ -81,7 +81,7 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 		})
 		// .then((error) => {
 		//     console.log(error);
-		//     toast.warn("Oops an error occoured!")
+		//     toast.warn("Oops, an error occurred!")
 		// })
 	}
 

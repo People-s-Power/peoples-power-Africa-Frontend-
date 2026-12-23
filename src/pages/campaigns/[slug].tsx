@@ -142,18 +142,19 @@ const SingleCampaignPage = ({ repo, }: InferGetServerSidePropsType<typeof getSer
 	return (
 		<Fragment>
 			<Head>
-				<title>Petition || {repo.title}</title>
+				<title key="title">{`Petition || ${repo?.title || ""}`}</title>
 
-				<meta property="og:type" content="website" />
-				<meta property="og:title" content={repo.title || repo.body || repo.caption || repo.name} />
-				<meta property="og:description" content={repo.body} />
-				<meta property="og:image" content={repo.asset[0].url} />
-				<meta property="og:url" content={`https://peoplespower.live/campaigns/${repo.slug}`} />
-				<meta property="og:site_name" content={repo.title || repo.body || repo.caption || repo.name} />
+				<meta key="og:type" property="og:type" content="website" />
+				<meta key="og:title" property="og:title" content={repo?.title || repo?.body || repo?.caption || repo?.name} />
+				<meta key="description" name="description" content={(repo?.excerpt || repo?.body || "").slice(0, 300)} />
+				<meta key="og:description" property="og:description" content={repo?.body} />
+				<meta key="og:image" property="og:image" content={repo?.asset?.[0]?.url || "https://peoplespower.live/og-image.png"} />
+				<meta key="og:url" property="og:url" content={`https://peoplespower.live/campaigns/${repo?.slug}`} />
+				<meta key="og:site_name" property="og:site_name" content="People Power" />
 
-				<meta name="twitter:title" content={repo.title || repo.body || repo.caption || repo.name} />
-				<meta name="twitter:description" content={repo.body} />
-				<meta name="twitter:image" content={repo.asset[0].url} />
+				<meta key="twitter:title" name="twitter:title" content={repo?.title || repo?.body || repo?.caption || repo?.name} />
+				<meta key="twitter:description" name="twitter:description" content={repo?.body} />
+				<meta key="twitter:image" name="twitter:image" content={repo?.asset?.[0]?.url || "https://peoplespower.live/og-image.png"} />
 
 			</Head>
 			<FrontLayout showFooter={false}>

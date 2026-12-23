@@ -40,7 +40,7 @@ const create = () => {
             router.push(`/user?page=${user.id}`);
         } catch (error) {
             console.log(error);
-            toast.warn("Oops and error occoured");
+            toast.warn("Oops, an error occurred");
             setLoading(false);
         }
     };

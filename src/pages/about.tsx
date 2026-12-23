@@ -1,5 +1,6 @@
 import FrontLayout from "layout/FrontLayout";
-import Head from "next/head";
+import SEO from "components/SEO";
+import { JOIN_TEAM_URL } from "utils/siteConfig";
 import React, { Fragment } from "react";
 // import ReactMarkdown from "react-markdown";
 
@@ -7,9 +8,11 @@ import React, { Fragment } from "react";
 const AboutPage = () => {
 	return (
 		<Fragment>
-			<Head>
-				<title>About</title>
-			</Head>
+			<SEO
+				title="About"
+				description="People Power is a civic technology platform from People Power Africa that helps people turn complaints about rights abuses and public-service failures into formal, tracked petitions."
+				path="/about"
+			/>
 			<FrontLayout showFooter={false}>
 
 				<div className="about-wrap">
@@ -17,23 +20,20 @@ const AboutPage = () => {
 						<div className="container _who-we-are mb-4">
 							<h1 className="text-secondary  fs-1 fw-bold">Who we are</h1>
 
-							{/* <iframe  width="100%" height="900" src="https://docs.google.com/document/d/e/2PACX-1vRx89kPjOl5zLjSUopJKxZocFUoVbBS1DwOhUSC_Hu1lPTZkU1lYUt3MFp8AVyX-PqzIvlsYEk4l-pY/pub?embedded=true"></iframe> */}
-							People Power is a web-based technology and innovative platform that provides a space for individuals to voice their personal or social issues and connect with experts who can offer relevant solutions. The platform creates a forum where people can freely discuss their concerns and feel heard.
-							One of the main benefits of People Power is that it is open to anyone, regardless of their geographical location or financial background. This means that even those who lack easy access to professional help or cannot afford expensive therapy can still receive guidance from experts on the platform. People Power offers a more affordable and accessible solution to people seeking the advice of experts.
-
-							<br />
-							<br />
-							To ensure that those seeking solutions are matched with experts who have the appropriate skills and experience, People Power employs a rigorous vetting process. All experts who are listed on the platform have been carefully screened and verified, giving users peace of mind knowing that they are receiving advice from reputable professionals.
-
-							<br />
-							<br />
-							People Power also offers prompt and convenient communication with experts. Users can submit their queries to experts 24/7, and the experts will respond to them as quickly as possible. This ensures that individuals do not have to wait for extended periods before receiving feedback or advice.
-
-							<br />
-							<br />
-							In conclusion, People Power is an excellent platform for personal and social solutions, providing a revolutionary approach to connecting with experts. With People Power, individuals can receive advice and solutions to their problems, regardless of their location or financial background, with a focus on privacy and convenience. The platform has the potential to help countless people work through their issues and achieve a better quality of life.
-							<br />
-
+							<p className="text-base leading-relaxed mb-3">
+								People Power is a civic technology platform from People Power Africa. It helps ordinary people speak up about human-rights abuses
+								and public-service failures and turn their complaints into formal, tracked petitions.
+							</p>
+							<p className="text-base leading-relaxed mb-3">
+								Most rights violations in Africa go unreported. People don&apos;t know where to go, fear reprisals, or believe nothing will change.
+								We make filing simple, safe and visible. Every petition gets a reference number, is directed to the responsible authority, and is
+								followed up until there is a response.
+							</p>
+							<p className="text-base leading-relaxed mb-3">
+								We work with lawyers, advocates and partner organisations who give their time to review serious cases. People Power does not
+								replace a lawyer or a court, and we cannot promise any particular outcome. What we promise is that your complaint will be properly
+								written, properly sent, and properly followed up.
+							</p>
 						</div>
 					</div>
 					{/* ---------------------------------------------- */}
@@ -56,8 +56,7 @@ const AboutPage = () => {
 												We Inspire
 											</p>
 											<p className="card-text text-center ">
-												We inspire people to cause a change in their local
-												communities by influencing policy makers.
+												We help communities influence the decisions that affect them.
 											</p>
 										</div>
 									</div>
@@ -78,10 +77,7 @@ const AboutPage = () => {
 												We Campaign
 											</p>
 											<p className="card-text text-center ">
-												We encourage one or group to launch a campaign for the
-												change they want be it Social policy, Government
-												policies, Environment, Empowerment, Health, Criminal
-												justice and of course Human Right.
+												We help individuals and groups run petitions on human rights, social policy, the environment, health, criminal justice and more.
 											</p>
 										</div>
 									</div>
@@ -102,8 +98,7 @@ const AboutPage = () => {
 												We Advocate
 											</p>
 											<p className="card-text text-center ">
-												With our Human Right gladiators we defend people whose
-												fundamental rights have been infringed.
+												With our partner lawyers and rights advocates, we stand with people whose fundamental rights have been violated.
 											</p>
 										</div>
 									</div>
@@ -180,7 +175,7 @@ const AboutPage = () => {
 
 											As a virtual Assistant, you are also to help organizations grow their followers and supporters through active campaigns and digital marketing.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -209,7 +204,7 @@ const AboutPage = () => {
 
 											As a virtual Assistant, you are also to help organizations grow their followers and supporters through active campaigns and digital marketing.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -238,7 +233,7 @@ const AboutPage = () => {
 
 											As a virtual Assistant, you are also to help organizations grow their followers and supporters through active campaigns and digital marketing.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -267,7 +262,7 @@ const AboutPage = () => {
 
 											As a virtual Assistant, you are also to help organizations grow their followers and supporters through active campaigns and digital marketing.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -296,7 +291,7 @@ const AboutPage = () => {
 
 											As a virtual Assistant, you are also to help organizations grow their followers and supporters through active campaigns and digital marketing.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -321,9 +316,9 @@ const AboutPage = () => {
 											Apply to work with us as a Rights Advocate.
 										</h4>
 										<p className="mb-4">
-											lorem
+											Volunteer your time to support people whose rights have been violated and help review serious cases. Tell us about your experience and availability.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -345,12 +340,12 @@ const AboutPage = () => {
 								<div className="container">
 									<div className="w-75">
 										<h4 className="mb-3 p-0 text-muted fw-bold">
-											Apply to work with us as a Lawyers.
+											Apply to work with us as a Lawyer.
 										</h4>
 										<p className="mb-4">
-											lorem
+											Give your time to review serious cases for people who cannot afford legal help. Tell us about your practice area and availability.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
@@ -379,7 +374,7 @@ const AboutPage = () => {
 
 											As a virtual Assistant, you are also to help organizations grow their followers and supporters through active campaigns and digital marketing.
 										</p>
-										<a href="https://team.experthubllc.com/form/dtvp9l" target="_blank">
+										<a href={JOIN_TEAM_URL}>
 											<button className="btn btn-warning text-white px-4 py-2 rounded-pill fw-bold">
 												Apply Now
 											</button>
