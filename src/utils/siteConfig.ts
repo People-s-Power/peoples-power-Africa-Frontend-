@@ -15,7 +15,7 @@ export const ORG_NAME = "People Power Africa"
 
 export const DEFAULT_TITLE = "People Power – Speak. File. Be Heard."
 export const DEFAULT_DESCRIPTION =
-	"Your rights were violated, so put it on record. People Power helps you file your complaint in minutes, sends it to the authority that must respond, and tracks it until you get an answer."
+	"Your rights were violated, so put it on record. People Power helps you write your petition in minutes, share it widely, and gather the support you need to be heard by those in power."
 export const OG_IMAGE = `${SITE_URL}/og-image.png`
 
 /** Legal entity operating the platform (Privacy Policy section 1). */
