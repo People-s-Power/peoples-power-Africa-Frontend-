@@ -30,13 +30,7 @@ const authGuard = (
 
 		console.log(children)
 
-		useQuery(MY_CAMPAIGN, {
-			client: apollo,
-			onCompleted: (data) => {
-				setCampaign(data.myCampaign);
-			},
-			onError: (err) => console.log(err),
-		});
+		// (The old "myCampaign" query no longer exists on the server; pages load their own campaigns.)
 		return <WrappedComponent {...props}>{children}</WrappedComponent>;
 	};
 
@@ -64,13 +58,13 @@ const authGuard = (
 				console.log(error?.message);
 
 				if (ctx?.res) {
-					ctx.res.writeHead(307, { Location: "/login?mode=login" });
+					ctx.res.writeHead(307, { Location: "/?mode=login" });
 					ctx.res.end();
 				}
 			}
 		} else {
 			if (ctx?.res) {
-				ctx.res.writeHead(307, { Location: "/login?mode=login" });
+				ctx.res.writeHead(307, { Location: "/?mode=login" });
 				ctx.res.end();
 			}
 		}

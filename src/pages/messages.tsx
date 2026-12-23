@@ -63,6 +63,7 @@ const messages = () => {
 
 	useQuery(GET_ORGANIZATIONS, {
 		variables: { ID: user?.id },
+		skip: !(user?.id),
 		client: apollo,
 		onCompleted: (data) => {
 			// console.log(data.getUserOrganizations)
@@ -75,6 +76,7 @@ const messages = () => {
 
 	const { refetch } = useQuery(GET_ORGANIZATION, {
 		variables: { ID: orgId },
+		skip: !(orgId),
 		client: apollo,
 		onCompleted: (data) => {
 			setOrgs([...orgs, data.getOrganzation])
@@ -97,17 +99,19 @@ const messages = () => {
 		}
 	}
 	const getSingle = () => {
-		try {
-			axios.get(`/user/single/${user?.id}`).then(function (response) {
-				// console.log(response.data.user.orgOperating)
-				response.data.user.orgOperating.map((operating: any) => {
-					setOrgId(operating)
-					refetch()
-				})
+		// Load the organisations this user runs (skips the call until the user is known).
+		const uid = user?.id || user?.userId
+		if (!uid) return
+		axios.get(`/user/single/${uid}`).then(function (response) {
+			const ids = response.data?.user?.orgOperating || []
+			ids.forEach((operating: any) => {
+				apollo.query({ query: GET_ORGANIZATION, variables: { ID: operating } }).then(({ data }) => {
+					const org = data?.getOrganzation
+					if (!org) return
+					setOrgs((prev: any) => [...(prev || []).filter((o: any) => (o?._id || o?.id) !== (org._id || org.id)), org])
+				}).catch(() => {})
 			})
-		} catch (error) {
-			console.log(error)
-		}
+		}).catch(() => {})
 	}
 
 	const sendFile = (id) => {
@@ -157,7 +161,7 @@ const messages = () => {
 	}, [user, socket])
 
 	const getDm = () => {
-		if (socket.connected) {
+		if (true) { // socket.io queues the request until the connection is up
 			socket.emit("get_dms", active?.id || active?._id, (response) => {
 				setMessages(response.reverse())
 				console.log(response)

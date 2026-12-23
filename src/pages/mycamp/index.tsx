@@ -80,6 +80,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 
 	useQuery(GET_ORGANIZATION, {
 		variables: { ID: query.page },
+		skip: !(query.page),
 		client: apollo,
 		onCompleted: (data) => {
 			console.log(data.getOrganzation.operators)
@@ -108,6 +109,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(MY_ADVERTS, {
 		client: apollo,
 		variables: { authorId: query.page || author?.id },
+		skip: !(query.page || author?.id),
 		onCompleted: (data) => {
 			// console.log(data)
 			setAdverts(data.myAdverts)
@@ -118,6 +120,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(MY_PETITION, {
 		client: apollo,
 		variables: { authorId: query.page || author?.id },
+		skip: !(query.page || author?.id),
 		onCompleted: (data) => {
 			// console.log(data)
 			setPetition(data.myPetition)
@@ -130,6 +133,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(MY_VICTORIES, {
 		client: apollo,
 		variables: { authorId: query.page || author?.id },
+		skip: !(query.page || author?.id),
 		onCompleted: (data) => {
 			// console.log(data)
 			setVictories(data.myVictories)
@@ -140,6 +144,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(MY_EVENT, {
 		client: apollo,
 		variables: { authorId: query.page || author?.id },
+		skip: !(query.page || author?.id),
 		onCompleted: (data) => {
 			// console.log(data)
 			setEvents(data.authorEvents)
@@ -150,6 +155,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(GET_TASKS, {
 		client: apollo,
 		variables: { orgId: query.page, page: 1, limit: 100 },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			console.log(data)
 			setTasks(data.tasks.tasks)
@@ -160,6 +166,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(ACTIVITIES, {
 		client: apollo,
 		variables: { page: 1, limit: 100, orgId: query.page },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			setActivities(data.getOrgActivities.activities)
 			// setEvents(data.authorEvents)
@@ -170,6 +177,7 @@ const MyCamp: NextPage = (): JSX.Element => {
 	useQuery(GET_USER_POSTS, {
 		client: apollo,
 		variables: { authorId: query.page || author?.id },
+		skip: !(query.page || author?.id),
 		onCompleted: (data) => {
 			// console.log(data)
 			setPost(data.myPosts)

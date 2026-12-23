@@ -82,26 +82,27 @@ const Header = (): JSX.Element => {
 		const route = window.location.pathname
 
 		if (token === undefined && user === null) {
-			if (route === "/about" || route.includes("/campaigns") || route.includes("Advert") || route.includes("Victory") || route.includes("Post") || route.includes("Event") || route.includes("Update") || route === "/events" || route === "/contact" || route === "/home" || route === "/" || route === "/login" || route === "/privacy" || route === "/terms" || route === "/petition-rules") {
+			if (route === "/about" || route.includes("/campaigns") || route.includes("Advert") || route.includes("Victory") || route.includes("Post") || route.includes("Event") || route.includes("Update") || route === "/events" || route === "/contact" || route === "/home") {
 				console.log(true)
 			} else {
-				// Logged-out visitors on member-only pages go to the public landing page.
-				window.location.href = "/"
+				window.location.href = "/home"
 			}
 		}
 	}, [])
 
 	useEffect(() => {
-		if (socket.connected) {
+		if (!user?.id) return
+		const load = () =>
 			socket.emit("notifications", {
 				userId: user?.id,
 				page: 1,
 				limit: 80
 			}, (response) => {
-				// console.log(response)
-				setCount(response.unReadCount)
+				setCount(response?.unReadCount || 0)
 			})
-		}
+		if (socket.connected) load()
+		else socket.once("connect", load)
+		return () => { socket.off("connect", load) }
 	}, [user])
 
 	useEffect(() => {
@@ -236,11 +237,11 @@ const Header = (): JSX.Element => {
 							url.searchParams.set("u_refer", Cookies.get("__ed_KEY") as string)
 							window.open(url.toString(), "__blank")
 						}}>
-							<a className="nav-link">Human Rights Action</a>
+							<a className="nav-link">Human Right Action</a>
 						</li>}
 						<li className="nav-item">
 							{!user ? (
-								<Link href="/login?mode=signup">
+								<Link href="/">
 									<button className="p-2 font-black px-5 mt-2 join rounded-pill bg-warning text-white">
 										Join
 									</button>
@@ -323,7 +324,7 @@ const Header = (): JSX.Element => {
 							}}
 						>
 							<div className="bg-transparent my-2 flex justify-between">
-								<div className="my-auto  w-1/2">Human Rights Action</div>
+								<div className="my-auto  w-1/2">Human Right Action</div>
 								{/* <div className="text-center cursor-pointer">
 										<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
 										<div className="text-xs"> add </div>
@@ -346,7 +347,7 @@ const Header = (): JSX.Element => {
 						</Dropdown>
 					</div>
 					{!user ? (
-						<Link href="/login?mode=signup">
+						<Link href="/">
 							<button className="btn px-5 join rounded-pill bg-warning text-white font-weight-bold">
 								Join
 							</button>

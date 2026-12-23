@@ -47,7 +47,7 @@ const update = () => {
         { value: "human right awareness", label: "Human right awareness" },
         { value: "social policy", label: "Social Policy" },
         { value: "criminal justice", label: "Criminal Justice" },
-        { value: "human right action", label: "Human Rights Action" },
+        { value: "human right action", label: "Human Right Action" },
         { value: "environment", label: "Environment" },
         { value: "health", label: "Health" },
         { value: "disability", label: "Disability" },
@@ -59,6 +59,7 @@ const update = () => {
 
     useQuery(GET_ORGANIZATION, {
         variables: { ID: query.page },
+        skip: !(query.page),
         client: apollo,
         onCompleted: (data) => {
             console.log(data.getOrganzation)
@@ -109,7 +110,7 @@ const update = () => {
             router.push(`/org?page=${query.page}`);
         } catch (error) {
             console.log(error);
-            toast.warn("Oops, an error occurred");
+            toast.warn("Oops and error occoured");
             setLoading(false);
         }
     };
