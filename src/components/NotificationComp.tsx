@@ -46,7 +46,7 @@ const NotificationComp = ({ item }: { item: any }) => {
 			toast.success("Registered successfully")
 		} catch (error) {
 			console.log(error)
-			toast.warn("Oops an error occoured!")
+			toast.warn("Oops, an error occurred!")
 		}
 	}
 	return (

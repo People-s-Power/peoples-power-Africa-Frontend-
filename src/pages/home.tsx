@@ -26,6 +26,7 @@ import { useQuery } from "@apollo/client"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import { GET_ACTIVE_PETITION, GET_PETITION } from "apollo/queries/petitionQuery"
+import { dedupePetitions } from "utils/dedupe"
 
 // import { ICampaign, Strapi_Testimony } from "types/Applicant.types"
 
@@ -37,7 +38,7 @@ const HomePage = () => {
 		client: apollo,
 		onCompleted: (data) => {
 			console.log(data)
-			setCamp(data.getPetitions)
+			setCamp(dedupePetitions(data?.getPetitions))
 		},
 		onError: (err) => console.log(err),
 	})
@@ -83,15 +84,15 @@ const HomePage = () => {
 							</h1>
 							<p className="mb-5 fs-16">
 								There are so much to talk about: Social policy, Government
-								decisions, Politics, Environment, Empowerment, Development, Crime, Human Right etc.
+								decisions, Politics, Environment, Empowerment, Development, Crime, Human Rights etc.
 							</p>
 							<div
 								className="btn-holder d-flex flex-wrap"
 								style={{ gap: "1rem" }}
 							>
-								<Link href="/auth?mode=signup">
+								<Link href="/login?mode=signup">
 									<a className="btn btn-warning btn-lg rounded-pill px-4 py-2 text-light font-weight-bolder fs-20 ">
-										Start Pettion
+										Start a Petition
 									</a>
 								</Link>
 								<Link href="/about">
@@ -125,7 +126,7 @@ const HomePage = () => {
 								What are your personal and Social Complaints? People Power is your no. 1 platform for personal and social solution. Post your Complaint for people to get in touch and have your issues resolved.
 							</p>
 							<div className="btn-holder d-flex flex-wrap" style={{ gap: "1rem" }}>
-								<Link href="/?mode=signup">
+								<Link href="/login?mode=signup">
 									<a className="btn btn-warning btn-lg rounded-pill text-xs px-4 py-2 text-light font-weight-bolder fs-20 ">Start Petition</a>
 								</Link>
 								<Link href="/about">
@@ -158,14 +159,14 @@ const HomePage = () => {
 					<div className=" container">
 						<div className="lg:w-1/2 mx-auto text-center sm:p-3 py-8">
 							<h3 className="lg:text-3xl text-xl text-[#00401C]">Start a Petition</h3>
-							<p className="text-[#00401C] text-base my-2">Starting a Petition allows others to know about the challenges you are facing and offers them the opportunity to take action and ensure your campaign is resolved speedily. </p>
+							<p className="text-[#00401C] text-base my-2">Starting a Petition lets others know about the challenges you are facing and gives them the opportunity to sign, share and add pressure on decision-makers.</p>
 						</div>
 						<div>
 							<div className="flex justify-between flex-wrap">
-								{campaigns?.length >= 1 ? campaigns?.slice(0, 4).map((camp, i) => <CampCard camp={camp} key={i} />) : <div></div>}
+								{campaigns?.length >= 1 ? campaigns?.slice(0, 4).map((camp: any, i) => <CampCard camp={camp} key={camp?._id || camp?.slug || i} />) : <div></div>}
 							</div>
 							<div className="lg:block hidden lg:w-[40%] mx-auto flex py-8 justify-between">
-								<Link href="/?mode=signup">
+								<Link href="/login?mode=signup">
 									<a className="btn btn-warning btn-lg rounded-pill px-4  text-xs py-2 text-light font-weight-bolder fs-20 ">Start a Petition</a>
 								</Link>
 								<Link href="/campaigns">
@@ -181,11 +182,9 @@ const HomePage = () => {
 							<img src="/images/camp9.svg" className="lg:w-5/6 w-full mx-auto" alt="" />
 						</div>
 						<div className="lg:w-1/2 my-auto lg:p-0 p-5">
-							<div className="lg:text-3xl text-xl font-bold">Subscribe for our Human Right Applications and Proceedings</div>
+							<div className="lg:text-3xl text-xl font-bold">Need more help? Go Premium.</div>
 							<div className="text-lg">
-								Our Human Right Application is built and automated to address all forms of human right abuse and with thousands of our Human Right Lawyers and
-								Social Skilled workers across the globe, you can now be able to influence policy makers and compel those in power to respect human right and
-								administer justice through Human Right Proceedings.
+								Get your petition reviewed by a qualified professional, follow-up letters sent on your behalf, and SMS updates on every step.
 							</div>
 						</div>
 					</div>
@@ -200,7 +199,7 @@ const HomePage = () => {
 							<div className="lg:block hidden">
 								<TeamSlide />
 							</div>
-							<Link href="/?mode=login">
+							<Link href="/login?mode=login">
 								<button className="p-3 rounded-full text-warning border border-warning">Hire a Virtual Assistant</button>
 							</Link>
 						</div>
@@ -218,7 +217,7 @@ const HomePage = () => {
 					<div className="lg:px-20 text-center">
 						<div className="lg:w-[60%] mx-auto text-center"><TeamSlide />
 						</div>
-						<Link href="/?mode=login">
+						<Link href="/login?mode=login">
 							<button className="p-3 rounded-full sm:w-40 text-warning border border-warning">Create</button>
 						</Link>
 					</div>
@@ -310,8 +309,8 @@ const secondRowContent = [
 	// },
 	{
 		img: "donor.svg",
-		text1: "Suscribe",
-		text2: "Human Right Application",
+		text1: "Subscribe",
+		text2: "Human Rights Application",
 		link: "",
 	},
 	{

@@ -23,7 +23,7 @@ const ImageCarousel = ({ image }: { image: any }) => {
         <div className="grid grid-flow-col auto-cols-auto grid-flow-row auto-rows-auto gap-1">
           {
             image?.slice(0, 3).map((image, index) =>
-              image.type === 'image' ?
+              !image ? null : image.type === 'image' ?
                 <img key={index} onClick={() => openImageViewer(index)} className="w-full cursor-pointer h-80 rounded-md object-cover" src={image.url} alt="" />
                 : image.type === 'video' ? <video key={index} onClick={() => openImageViewer(index)} autoPlay controls muted loop className="w-full h-80 object-cover rounded-md">
                   <source src={image.url} type="video/mp4" />

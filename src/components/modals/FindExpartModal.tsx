@@ -87,7 +87,7 @@ Start your Complaint…`)
 		{ value: "human right awareness", label: "Human right awareness" },
 		{ value: "social policy", label: "Social Policy" },
 		{ value: "criminal justice", label: "Criminal Justice" },
-		{ value: "human right action", label: "Human Right Action" },
+		{ value: "human right action", label: "Human Rights Action" },
 		{ value: "environment", label: "Environment" },
 		{ value: "health", label: "Health" },
 		{ value: "disability", label: "Disability" },

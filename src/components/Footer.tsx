@@ -44,12 +44,12 @@ const Footer: React.FC = () => {
 							{/* <li className="mb-4 fs-4 fw-bold">About us</li> */}
 							<li className="text-[#666666]">
 								<strong>{`People Power`}</strong> is a web-based technology for those
-								facing Social injustice and Human Right abuse. It is created
+								facing Social injustice and Human Rights abuse. It is created
 								to inspire people to cause a change in their local
 								communities. The forum enables one or group to launch a
 								campaign for the change they want be it Social policy,
 								Government policies, Environment, Empowerment, Health,
-								Criminal justice and of course Human Right. <br />
+								Criminal justice and of course Human Rights. <br />
 								<Link href="/about">
 									<a className="text-center ">Learn More</a>
 								</Link>
@@ -60,12 +60,22 @@ const Footer: React.FC = () => {
 							<li className="mb-4 fs-4 fw-bold">Quick Links </li>
 							<li className="nav-item ">
 								<Link href="/terms">
-									<a className="nav-link">Terms and conditions</a>
+									<a className="nav-link">Terms of Use</a>
 								</Link>
 							</li>
 							<li className="nav-item ">
 								<Link href="/privacy">
 									<a className="nav-link">Privacy Policy</a>
+								</Link>
+							</li>
+							<li className="nav-item ">
+								<Link href="/petition-rules">
+									<a className="nav-link">Petition Rules</a>
+								</Link>
+							</li>
+							<li className="nav-item ">
+								<Link href="/contact">
+									<a className="nav-link">Contact</a>
 								</Link>
 							</li>
 							<li className="nav-item">
@@ -120,7 +130,7 @@ const Footer: React.FC = () => {
 
 				<div className="copyright py-4 d-flex flex-wrap text-light justify-content-center">
 					<Link href="/terms">
-						<a>Terms and condition &nbsp;</a>
+						<a>Terms of Use &nbsp;</a>
 					</Link>
 					|
 					<Link href="/privacy">

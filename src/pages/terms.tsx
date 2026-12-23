@@ -1,32 +1,21 @@
-import React, { Fragment } from "react";
-import FrontLayout from "layout/FrontLayout";
-import Head from "next/head";
-import { GetStaticProps, NextPage } from "next";
-import { apolloStrapi } from "apollo";
-import gql from "graphql-tag";
-import ReactMarkdown from "react-markdown";
+import { LegalLayout } from "components/legal/LegalLayout"
+import { TERMS_DRAFT_NOTE, TermsSection1, TermsSection2, PetitionRulesSections, TermsSections6to9 } from "components/legal/TermsContent"
+import React from "react"
 
-// interface IProps {
-// 	terms: {
-// 		body: string;
-// 	};
-// }
-const TermsAndConditionPage = () => {
+/* Launch pack Part D: Terms of Use and Petition Rules (draft), all sections. */
 
-	return (
-		<Fragment>
-			<Head>
-				<title>Terms And Conditions</title>
-			</Head>
-					<FrontLayout showFooter={false}>
+const TermsPage = (): JSX.Element => (
+	<LegalLayout
+		title="Terms of Use"
+		description="The terms for using People Power, including the Petition Rules, moderation, right of reply, paid plans and liability."
+		path="/terms"
+		draftNote={TERMS_DRAFT_NOTE}
+	>
+		<TermsSection1 />
+		<TermsSection2 />
+		<PetitionRulesSections />
+		<TermsSections6to9 />
+	</LegalLayout>
+)
 
-				<div className="text-center py-4">
-					{/* <ReactMarkdown>{terms?.body}</ReactMarkdown> */}
-					<iframe width="100%" height="3500" src="https://docs.google.com/document/d/e/2PACX-1vSZxnjx1NPklNew0-ytqATLRRZBl97ei6RQ_QgopAERLYPDAPABdJrm50U0hePA7F5T7vJ5PJdqlyNZ/pub?embedded=true"></iframe>
-				</div>
-			</FrontLayout>
-		</Fragment>
-	);
-};
-
-export default TermsAndConditionPage;
+export default TermsPage

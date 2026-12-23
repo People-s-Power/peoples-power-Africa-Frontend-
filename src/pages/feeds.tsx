@@ -307,7 +307,7 @@ const HomePage = () => {
 								</div>
 								{/* <a href="https://teamapp-6jfl6.ondigitalocean.app/" target="_blank">
 									<div className="flex justify-between my-2">
-										<div className="text-sm my-auto">Human Right Action</div>
+										<div className="text-sm my-auto">Human Rights Action</div>
 										<div onClick={() => { }} className="text-center cursor-pointer">
 											<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
 											<span className="text-xs text-center">start</span>
@@ -540,7 +540,7 @@ function Follow({ user, getUsers, setUsers }: { user: any, getUsers: () => void,
 		} catch (error) {
 			console.log(error, "follow error")
 			setLoading(false)
-			toast.warn("Oops an error occoured!")
+			toast.warn("Oops, an error occurred!")
 		}
 	}
 	return (

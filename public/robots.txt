@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /messages
+Disallow: /mycamp
+Disallow: /addadmin
+Disallow: /manageadmins
+Disallow: /api
+
+Sitemap: https://peoplespower.live/sitemap.xml

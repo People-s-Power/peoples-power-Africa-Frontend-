@@ -82,10 +82,11 @@ const Header = (): JSX.Element => {
 		const route = window.location.pathname
 
 		if (token === undefined && user === null) {
-			if (route === "/about" || route.includes("/campaigns") || route.includes("Advert") || route.includes("Victory") || route.includes("Post") || route.includes("Event") || route.includes("Update") || route === "/events" || route === "/contact" || route === "/home") {
+			if (route === "/about" || route.includes("/campaigns") || route.includes("Advert") || route.includes("Victory") || route.includes("Post") || route.includes("Event") || route.includes("Update") || route === "/events" || route === "/contact" || route === "/home" || route === "/" || route === "/login" || route === "/privacy" || route === "/terms" || route === "/petition-rules") {
 				console.log(true)
 			} else {
-				window.location.href = "/home"
+				// Logged-out visitors on member-only pages go to the public landing page.
+				window.location.href = "/"
 			}
 		}
 	}, [])
@@ -235,11 +236,11 @@ const Header = (): JSX.Element => {
 							url.searchParams.set("u_refer", Cookies.get("__ed_KEY") as string)
 							window.open(url.toString(), "__blank")
 						}}>
-							<a className="nav-link">Human Right Action</a>
+							<a className="nav-link">Human Rights Action</a>
 						</li>}
 						<li className="nav-item">
 							{!user ? (
-								<Link href="/">
+								<Link href="/login?mode=signup">
 									<button className="p-2 font-black px-5 mt-2 join rounded-pill bg-warning text-white">
 										Join
 									</button>
@@ -322,7 +323,7 @@ const Header = (): JSX.Element => {
 							}}
 						>
 							<div className="bg-transparent my-2 flex justify-between">
-								<div className="my-auto  w-1/2">Human Right Action</div>
+								<div className="my-auto  w-1/2">Human Rights Action</div>
 								{/* <div className="text-center cursor-pointer">
 										<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
 										<div className="text-xs"> add </div>
@@ -345,7 +346,7 @@ const Header = (): JSX.Element => {
 						</Dropdown>
 					</div>
 					{!user ? (
-						<Link href="/">
+						<Link href="/login?mode=signup">
 							<button className="btn px-5 join rounded-pill bg-warning text-white font-weight-bold">
 								Join
 							</button>

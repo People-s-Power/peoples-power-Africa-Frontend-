@@ -66,7 +66,7 @@ const Manageadmin = () => {
 			setOpen(false)
 			location.reload()
 		} catch (error) {
-			toast.warn("Oops an error occoured")
+			toast.warn("Oops, an error occurred")
 		} finally {
 			setLoading(false)
 		}
@@ -90,7 +90,7 @@ const Manageadmin = () => {
 			toast.success("Admin Deleted Successfully!")
 			setAdmins((prev) => prev.filter((u) => u.id != sing))
 		} catch (error) {
-			toast.warn("Oops an error occoured")
+			toast.warn("Oops, an error occurred")
 		}
 	}
 

@@ -50,7 +50,7 @@ const report = () => {
 		} catch (error) {
 			console.log(error)
 			setLoading(false)
-			toast.warn("Oops an error occoured")
+			toast.warn("Oops, an error occurred")
 		}
 	}
 	const getValue = (e: any) => {
@@ -62,7 +62,7 @@ const report = () => {
 			<div>
 				<div className="font-bold uppercase text-3xl text-center p-4">Report violation</div>
 				<div className="text-lg mx-8">
-					Campaigns or comments can be rreported if they are in breach of our userguide, terms and condition and privacy policies.
+					Campaigns or comments can be reported if they are in breach of our user guide, Terms of Use and Privacy Policy.
 				</div>
 				<div className="mx-10 my-4">
 					<form onSubmit={handleSubmit}>

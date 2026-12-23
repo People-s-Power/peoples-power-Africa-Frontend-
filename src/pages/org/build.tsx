@@ -163,7 +163,7 @@ function Buildprofile(): React.ReactElement {
 			router.push(`/org?page=${query.page}`)
 		} catch (error) {
 			console.log(error)
-			toast.warn("Oops and error occoured")
+			toast.warn("Oops, an error occurred")
 		}
 	}
 

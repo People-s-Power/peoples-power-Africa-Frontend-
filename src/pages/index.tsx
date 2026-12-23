@@ -1,79 +1,259 @@
-import React from "react";
-import axios from "axios";
-import ChangePassword from "components/auth/ChangePassword";
-import ForgotPassword from "components/auth/ForgotPassword";
-import Login from "components/auth/login/Login";
-import Signup from "components/auth/signup/Signup";
-import VerifyToken from "components/auth/VerifyToken";
-import AuthLayout from "layout/AuthLayout";
-import { GetServerSideProps } from "next";
-import { useRouter } from "next/router";
+import { UserAtom } from "atoms/UserAtom"
+import SEO from "components/SEO"
+import SiteFooter from "components/site/SiteFooter"
+import SiteNav from "components/site/SiteNav"
+import {
+	ArrowRight,
+	Building2,
+	CheckCircle2,
+	ClipboardList,
+	FileText,
+	HandCoins,
+	HeartHandshake,
+	Home,
+	Landmark,
+	Leaf,
+	LockKeyhole,
+	MessageSquareText,
+	ShieldAlert,
+	ShieldCheck,
+	Star,
+	Users,
+} from "lucide-react"
+import { GetServerSideProps } from "next"
+import Link from "next/link"
+import React from "react"
+import { useRecoilValue } from "recoil"
+import { CREATE_PETITION_ROUTE, DEFAULT_DESCRIPTION, DEFAULT_TITLE, ORGANISATIONS_CONTACT_URL, SIGNUP_ROUTE } from "utils/siteConfig"
 
-enum QueryOptions {
-	VERIFY_TOKEN = "verify token",
-	FORGOT_PASSWORD = "forgot password",
-	CHANGE_PASSWORD = "change password",
-	LOGIN = "login",
-	SIGNUP = "signup",
+/*
+ * Public marketing landing page (launch pack, Part B "Homepage").
+ * The previous auth page that lived here is now src/pages/login.tsx.
+ *
+ * Impact counter: intentionally not rendered. The backend exposes no endpoint
+ * with real totals for "Petitions filed / Sent to authorities / Responses
+ * received / Resolved", and the launch pack says to show real numbers only.
+ */
+
+const steps = [
+	{
+		icon: MessageSquareText,
+		title: "Tell us what happened.",
+		text: "Answer a few simple questions, in English or Pidgin, on your phone.",
+	},
+	{
+		icon: FileText,
+		title: "We prepare your petition.",
+		text: "Our guided form turns your story into a clear, formal petition, and tells you which authority is responsible.",
+	},
+	{
+		icon: ClipboardList,
+		title: "Submit and track.",
+		text: "Get a reference number and follow every step, from \u201cReceived\u201d to \u201cResolved\u201d. We send reminders when authorities go quiet.",
+	},
+]
+
+const fileTypes = [
+	{ icon: ShieldAlert, text: "Police harassment, extortion or unlawful detention" },
+	{ icon: HeartHandshake, text: "Widows\u2019 and inheritance rights" },
+	{ icon: Home, text: "Land grabbing and forced eviction" },
+	{ icon: ShieldCheck, text: "Domestic and gender-based violence" },
+	{ icon: HandCoins, text: "Unpaid salaries, pensions and wrongful dismissal" },
+	{ icon: Leaf, text: "Environmental pollution and community harm" },
+	{ icon: Landmark, text: "Failures of public services: schools, hospitals, electricity, roads" },
+]
+
+const LandingPage = (): JSX.Element => {
+	const user = useRecoilValue(UserAtom)
+	const fileHref = user ? CREATE_PETITION_ROUTE : SIGNUP_ROUTE
+
+	return (
+		<>
+			<SEO title={DEFAULT_TITLE} description={DEFAULT_DESCRIPTION} path="/" />
+			<div className="min-h-screen bg-white text-gray-900">
+				<a
+					href="#main"
+					className="absolute left-2 top-2 z-50 -translate-y-20 rounded bg-white px-3 py-2 text-base font-semibold text-[#0B6E4F] focus:translate-y-0"
+				>
+					Skip to content
+				</a>
+				<SiteNav />
+
+				<main id="main">
+					{/* Hero */}
+					<section className="bg-gradient-to-b from-[#0B6E4F] to-[#095a41] text-white">
+						<div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+							<div className="max-w-3xl">
+								<h1 className="m-0 text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
+									Speak. File. Be Heard.
+								</h1>
+								<p className="mb-0 mt-5 text-lg leading-relaxed text-white/90 md:text-xl">
+									Your rights were violated, so put it on record. People Power helps you file your complaint in minutes, sends it to the
+									authority that must respond, and tracks it until you get an answer.
+								</p>
+								<div className="mt-8 flex flex-col gap-3 md:flex-row">
+									<Link href={fileHref}>
+										<a className="inline-flex items-center justify-center gap-2 rounded-full bg-[#F4A300] px-7 py-4 text-lg font-bold text-gray-900 no-underline shadow-lg hover:bg-[#ffb31a] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
+											File a Complaint – it&apos;s free <ArrowRight size={20} aria-hidden="true" />
+										</a>
+									</Link>
+									<Link href="/campaigns">
+										<a className="inline-flex items-center justify-center rounded-full border-2 border-white px-7 py-4 text-lg font-bold text-white no-underline hover:bg-white hover:text-[#0B6E4F] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
+											Sign a Petition
+										</a>
+									</Link>
+								</div>
+								<p className="mb-0 mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-white/90">
+									<span className="text-white">Free to file</span>
+									<span className="text-[#F4A300]" aria-hidden="true">·</span>
+									<span className="text-white">Confidential option</span>
+									<span className="text-[#F4A300]" aria-hidden="true">·</span>
+									<span className="text-white">Every petition gets a reference number</span>
+								</p>
+							</div>
+						</div>
+					</section>
+
+					{/* How it works */}
+					<section id="how-it-works" className="scroll-mt-20 bg-white py-16">
+						<div className="mx-auto max-w-6xl px-4">
+							<h2 className="m-0 text-3xl font-extrabold text-gray-900 md:text-4xl">How it works</h2>
+							<ol className="mb-0 mt-8 grid list-none gap-6 p-0 md:grid-cols-3">
+								{steps.map((s, i) => (
+									<li key={s.title} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+										<div className="flex items-center gap-3">
+											<span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0B6E4F] text-lg font-bold text-white">
+												{i + 1}
+											</span>
+											<s.icon className="text-[#0B6E4F]" size={28} aria-hidden="true" />
+										</div>
+										<h3 className="mb-0 mt-4 text-xl font-bold text-gray-900">{s.title}</h3>
+										<p className="mb-0 mt-2 text-base leading-relaxed text-gray-700">{s.text}</p>
+									</li>
+								))}
+							</ol>
+						</div>
+					</section>
+
+					{/* What you can file */}
+					<section className="bg-[#F3F8F5] py-16">
+						<div className="mx-auto max-w-6xl px-4">
+							<h2 className="m-0 text-3xl font-extrabold text-gray-900 md:text-4xl">What you can file</h2>
+							<ul className="mb-0 mt-8 grid list-none gap-4 p-0 md:grid-cols-2 lg:grid-cols-3">
+								{fileTypes.map((f) => (
+									<li key={f.text} className="flex items-start gap-3 rounded-xl bg-white p-5 shadow-sm">
+										<f.icon className="mt-0.5 shrink-0 text-[#0B6E4F]" size={24} aria-hidden="true" />
+										<span className="text-base font-medium text-gray-800">{f.text}</span>
+									</li>
+								))}
+							</ul>
+						</div>
+					</section>
+
+					{/* Safety + Stronger together */}
+					<section className="bg-white py-16">
+						<div className="mx-auto grid max-w-6xl gap-8 px-4 md:grid-cols-2">
+							<div className="rounded-2xl border-l-4 border-[#0B6E4F] bg-[#F3F8F5] p-8">
+								<LockKeyhole className="text-[#0B6E4F]" size={32} aria-hidden="true" />
+								<h2 className="mb-0 mt-4 text-2xl font-extrabold text-gray-900 md:text-3xl">Your safety comes first</h2>
+								<p className="mb-0 mt-3 text-base leading-relaxed text-gray-700 md:text-lg">
+									File openly, or confidentially. If you choose confidential filing, your name is never shown publicly. Your information is
+									protected under the Nigeria Data Protection Act 2023, and we never sell your data.
+								</p>
+							</div>
+							<div className="rounded-2xl border-l-4 border-[#F4A300] bg-[#FFF8E6] p-8">
+								<Users className="text-[#a86f00]" size={32} aria-hidden="true" />
+								<h2 className="mb-0 mt-4 text-2xl font-extrabold text-gray-900 md:text-3xl">Stronger together</h2>
+								<p className="mb-0 mt-3 text-base leading-relaxed text-gray-700 md:text-lg">
+									One voice can be ignored. A thousand signatures are hard to ignore. Start a community petition, gather signatures, and put
+									collective pressure on decision-makers.
+								</p>
+								<Link href="/campaigns">
+									<a className="mt-5 inline-flex items-center gap-2 text-base font-bold text-[#0B6E4F] no-underline hover:underline">
+										Browse petitions <ArrowRight size={18} aria-hidden="true" />
+									</a>
+								</Link>
+							</div>
+						</div>
+					</section>
+
+					{/* Premium */}
+					<section id="premium" className="scroll-mt-20 bg-[#0B6E4F] py-16 text-white">
+						<div className="mx-auto max-w-6xl px-4 md:flex md:items-center md:justify-between md:gap-10">
+							<div className="max-w-3xl">
+								<Star className="text-[#F4A300]" size={32} aria-hidden="true" />
+								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-white md:text-4xl">Need more help? Go Premium.</h2>
+								<p className="mb-0 mt-3 text-base leading-relaxed text-white/90 md:text-lg">
+									Get your petition reviewed by a qualified professional, follow-up letters sent on your behalf, and SMS updates on every step.
+								</p>
+							</div>
+							<Link href={user ? "/wallet" : SIGNUP_ROUTE}>
+								<a className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#F4A300] px-7 py-4 text-lg font-bold text-gray-900 no-underline hover:bg-[#ffb31a] md:mt-0">
+									See plans <ArrowRight size={20} aria-hidden="true" />
+								</a>
+							</Link>
+						</div>
+					</section>
+
+					{/* Organisations */}
+					<section id="organisations" className="scroll-mt-20 bg-white py-16">
+						<div className="mx-auto max-w-6xl px-4 md:flex md:items-center md:justify-between md:gap-10">
+							<div className="max-w-3xl">
+								<Building2 className="text-[#0B6E4F]" size={32} aria-hidden="true" />
+								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-gray-900 md:text-4xl">For organisations</h2>
+								<p className="mb-0 mt-3 text-base leading-relaxed text-gray-700 md:text-lg">
+									NGOs, law clinics, faith groups, unions and community associations: manage your members&apos; complaints in one dashboard, file
+									in bulk, and download impact reports.
+								</p>
+							</div>
+							<Link href={ORGANISATIONS_CONTACT_URL}>
+								<a className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-[#0B6E4F] px-7 py-4 text-lg font-bold text-[#0B6E4F] no-underline hover:bg-[#0B6E4F] hover:text-white md:mt-0">
+									Talk to us <ArrowRight size={20} aria-hidden="true" />
+								</a>
+							</Link>
+						</div>
+					</section>
+
+					{/* Closing banner */}
+					<section className="bg-[#F4A300] py-14">
+						<div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 md:flex-row md:items-center md:justify-between">
+							<p className="m-0 text-2xl font-extrabold text-gray-900 md:text-3xl">
+								Don&apos;t suffer in silence. Justice starts with a record.
+							</p>
+							<Link href={fileHref}>
+								<a className="inline-flex items-center gap-2 rounded-full bg-[#0B6E4F] px-7 py-4 text-lg font-bold text-white no-underline hover:bg-[#095a41]">
+									<CheckCircle2 size={20} aria-hidden="true" /> File a Complaint
+								</a>
+							</Link>
+						</div>
+					</section>
+				</main>
+
+				<SiteFooter />
+			</div>
+		</>
+	)
 }
 
-const AuthPage = (): JSX.Element => {
-	const { query } = useRouter();
+export default LandingPage
 
-	const mode = query?.mode || "login";
-	if (typeof window !== 'undefined') {
-		localStorage.clear()
-	}
-	return (
-		<AuthLayout>
-			<>
-				{mode === QueryOptions.LOGIN && <Login />}
-				{mode === QueryOptions.SIGNUP && <Signup />}
-				{mode === QueryOptions.FORGOT_PASSWORD && <ForgotPassword />}
-				{mode === QueryOptions.VERIFY_TOKEN && <VerifyToken />}
-				{mode === QueryOptions.CHANGE_PASSWORD && <ChangePassword />}
-			</>
-		</AuthLayout>
-	);
-};
-
-export default AuthPage;
-
+/**
+ * Backward compatibility: "/" used to be the auth page. Old emailed links such
+ * as /?mode=verify%20token&token=... or /?mode=signup must keep working, so
+ * redirect any request carrying ?mode= or ?token= to /login with the same query.
+ */
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
-	try {
-		const mode = ctx?.query?.mode;
-		const token = ctx?.query?.token;
-
-		if (mode === QueryOptions.VERIFY_TOKEN) {
-			const { data } = await axios.post("/auth/verify-token", token);
-			const id = data || null;
-
-			if (data) {
-				return {
-					redirect: {
-						permanent: false,
-						destination: "/?mode=login",
-					},
-				};
-			}
-			return {
-				props: {
-					auth: id,
-				},
-			};
-		} else {
-			return {
-				props: {
-					auth: null,
-				},
-			};
-		}
-	} catch (error) {
-		console.log(error);
+	const query = ctx?.query || {}
+	if (query.mode !== undefined || query.token !== undefined) {
+		const resolved = ctx.resolvedUrl || ""
+		const idx = resolved.indexOf("?")
+		const search = idx >= 0 ? resolved.slice(idx) : ""
 		return {
-			props: {
-				auth: null,
+			redirect: {
+				permanent: false,
+				destination: `/login${search}`,
 			},
-		};
+		}
 	}
-};
+	return { props: {} }
+}

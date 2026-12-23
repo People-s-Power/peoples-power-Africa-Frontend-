@@ -24,7 +24,7 @@ const ChangePassword = (): JSX.Element => {
 			});
 			toast.success("Password changed !");
 			setLoading(true);
-			window.location.href = "/?mode=login";
+			window.location.href = "/login?mode=login";
 		} catch (error) {
 			const e = error as any;
 			console.log({ error });

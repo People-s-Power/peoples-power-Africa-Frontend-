@@ -11,6 +11,8 @@ import { useRouter } from 'next/router'
 import CampaignSlider from "../../components/camp-slider/Slider"
 // import { ApolloProvider } from "@apollo/client";
 import { useQuery } from "@apollo/client";
+import { dedupePetitions } from "utils/dedupe";
+import SEO from "components/SEO";
 
 
 const CampaignPage: () => JSX.Element = () => {
@@ -22,8 +24,9 @@ const CampaignPage: () => JSX.Element = () => {
 		client: apollo,
 		onCompleted: (data) => {
 			console.log(data)
-			setCamp(data.getPetitions)
-			setQueryCampaigns(data.getPetitions)
+			const unique = dedupePetitions<ICampaign>(data?.getPetitions)
+			setCamp(unique)
+			setQueryCampaigns(unique)
 		},
 		onError: (err) => console.log(err),
 	});
@@ -38,7 +41,7 @@ const CampaignPage: () => JSX.Element = () => {
 			cate: 'All'
 		},
 		{
-			title: 'Human Right',
+			title: 'Human Rights',
 			cate: 'Human Right awareness'
 		},
 		{
@@ -101,12 +104,12 @@ const CampaignPage: () => JSX.Element = () => {
 				<FrontLayout showFooter={false}>
 
 			<Wrapper>
+				<SEO title="Petitions" description="Browse petitions on People Power and endorse the ones you'd like to support." path="/campaigns" />
 				<div className="explore py-5 animate__animated animate__fadeIn">
 					<div className="container">
 						<h1 className="ex-title mb-3 fw-bold fs-3">Explore Campaign</h1>
 						<p className="">
-							Browse and join hundred others endorse a campaign you’d like to
-							support.
+							Browse petitions and endorse the ones you&apos;d like to support.
 						</p>
 						<div className="ex-bar d-flex">
 							<div className="ex-input d-flex mb-3">
@@ -136,14 +139,14 @@ const CampaignPage: () => JSX.Element = () => {
 						</div>
 						{/* <CampaignSlider /> */}
 						<div className="flex justify-between flex-wrap">
-							{queryCampaigns
+							{(queryCampaigns || [])
 								.filter((camp) =>
 									camp.title
 										?.toLocaleLowerCase()
 										.includes(searchTerm.toLocaleLowerCase()),
 								)
 								.map((campaign, i) => (
-									<CampaignCard key={i} camp={campaign} />
+									<CampaignCard key={(campaign as any)?._id || campaign?.slug || i} camp={campaign} />
 								))}
 						</div>
 

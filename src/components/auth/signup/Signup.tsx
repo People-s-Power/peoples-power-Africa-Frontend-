@@ -19,15 +19,14 @@ const RegisterComp = (): JSX.Element => {
 			<div className="d-flex flex-column justify-content-end">
 				<h2 className="text-secondary fw-bold">Sign Up</h2>
 				<p className="m-0 mb-3 fs-5">
-					Already have an account
-					<Link href="/">
+					Already have an account?{" "}
+					<Link href="/login?mode=login">
 						<a className="text-warning fw-bold c-hand ms-2">Log In </a>
 					</Link>
 				</p>
 			</div>
 			<p className="fs-5 mb-3">
-				Sign up with your social media accounts for easy syncing and more secure
-				privacy.
+				Create your free account. File complaints, sign petitions and track responses, all in one place.
 			</p>
 			<div className="lg:w-1/2 mx-auto">
 				<h4 className="text-center">Sign Up</h4>
@@ -37,7 +36,7 @@ const RegisterComp = (): JSX.Element => {
 				</div>
 				<SignupCom text="Sign up" onSucess={(d) => console.log(d)} />
 			</div>
-			<Link href="/?mode=login">
+			<Link href="/login?mode=login">
 				<a className="text-decoration-none text-center d-block">
 					Login instead
 				</a>
@@ -64,6 +63,11 @@ export const SignupCom = ({
 		name: "",
 	});
 	const [passwordShown, setPasswordShown] = useState(false);
+	// Optional marketing consent, unticked by default (launch pack Part B).
+	// TODO: send `marketingOptIn` to the backend once /auth/register is confirmed
+	// to accept it; it is deliberately NOT added to the register payload yet so
+	// signup cannot break on an unknown field.
+	const [marketingOptIn, setMarketingOptIn] = useState(false);
 	const togglePassword = () => {
 		setPasswordShown(!passwordShown);
 	};
@@ -158,9 +162,28 @@ export const SignupCom = ({
 						required
 					/>
 				</div> */}
-				<div className="mb-3 flex">
-					<input className="mr-3 mt-3" type="checkbox" required />
-					<label className="p-1" htmlFor="">I have read and accept <Link href="/privacy">the terms and condition and privacy policy</Link> </label>
+				<div className="mb-2 flex items-start">
+					<input id="signup-terms" className="mr-3 mt-2" type="checkbox" required />
+					<label className="p-1" htmlFor="signup-terms">
+						I agree to the{" "}
+						<a href="/terms" target="_blank" rel="noopener noreferrer" className="text-warning fw-bold">Terms of Use</a>{" "}
+						and{" "}
+						<a href="/petition-rules" target="_blank" rel="noopener noreferrer" className="text-warning fw-bold">Petition Rules</a>,
+						and I have read the{" "}
+						<a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-warning fw-bold">Privacy Policy</a>
+					</label>
+				</div>
+				<div className="mb-3 flex items-start">
+					<input
+						id="signup-marketing"
+						className="mr-3 mt-2"
+						type="checkbox"
+						checked={marketingOptIn}
+						onChange={(e) => setMarketingOptIn(e.target.checked)}
+					/>
+					<label className="p-1" htmlFor="signup-marketing">
+						Send me updates about petitions and campaigns by email/SMS
+					</label>
 				</div>
 				<button
 					disabled={loading}

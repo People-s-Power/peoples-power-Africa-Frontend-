@@ -315,7 +315,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							<Dropdown.Item onClick={() => setCategory("Human right awareness")}>Human right awareness</Dropdown.Item>
 							<Dropdown.Item onClick={() => setCategory("Social Policy")}>Social Policy</Dropdown.Item>
 							<Dropdown.Item onClick={() => setCategory("Criminal Justice")}>Criminal Justice</Dropdown.Item>
-							<Dropdown.Item onClick={() => setCategory("Human Right Action")}>Human Right Action</Dropdown.Item>
+							<Dropdown.Item onClick={() => setCategory("Human Right Action")}>Human Rights Action</Dropdown.Item>
 							<Dropdown.Item onClick={() => setCategory("Development")}>Development</Dropdown.Item>
 							<Dropdown.Item onClick={() => setCategory("Environment")}>Environment</Dropdown.Item>
 							<Dropdown.Item onClick={() => setCategory("Health")}>Health</Dropdown.Item>

@@ -130,7 +130,7 @@ const Wallet = () => {
 									<button onClick={() => setWithdraw(true)} className="py-2 px-6 my-6  rounded-md bg-white">
 										Withdraw funds
 									</button>
-									<p className="text-white text-sm">Request for fund Withdrawal directly to your bank account and recieve funds in minutes</p>
+									<p className="text-white text-sm">Request for fund Withdrawal directly to your bank account and receive funds in minutes</p>
 								</div>
 							</div>
 						</div>

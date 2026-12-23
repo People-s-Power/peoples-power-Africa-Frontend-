@@ -32,7 +32,7 @@ const create = () => {
 		// { value: "coaching and mentoring", label: "Coaching and mentoring" },
 		// { value: "health", label: "Health" },
 		// { value: "leadership development", label: "Leadership development" },
-		{ value: "law", label: "Human Right Lawyer" },
+		{ value: "law", label: "Human Rights Lawyer" },
 		// { value: "information technology", label: "Information technology" },
 		// { value: "others", label: "Others" },
 	]
@@ -40,7 +40,7 @@ const create = () => {
 		{ value: "human right awareness", label: "Human right awareness" },
 		{ value: "social policy", label: "Social Policy" },
 		{ value: "criminal justice", label: "Criminal Justice" },
-		{ value: "human right action", label: "Human Right Action" },
+		{ value: "human right action", label: "Human Rights Action" },
 		{ value: "environment", label: "Environment" },
 		{ value: "health", label: "Health" },
 		{ value: "disability", label: "Disability" },
@@ -71,7 +71,7 @@ const create = () => {
 			router.push(`/org/build?page=${data.data.createOrg._id}`)
 		} catch (error) {
 			console.log(error)
-			toast.warn("Oops and error occoured")
+			toast.warn("Oops, an error occurred")
 			setLoading(false)
 		}
 	}

@@ -110,7 +110,7 @@ const Addadmin = () => {
 			// toast.success("Profession added successfully!")
 			// location.reload()
 		} catch (error) {
-			toast.warn("Oops an error occoured")
+			toast.warn("Oops, an error occurred")
 		} finally {
 			setLoading(false)
 		}
