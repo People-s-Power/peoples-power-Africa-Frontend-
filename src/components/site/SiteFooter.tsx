@@ -17,7 +17,10 @@ const SiteFooter = (): JSX.Element => {
 	return (
 		<footer className="bg-[#073b2b] text-white">
 			<div className="mx-auto max-w-6xl px-4 py-10">
-				<p className="mt-0 mb-6 text-xl font-extrabold text-white">People Power</p>
+				<p className="mt-0 mb-6 flex items-center gap-3 text-xl font-extrabold text-white">
+					<img src="/images/logo.svg" alt="" aria-hidden="true" width={44} height={44} className="h-11 w-11" />
+					People Power
+				</p>
 				<nav aria-label="Footer">
 					<ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-3 p-0">
 						{footerLinks.map((l) => (

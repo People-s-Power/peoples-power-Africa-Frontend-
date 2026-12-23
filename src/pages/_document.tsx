@@ -44,7 +44,7 @@ export default class MyDocument extends Document {
 					<link rel="stylesheet" href="/nprogress.css" />
 					<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 					<link rel="icon" href="/favicon.ico" sizes="any" />
-					<link rel="apple-touch-icon" href="/favicon.svg" />
+					<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 					<meta name="theme-color" content="#0B6E4F" />
 				</Head>
 				<body>
