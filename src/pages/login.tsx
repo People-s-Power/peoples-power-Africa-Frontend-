@@ -30,7 +30,7 @@ const AuthPage = (): JSX.Element => {
 			<>
 				<SEO
 					title={mode === QueryOptions.SIGNUP ? "Create your free account" : "Log in"}
-					description="Create your free People Power account or log in to file complaints, sign petitions and track responses."
+					description="Create your free People Power account or log in to start, sign and share petitions."
 					path="/login"
 				/>
 				{mode === QueryOptions.LOGIN && <Login />}

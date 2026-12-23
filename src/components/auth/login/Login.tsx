@@ -29,7 +29,7 @@ const LoginPage = (): JSX.Element => {
 							</Link>
 						</p>
 					</div>
-					<p className="fs-5 mb-3">Welcome back. Log in to track your petitions.</p>
+					<p className="fs-5 mb-3">Welcome back. Log in to manage your petitions.</p>
 					<LoginComp onSuccess={(data) => ((window.location.href = `/feeds`), localStorage.setItem("page", user?.id))} />
 					<Link href="/login?mode=forgot password">
 						<a className="text-decoration-none text-center d-block">Forgot Password</a>
