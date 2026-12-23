@@ -10,7 +10,7 @@ const AboutPage = () => {
 		<Fragment>
 			<SEO
 				title="About"
-				description="People Power is a civic technology platform from People Power Africa that helps people turn complaints about rights abuses and public-service failures into formal, tracked petitions."
+				description="People Power is a civic technology platform from People Power Africa that helps people turn complaints about rights abuses and public-service failures into clear, public petitions."
 				path="/about"
 			/>
 			<FrontLayout showFooter={false}>

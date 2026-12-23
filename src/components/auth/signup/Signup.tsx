@@ -26,7 +26,7 @@ const RegisterComp = (): JSX.Element => {
 				</p>
 			</div>
 			<p className="fs-5 mb-3">
-				Create your free account. File complaints, sign petitions and track responses, all in one place.
+				Create your free account. Start petitions, sign them and share them, all in one place. Response tracking is coming soon.
 			</p>
 			<div className="lg:w-1/2 mx-auto">
 				<h4 className="text-center">Sign Up</h4>
