@@ -1,8 +1,7 @@
 import Contactsvg from "components/icon/Contactsvg";
 import { Contact, Div } from "components/styled/style";
 import FrontLayout from "layout/FrontLayout";
-import React, { Fragment, useEffect, useState } from "react";
-import { useRouter } from "next/router";
+import React, { Fragment, useState } from "react";
 import Head from "next/head";
 import { Strapi_Meta } from "types/Applicant.types";
 import { GetStaticProps, NextPage } from "next";
@@ -16,26 +15,13 @@ const ContactPage = () => {
 	const [name, setName] = useState('')
 	const [email, setEmail] = useState('')
 	const [subject, setSubject] = useState('')
-	const router = useRouter()
-	// Prefill the subject from links such as /contact?subject=join-team
-	useEffect(() => {
-		const q = router?.query?.subject
-		if (typeof q === "string" && q && !subject) {
-			const presets: Record<string, string> = {
-				"join-team": "Join the team",
-				organisations: "People Power for organisations",
-			}
-			setSubject(presets[q] || q.replace(/-/g, " "))
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [router?.query?.subject])
 	const [message, setMessage] = useState('')
 	const [loading, setLoading] = useState(false)
 
 	const handleFormSubmit = (e: any) => {
 		setLoading(true)
 		e.preventDefault();
-		fetch("https://formsubmit.co/ajax/inof@theplaint.org", {
+		fetch("https://formsubmit.co/ajax/experthubllc@gmail.com", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -53,9 +39,11 @@ const ContactPage = () => {
 				console.log(data);
 				if (data.success == "true") {
 					toast.success("Message sent successfully !");
+					setLoading(false)
+					setName(''); setEmail(''); setSubject(''); setMessage('')
 				} else {
 					setLoading(false)
-					toast.warn("Oops, an error occurred!");
+					toast.warn("Oops an error occoured!");
 				}
 			})
 			.catch((error) => {
@@ -67,7 +55,7 @@ const ContactPage = () => {
 	return (
 		<Fragment>
 			<Head>
-				<title key="title">Contact Us | People Power</title>
+				<title>Contact Us</title>
 			</Head>
 					<FrontLayout showFooter={false}>
 
@@ -148,7 +136,6 @@ const ContactPage = () => {
 											required
 											className="form-control bg-light py-3"
 											placeholder="Enter the subject"
-											value={subject}
 											onChange={(e) => setSubject(e.target.value)}
 										/>
 									</div>

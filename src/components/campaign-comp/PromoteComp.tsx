@@ -66,6 +66,7 @@ const PromoteComp = (): JSX.Element => {
 	const { error, data } = useQuery(SINGLE_PETITION, {
 		client: apollo,
 		variables: { slug: query.slug },
+		skip: !(query.slug),
 		onCompleted: (data) => {
 			setCampaign(data.getCampaign)
 		},

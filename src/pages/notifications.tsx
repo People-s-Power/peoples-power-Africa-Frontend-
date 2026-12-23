@@ -19,17 +19,21 @@ const notifications = () => {
 	useEffect(() => {
 		// console.log(socket)
 		// socket.on("connect", function () {
-		if (socket.connected) {
+		if (!user?.id) return
+		const load = () =>
 			socket.emit("notifications", {
 				userId: user?.id,
 				page: 1,
 				limit: 80
 			}, (response) => {
-				setNotifications(response.notifications)
-				console.log(response)
+				setNotifications(response?.notifications || [])
 			})
+		if (socket.connected) load()
+		else {
+			socket.once("connect", load)
+			socket.connect()
 		}
-		// })
+		return () => { socket.off("connect", load) }
 	}, [user])
 
 
@@ -37,6 +41,9 @@ const notifications = () => {
 		<FrontLayout showFooter={false}>
 			<div className="lg:mx-32">
 				<div className="p-3 pl-8 border-b border-gray-200 text-lg">Notifications</div>
+				{notification && notification.length === 0 && (
+					<p className="p-8 text-center text-gray-500">You have no notifications yet.</p>
+				)}
 				{notification &&
 					notification?.map((item, index) => (
 						<div key={index}>

@@ -51,6 +51,7 @@ function Buildprofile(): React.ReactElement {
 
 	useQuery(GET_ORGANIZATION, {
 		variables: { ID: query.page },
+		skip: !(query.page),
 		client: apollo,
 		onCompleted: (data) => {
 			console.log(data.getOrganzation)
@@ -163,7 +164,7 @@ function Buildprofile(): React.ReactElement {
 			router.push(`/org?page=${query.page}`)
 		} catch (error) {
 			console.log(error)
-			toast.warn("Oops, an error occurred")
+			toast.warn("Oops and error occoured")
 		}
 	}
 

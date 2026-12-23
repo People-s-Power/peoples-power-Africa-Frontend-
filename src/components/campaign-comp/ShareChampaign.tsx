@@ -40,6 +40,7 @@ const ShareChampaign = (): JSX.Element => {
 
 	useQuery(GET_CAMPAIGN, {
 		variables: { slug: query?.slug },
+		skip: !(query?.slug),
 		client: apollo,
 		onCompleted: (data) => {
 			setCampaign(data.getCampaign);
