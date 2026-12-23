@@ -22,17 +22,17 @@ const AboutPage = () => {
 
 							<p className="text-base leading-relaxed mb-3">
 								People Power is a civic technology platform from People Power Africa. It helps ordinary people speak up about human-rights abuses
-								and public-service failures and turn their complaints into formal, tracked petitions.
+								and public-service failures and turn their complaints into clear, public petitions.
 							</p>
 							<p className="text-base leading-relaxed mb-3">
 								Most rights violations in Africa go unreported. People don&apos;t know where to go, fear reprisals, or believe nothing will change.
-								We make filing simple, safe and visible. Every petition gets a reference number, is directed to the responsible authority, and is
-								followed up until there is a response.
+								We make speaking up simple and visible: write your petition, share it, and gather the support of others. Reference numbers,
+								step-by-step tracking and direct routing to the responsible authorities are coming soon.
 							</p>
 							<p className="text-base leading-relaxed mb-3">
-								We work with lawyers, advocates and partner organisations who give their time to review serious cases. People Power does not
-								replace a lawyer or a court, and we cannot promise any particular outcome. What we promise is that your complaint will be properly
-								written, properly sent, and properly followed up.
+								We are building a network of lawyers, advocates and partner organisations to support serious cases. People Power does not
+								replace a lawyer or a court, and we cannot promise any particular outcome. What we promise is a platform where your voice can
+								be heard, and that we will keep improving the tools that help you get a response.
 							</p>
 						</div>
 					</div>

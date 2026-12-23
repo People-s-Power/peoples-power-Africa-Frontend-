@@ -39,17 +39,17 @@ const steps = [
 	{
 		icon: MessageSquareText,
 		title: "Tell us what happened.",
-		text: "Answer a few simple questions, in English or Pidgin, on your phone.",
+		text: "Set out what happened, where and when, from your phone or computer.",
 	},
 	{
 		icon: FileText,
-		title: "We prepare your petition.",
-		text: "Our guided form turns your story into a clear, formal petition, and tells you which authority is responsible.",
+		title: "Write your petition.",
+		text: "Our petition form helps you present your story clearly and say exactly what you want done, and by whom.",
 	},
 	{
 		icon: ClipboardList,
-		title: "Submit and track.",
-		text: "Get a reference number and follow every step, from \u201cReceived\u201d to \u201cResolved\u201d. We send reminders when authorities go quiet.",
+		title: "Share and gather support.",
+		text: "Publish your petition, share it on WhatsApp and social media, and gather signatures. Coming soon: reference numbers and step-by-step tracking.",
 	},
 ]
 
@@ -88,8 +88,8 @@ const LandingPage = (): JSX.Element => {
 									Speak. File. Be Heard.
 								</h1>
 								<p className="mb-0 mt-5 text-lg leading-relaxed text-white/90 md:text-xl">
-									Your rights were violated, so put it on record. People Power helps you file your complaint in minutes, sends it to the
-									authority that must respond, and tracks it until you get an answer.
+									Your rights were violated, so put it on record. People Power helps you write your petition in minutes, share it widely,
+									and gather the support you need to be heard by those in power.
 								</p>
 								<div className="mt-8 flex flex-col gap-3 md:flex-row">
 									<Link href={fileHref}>
@@ -106,9 +106,9 @@ const LandingPage = (): JSX.Element => {
 								<p className="mb-0 mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-white/90">
 									<span className="text-white">Free to file</span>
 									<span className="text-[#F4A300]" aria-hidden="true">·</span>
-									<span className="text-white">Confidential option</span>
+									<span className="text-white">Easy to share</span>
 									<span className="text-[#F4A300]" aria-hidden="true">·</span>
-									<span className="text-white">Every petition gets a reference number</span>
+									<span className="text-white">Tracking: coming soon</span>
 								</p>
 							</div>
 						</div>
@@ -157,8 +157,8 @@ const LandingPage = (): JSX.Element => {
 								<LockKeyhole className="text-[#0B6E4F]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-2xl font-extrabold text-gray-900 md:text-3xl">Your safety comes first</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-gray-700 md:text-lg">
-									File openly, or confidentially. If you choose confidential filing, your name is never shown publicly. Your information is
-									protected under the Nigeria Data Protection Act 2023, and we never sell your data.
+									Your personal information is handled in line with the Nigeria Data Protection Act 2023, and we never sell your data. Coming soon:
+									confidential filing, so your name is never shown publicly.
 								</p>
 							</div>
 							<div className="rounded-2xl border-l-4 border-[#F4A300] bg-[#FFF8E6] p-8">
@@ -184,7 +184,7 @@ const LandingPage = (): JSX.Element => {
 								<Star className="text-[#F4A300]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-white md:text-4xl">Need more help? Go Premium.</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-white/90 md:text-lg">
-									Get your petition reviewed by a qualified professional, follow-up letters sent on your behalf, and SMS updates on every step.
+									Connect with professionals who can help with your issue. Coming soon: professional petition review, follow-up letters sent on your behalf, and SMS updates.
 								</p>
 							</div>
 							<Link href={user ? "/wallet" : SIGNUP_ROUTE}>
@@ -202,8 +202,8 @@ const LandingPage = (): JSX.Element => {
 								<Building2 className="text-[#0B6E4F]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-gray-900 md:text-4xl">For organisations</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-gray-700 md:text-lg">
-									NGOs, law clinics, faith groups, unions and community associations: manage your members&apos; complaints in one dashboard, file
-									in bulk, and download impact reports.
+									NGOs, law clinics, faith groups, unions and community associations: create your organisation&apos;s page and show how you help
+									people with their issues. Coming soon: a team dashboard, bulk filing and impact reports.
 								</p>
 							</div>
 							<Link href={ORGANISATIONS_CONTACT_URL}>
