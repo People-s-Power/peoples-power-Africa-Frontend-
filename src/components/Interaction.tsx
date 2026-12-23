@@ -60,6 +60,7 @@ const CampComp = ({ post }: { post: any }): JSX.Element => {
 
 	useQuery(GET_ORGANIZATIONS, {
 		variables: { ID: author?.id },
+		skip: !(author?.id),
 		client: apollo,
 		onCompleted: (data) => {
 			// console.log(data.getUserOrganizations)

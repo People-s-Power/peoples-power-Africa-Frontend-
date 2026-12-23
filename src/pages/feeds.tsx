@@ -67,7 +67,8 @@ const HomePage = () => {
 	}, [])
 
 	useQuery(GET_ORGANIZATIONS, {
-		variables: { ID: author?.userId },
+		variables: { ID: author?.id || author?.userId },
+		skip: !(author?.id || author?.userId),
 		client: apollo,
 		onCompleted: (data) => {
 			// console.log(data.getUserOrganizations)
@@ -83,6 +84,7 @@ const HomePage = () => {
 
 	const { refetch } = useQuery(GET_ORGANIZATION, {
 		variables: { ID: orgId },
+		skip: !(orgId),
 		client: apollo,
 		onCompleted: (data) => {
 			setOrgs([...orgs, data.getOrganzation])
@@ -106,20 +108,23 @@ const HomePage = () => {
 	}
 
 	const getSingle = () => {
-		try {
-			axios.get(`/user/single/${author?.userId}`).then(function (response) {
-				// console.log(response.data.user.orgOperating)
-				response.data.user?.orgOperating.map((operating: any) => {
-					setOrgId(operating)
-					refetch()
-				})
+		// Load the organisations this user runs (skips the call until the user is known).
+		const uid = author?.id || author?.userId
+		if (!uid) return
+		axios.get(`/user/single/${uid}`).then(function (response) {
+			const ids = response.data?.user?.orgOperating || []
+			ids.forEach((operating: any) => {
+				apollo.query({ query: GET_ORGANIZATION, variables: { ID: operating } }).then(({ data }) => {
+					const org = data?.getOrganzation
+					if (!org) return
+					setOrgs((prev: any) => [...(prev || []).filter((o: any) => (o?._id || o?.id) !== (org._id || org.id)), org])
+				}).catch(() => {})
 			})
-		} catch (error) {
-			console.log(error)
-		}
+		}).catch(() => {})
 	}
 
 	async function getData(hstag = "") {
+		if (!(active?._id || active?.id)) return // wait until we know who is signed in
 		try {
 			setLoading(true)
 			setAll([])

@@ -30,13 +30,7 @@ const authGuard = (
 
 		console.log(children)
 
-		useQuery(MY_CAMPAIGN, {
-			client: apollo,
-			onCompleted: (data) => {
-				setCampaign(data.myCampaign);
-			},
-			onError: (err) => console.log(err),
-		});
+		// (The old "myCampaign" query no longer exists on the server; pages load their own campaigns.)
 		return <WrappedComponent {...props}>{children}</WrappedComponent>;
 	};
 

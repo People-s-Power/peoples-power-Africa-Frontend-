@@ -57,6 +57,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
     useQuery(GET_CAMPAIGN, {
         client: apollo,
         variables: { slug: query.page },
+        skip: !(query.page),
         onCompleted: (data) => {
             console.log(data.getCampaign);
             setCamp({

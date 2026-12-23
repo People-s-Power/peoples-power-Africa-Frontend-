@@ -112,6 +112,7 @@ const user = () => {
 
 	useQuery(GET_ORGANIZATIONS, {
 		variables: { ID: author?.id },
+		skip: !(author?.id),
 		client: apollo,
 		onCompleted: (data) => {
 			// console.log(data.getUserOrganizations)
@@ -125,6 +126,7 @@ const user = () => {
 	useQuery(MY_ADVERTS, {
 		client: apollo,
 		variables: { authorId: query.page },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			// console.log(data)
 			setAdverts(data.myAdverts)
@@ -135,6 +137,7 @@ const user = () => {
 	useQuery(MY_PETITION, {
 		client: apollo,
 		variables: { authorId: query.page },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			// console.log(data)
 			setCampaigns(data.myPetition)
@@ -147,6 +150,7 @@ const user = () => {
 	useQuery(MY_VICTORIES, {
 		client: apollo,
 		variables: { authorId: query.page },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			// console.log(data)
 			setVictories(data.myVictories)
@@ -157,6 +161,7 @@ const user = () => {
 	useQuery(MY_EVENT, {
 		client: apollo,
 		variables: { authorId: query.page },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			// console.log(data)
 			setEvents(data.authorEvents)
@@ -167,6 +172,7 @@ const user = () => {
 	useQuery(GET_USER_POSTS, {
 		client: apollo,
 		variables: { authorId: query.page },
+		skip: !(query.page),
 		onCompleted: (data) => {
 			// console.log(data)
 			setPosts(data.myPosts)
@@ -279,6 +285,7 @@ const user = () => {
 
 	const { refetch } = useQuery(GET_ORGANIZATION, {
 		variables: { ID: orgId },
+		skip: !(orgId),
 		client: apollo,
 		onCompleted: (data) => {
 			setOrgs([...orgs, data.getOrganzation])

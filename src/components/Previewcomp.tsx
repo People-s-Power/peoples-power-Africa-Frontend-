@@ -42,6 +42,7 @@ const previewcamp = ({
 
   useQuery(GET_ORGANIZATIONS, {
     variables: { ID: user?.id },
+    skip: !(user?.id),
     client: apollo,
     onCompleted: (data) => {
       // console.log(data)
@@ -72,6 +73,7 @@ const previewcamp = ({
   }, [])
   const { refetch } = useQuery(GET_ORGANIZATION, {
     variables: { ID: orgId },
+    skip: !(orgId),
     client: apollo,
     onCompleted: (data) => {
       setOrgs([...orgs, data.getOrganzation])

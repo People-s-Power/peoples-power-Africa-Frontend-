@@ -50,6 +50,7 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 
 	useQuery(GET_ORGANIZATIONS, {
 		variables: { ID: author?.id },
+		skip: !(author?.id),
 		client: apollo,
 		onCompleted: (data) => {
 			// console.log(data.getUserOrganizations)

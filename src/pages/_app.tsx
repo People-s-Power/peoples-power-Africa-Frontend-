@@ -46,10 +46,14 @@ const token = cookie.get(TOKEN_NAME)
 
 import { io } from "socket.io-client"
 const user = cookie.get("user_id")
+// The server needs the sign-in token for live notifications and chat. Only connect when signed in;
+// the token is read at connect time so a fresh login works without a reload.
 export const socket = io(SERVER_URL, {
 	query: {
 		user_id: user,
 	},
+	autoConnect: !!cookie.get(TOKEN_NAME),
+	auth: (cb: (data: object) => void) => cb({ token: cookie.get(TOKEN_NAME) || "" }),
 })
 
 axios.defaults.baseURL = HTTP_URI
@@ -115,16 +119,64 @@ const Layout = ({ children }: { children: React.ReactChild }) => {
 	// })
 
 	useEffect(() => {
+		// Broken pictures (deleted users, blocked default avatars, videos saved as images):
+		// show the default avatar for small images, a still frame for videos, and hide other broken images.
+		const DEFAULT_AVATAR = "/images/default-avatar.svg"
+		const isBad = (src: string) => /^(User deleted|Upload Image|undefined|null)$/i.test(decodeURIComponent(src.split("/").pop() || "")) || /vecteezy\.com/.test(src)
+		const fix = (img: HTMLImageElement) => {
+			if (img.getAttribute("src") === DEFAULT_AVATAR || img.style.display === "none") return
+			const src = img.getAttribute("src") || ""
+			if (/\.(mp4|webm|mov)(\?|$)/i.test(src)) {
+				// Videos saved as pictures: Cloudinary can give a still frame of the same video.
+				if (/res\.cloudinary\.com\/.+\/video\/upload\//.test(src)) img.src = src.replace(/\.(mp4|webm|mov)(\?.*)?$/i, ".jpg")
+				else img.style.display = "none"
+				return
+			}
+			img.dataset.ehFixed = "1"
+			const w = img.width || img.clientWidth
+			if (w && w > 160) img.style.display = "none"
+			else img.src = DEFAULT_AVATAR
+		}
+		const onError = (e: Event) => {
+			const t = e.target as HTMLElement
+			if (t && t.tagName === "IMG") fix(t as HTMLImageElement)
+		}
+		window.addEventListener("error", onError, true)
+		// Images whose address is clearly not a picture never fire a useful error everywhere: fix them up front.
+		const sweep = () => document.querySelectorAll("img").forEach((img) => {
+			const src = img.getAttribute("src") || ""
+			if (isBad(src) || /\.(mp4|webm|mov)(\?|$)/i.test(src)) fix(img as HTMLImageElement)
+		})
+		let queued = false
+		const mo = new MutationObserver(() => {
+			if (queued) return
+			queued = true
+			setTimeout(() => { queued = false; sweep() }, 300)
+		})
+		mo.observe(document.body, { childList: true, subtree: true })
+		sweep()
+		return () => {
+			window.removeEventListener("error", onError, true)
+			mo.disconnect()
+		}
+	}, [])
+
+	useEffect(() => {
 		// getEnvironments()
 		async function getUser() {
 			try {
 				const { data } = await axios.get("/auth/me")
 				cookie.set("user_id", data?.id)
 				setUser(data)
-			} catch (error) {
+				if (!socket.connected) socket.connect()
+			} catch (error: any) {
 				console.log(error)
-				cookie.remove(TOKEN_NAME)
-				cookie.remove("user_id")
+				// Only sign out when the server says the token is invalid, not on a network hiccup
+				// or a request cut short by leaving the page.
+				if (error?.response?.status === 401) {
+					cookie.remove(TOKEN_NAME)
+					cookie.remove("user_id")
+				}
 			}
 		}
 		if (process.browser) {
