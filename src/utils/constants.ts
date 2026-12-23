@@ -4,7 +4,7 @@ export const SERVER_URL = "https://people-powapi-v5-5ifxz.ondigitalocean.app"
 // export const SERVER_URL = "https://3k3900wh-8005.uks1.devtunnels.ms"
 // export const SERVER_URL = "https://rnyak-105-113-20-156.a.free.pinggy.link"
 export const HTTP_URI = `${SERVER_URL}/api/v5`
-export const BASEURL = process.env.BASE_URL || "http://www.peoplespower.me/"
+export const BASEURL = (process.env.BASE_URL || "https://peoplespower.live").replace(/\/+$/, "")
 
 export const WS_URI = SERVER_URL
 export enum CampaignMessage {
