@@ -105,7 +105,14 @@ async function callOpenAI(system: string, messages: ChatMessage[], key: string):
 			messages: [{ role: "system", content: system }, ...messages],
 		}),
 	})
-	if (!res.ok) throw new Error(`upstream_${res.status}`)
+	if (!res.ok) {
+		let reason = ""
+		try {
+			const e: any = await res.json()
+			reason = String(e?.error?.code || e?.error?.type || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40)
+		} catch {}
+		throw new Error(`upstream_${res.status}${reason ? ":" + reason : ""}`)
+	}
 	const data: any = await res.json()
 	const content = data?.choices?.[0]?.message?.content
 	return typeof content === "string" ? content : ""
@@ -177,6 +184,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	} catch (err: any) {
 		// Never log request content or keys; only the error class.
 		console.error("petition-assistant upstream error:", err?.name === "AbortError" ? "timeout" : err?.message || "unknown")
-		return res.status(502).json({ error: "assistant_error" })
+		const m = /^upstream_\d+(:\w+)?$/.exec(String(err?.message || ""))
+		return res.status(502).json({ error: "assistant_error", code: m ? m[0] : err?.name === "AbortError" ? "timeout" : "unknown" })
 	}
 }
