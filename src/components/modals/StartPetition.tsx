@@ -12,6 +12,7 @@ import { UserAtom } from "atoms/UserAtom"
 import Select from "react-select"
 import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
+import ImageAssist from "components/petition-assistant/ImageAssist"
 
 const PETITION_CATEGORIES = ["Human right awareness", "Social Policy", "Criminal Justice", "Human Right Action", "Development", "Environment", "Health", "Politics", "Disability", "Equality"]
 
@@ -83,6 +84,9 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 
 	// Per-field AI helper context (other fields). Category only when one has been chosen.
 	const fieldContext = { title, aim, target, body, category: PETITION_CATEGORIES.includes(category) ? category : "" }
+
+	// AI image: appended to the cover images in the same shape handleImage produces ({ url: dataURL, type }).
+	const handleUseAiImage = (dataUrl: string) => setFilePreview((prev) => [...prev, { url: dataUrl, type: "image" }])
 
 	const [preview, setPreview] = useState(false)
 	const handelPreview = () => {
@@ -243,6 +247,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 						<div className="text-base my-3">Upload Petition Cover Image</div>
 						<div className="text-sm my-2 text-gray-800">Cover image should be minimum of 500pxl/width</div>
 					</div>
+					<ImageAssist className="mt-2" context={fieldContext} onUse={handleUseAiImage} />
 					{previewImages.length > 0 && (
 						<div className="flex flex-wrap my-4 w-full">
 							{previewImages.map((image, index) => (

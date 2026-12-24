@@ -1,7 +1,8 @@
 /**
  * AI petition assistant.
  *
- *   GET  /api/petition-assistant -> { enabled, whisper }  (lets the UI hide itself)
+ *   GET  /api/petition-assistant -> { enabled, whisper, image }  (lets the UI hide itself;
+ *        image = AI image generation via /api/petition-image is available)
  *
  *   POST /api/petition-assistant  (chat mode, default)
  *        { messages: [{role, content}], lang?: 'en' | 'pcm', categories?: string[] }
@@ -17,13 +18,15 @@
  *   AI_API_KEY (required), AI_PROVIDER ('anthropic' | 'openai', default 'anthropic'),
  *   AI_MODEL (optional; defaults gpt-4o / claude-haiku-4-5), AI_DAILY_CAP (default 500),
  *   AI_BASE_URL / ANTHROPIC_BASE_URL (optional endpoint override, e.g. for a proxy or local testing),
- *   OPENAI_TRANSCRIBE_KEY (optional).
+ *   OPENAI_TRANSCRIBE_KEY (optional), OPENAI_IMAGE_KEY / AI_IMAGE_* (optional, see /api/petition-image).
  *
  * Rate limits are in-memory and best-effort on serverless (see utils/aiRateLimit.ts).
  */
 import type { NextApiRequest, NextApiResponse } from "next"
 import { aiKey, provider } from "utils/aiProvider"
 import { checkRateLimit } from "utils/aiRateLimit"
+import { callModel, ChatMessage, jsonCandidates, keyAccepted } from "utils/aiCall"
+import { imageAvailable } from "utils/aiImage"
 import {
 	AssistAction,
 	AssistField,
@@ -38,24 +41,17 @@ const MAX_MESSAGE_CHARS = 4000
 const MAX_TOTAL_CHARS = 20000
 const MAX_FIELD_CHARS = 6000
 const MAX_CATEGORIES = 30
-const UPSTREAM_TIMEOUT_MS = 45000
 
-export const DEFAULT_OPENAI_MODEL = "gpt-4o"
-export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5"
+// Shared upstream helpers now live in utils/aiCall.ts; re-exported here for existing imports.
+export { callAnthropic, callModel, callOpenAI, DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL } from "utils/aiCall"
 
 const FIELDS: AssistField[] = ["title", "aim", "body", "target"]
 const ACTIONS: AssistAction[] = ["write", "improve", "shorten", "translate_en"]
 const CONTEXT_KEYS = ["title", "aim", "body", "target", "category"] as const
 
-type Role = "user" | "assistant"
-type ChatMessage = { role: Role; content: string }
 type Lang = "en" | "pcm"
 type Draft = { title: string; aim?: string; body: string; target: string; category?: string }
 type FieldContext = Partial<Record<(typeof CONTEXT_KEYS)[number], string>>
-
-function stripSlash(s: string): string {
-	return s.replace(/\/+$/, "")
-}
 
 export function whisperAvailable(): boolean {
 	return Boolean(process.env.OPENAI_TRANSCRIBE_KEY || (provider() === "openai" && aiKey()))
@@ -125,104 +121,8 @@ export function validateField(body: any): FieldInput | Invalid {
 	return { ok: true, field, action, text: t, context: ctx, lang: lang === "pcm" ? "pcm" : "en" }
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
-	const ctrl = new AbortController()
-	const t = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT_MS)
-	try {
-		return await fetch(url, { ...init, signal: ctrl.signal })
-	} finally {
-		clearTimeout(t)
-	}
-}
-
-type CallOpts = { maxTokens?: number; temperature?: number }
-
-async function upstreamError(res: Response): Promise<Error> {
-	let reason = ""
-	try {
-		const e: any = await res.json()
-		reason = String(e?.error?.code || e?.error?.type || "").replace(/[^a-z0-9_]/gi, "").slice(0, 40)
-	} catch {
-		/* ignore */
-	}
-	return new Error(`upstream_${res.status}${reason ? ":" + reason : ""}`)
-}
-
-/** Anthropic Messages API. JSON output is requested through the system prompt (parsed defensively). */
-export async function callAnthropic(system: string, messages: ChatMessage[], key: string, opts: CallOpts = {}): Promise<string> {
-	const base = stripSlash(process.env.ANTHROPIC_BASE_URL || process.env.AI_BASE_URL || "https://api.anthropic.com")
-	const res = await fetchWithTimeout(`${base}/v1/messages`, {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			"x-api-key": key,
-			"anthropic-version": "2023-06-01",
-		},
-		body: JSON.stringify({
-			model: process.env.AI_MODEL || DEFAULT_ANTHROPIC_MODEL,
-			max_tokens: opts.maxTokens ?? 1500,
-			temperature: opts.temperature ?? 0.4,
-			system: `${system}\n\nReturn only the JSON object, with no text before or after it.`,
-			messages,
-		}),
-	})
-	if (!res.ok) throw await upstreamError(res)
-	const data: any = await res.json()
-	const parts = Array.isArray(data?.content) ? data.content : []
-	return parts
-		.filter((p: any) => p && p.type === "text" && typeof p.text === "string")
-		.map((p: any) => p.text)
-		.join("")
-}
-
-/** OpenAI Chat Completions with response_format json_object. */
-export async function callOpenAI(system: string, messages: ChatMessage[], key: string, opts: CallOpts = {}): Promise<string> {
-	const base = stripSlash(process.env.AI_BASE_URL || "https://api.openai.com")
-	const res = await fetchWithTimeout(`${base}/v1/chat/completions`, {
-		method: "POST",
-		headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-		body: JSON.stringify({
-			model: process.env.AI_MODEL || DEFAULT_OPENAI_MODEL,
-			max_tokens: opts.maxTokens ?? 1500,
-			temperature: opts.temperature ?? 0.4,
-			response_format: { type: "json_object" },
-			messages: [{ role: "system", content: system }, ...messages],
-		}),
-	})
-	if (!res.ok) throw await upstreamError(res)
-	const data: any = await res.json()
-	const content = data?.choices?.[0]?.message?.content
-	return typeof content === "string" ? content : ""
-}
-
-/** Calls the configured provider and returns the raw text output. */
-export function callModel(system: string, messages: ChatMessage[], key: string, opts: CallOpts = {}): Promise<string> {
-	return provider() === "openai" ? callOpenAI(system, messages, key, opts) : callAnthropic(system, messages, key, opts)
-}
-
 function str(v: unknown, max: number): string {
 	return typeof v === "string" ? v.trim().slice(0, max) : ""
-}
-
-/** All plausible JSON objects in a model output: the raw text, a fenced block, or the outermost {...}. */
-function jsonCandidates(text: string): any[] {
-	const raw = (text || "").trim()
-	const candidates: string[] = [raw]
-	const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/i)
-	if (fence) candidates.push(fence[1].trim())
-	const first = raw.indexOf("{")
-	const last = raw.lastIndexOf("}")
-	if (first !== -1 && last > first) candidates.push(raw.slice(first, last + 1))
-	const out: any[] = []
-	for (const c of candidates) {
-		try {
-			const obj = JSON.parse(c)
-			if (obj && typeof obj === "object" && !Array.isArray(obj)) out.push(obj)
-		} catch {
-			/* try next candidate */
-		}
-	}
-	return out
 }
 
 function matchCategory(value: string, allowed: string[] | null): string {
@@ -315,29 +215,6 @@ function fieldUserMessage(v: FieldInput): string {
 	return lines.join("\n")
 }
 
-/** Cheap, cached check that the key is accepted, so the UI hides itself if the key is invalid. */
-let keyCheck: { ok: boolean; at: number } | null = null
-async function keyAccepted(key: string): Promise<boolean> {
-	const now = Date.now()
-	if (keyCheck && now - keyCheck.at < (keyCheck.ok ? 30 * 60_000 : 2 * 60_000)) return keyCheck.ok
-	let ok = true
-	try {
-		if (provider() === "openai") {
-			const base = stripSlash(process.env.AI_BASE_URL || "https://api.openai.com")
-			const r = await fetchWithTimeout(`${base}/v1/models`, { headers: { authorization: `Bearer ${key}` } })
-			ok = r.status !== 401 && r.status !== 403
-		} else {
-			const base = stripSlash(process.env.ANTHROPIC_BASE_URL || process.env.AI_BASE_URL || "https://api.anthropic.com")
-			const r = await fetchWithTimeout(`${base}/v1/models`, { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } })
-			ok = r.status !== 401 && r.status !== 403
-		}
-	} catch {
-		ok = true // network hiccup: don't hide the feature
-	}
-	keyCheck = { ok, at: now }
-	return ok
-}
-
 function upstreamFailure(res: NextApiResponse, err: any) {
 	// Never log request content or keys; only the error class.
 	console.error("petition-assistant upstream error:", err?.name === "AbortError" ? "timeout" : err?.message || "unknown")
@@ -351,7 +228,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
 	if (req.method === "GET") {
 		const enabled = Boolean(key) && (await keyAccepted(key as string))
-		return res.status(200).json({ enabled, whisper: enabled && whisperAvailable() })
+		const image = await imageAvailable(enabled)
+		return res.status(200).json({ enabled, whisper: enabled && whisperAvailable(), image })
 	}
 	if (req.method !== "POST") {
 		res.setHeader("Allow", "GET, POST")

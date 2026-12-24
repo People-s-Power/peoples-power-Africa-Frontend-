@@ -7,11 +7,12 @@
  */
 import { useEffect, useState } from "react"
 
-export type AssistantStatus = { enabled: boolean; whisper: boolean; loaded: boolean }
+/** image: AI image generation (/api/petition-image) is available. */
+export type AssistantStatus = { enabled: boolean; whisper: boolean; image: boolean; loaded: boolean }
 export type MicMode = "whisper" | "webspeech" | null
 
 const TTL_MS = 10 * 60 * 1000
-const INITIAL: AssistantStatus = { enabled: false, whisper: false, loaded: false }
+const INITIAL: AssistantStatus = { enabled: false, whisper: false, image: false, loaded: false }
 
 let cached: { value: AssistantStatus; at: number } | null = null
 let inflight: Promise<AssistantStatus> | null = null
@@ -26,6 +27,7 @@ export function fetchAssistantStatus(): Promise<AssistantStatus> {
 			const value: AssistantStatus = {
 				enabled: data?.enabled === true,
 				whisper: data?.enabled === true && data?.whisper === true,
+				image: data?.image === true,
 				loaded: true,
 			}
 			cached = { value, at: Date.now() }

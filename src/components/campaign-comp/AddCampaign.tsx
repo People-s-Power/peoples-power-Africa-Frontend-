@@ -14,6 +14,7 @@ import Link from "next/link";
 import { orgDataState } from "atoms/OrgsAtom";
 import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant";
 import FieldAssist, { AiNotice, AssistField } from "components/petition-assistant/FieldAssist";
+import ImageAssist, { aiImageName } from "components/petition-assistant/ImageAssist";
 
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -107,6 +108,10 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 		body: camp.body || "",
 		category: category || "",
 	};
+
+	// AI image: same shape as handleImage produces (a data URL in filePreview.file).
+	const handleUseAiImage = (dataUrl: string) =>
+		setFilePreview({ type: "image", file: dataUrl, name: aiImageName(dataUrl) });
 
 	const handleNext = (e: React.FormEvent) => {
 		e.preventDefault();
@@ -227,6 +232,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 										</button>
 									</div>
 								</div>
+								<ImageAssist className="mb-4" context={fieldContext} onUse={handleUseAiImage} />
 
 								<div className="aim mb-4 ">
 									<textarea

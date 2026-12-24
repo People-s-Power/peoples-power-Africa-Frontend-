@@ -17,6 +17,7 @@ import { GET_CAMPAIGN } from "apollo/queries/campaignQuery";
 import { apollo } from "apollo";
 import Link from "next/link";
 import FieldAssist, { AiNotice, AssistField } from "components/petition-assistant/FieldAssist";
+import ImageAssist, { aiImageName } from "components/petition-assistant/ImageAssist";
 
 interface IFile {
     file: string;
@@ -98,6 +99,10 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
         body: camp.body || "",
         category: category || "",
     };
+
+    // AI image: same shape as handleImage produces (a data URL in filePreview.file).
+    const handleUseAiImage = (dataUrl: string) =>
+        setFilePreview({ type: "image", file: dataUrl, name: aiImageName(dataUrl) });
 
     const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -215,6 +220,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
                                         </button>
                                     </div>
                                 </div>
+                                <ImageAssist className="mb-4" context={fieldContext} onUse={handleUseAiImage} />
 
                                 <div className="aim mb-4 ">
                                     <textarea
