@@ -2,7 +2,7 @@ import gql from "graphql-tag"
 
 export const CREATE_POST = gql`
 	mutation createPost($authorId: ID!, $body: String!, $assets: [AssetInput!]!, $categories: [String!]!) {
-		createPost(authorId: $authorId, body: $body, assets: $assets, categories: $categories) {
+		createPost(authorId: $authorId, body: $body, assets: $assets, categories: $categories, autoPostEnabled: false) {
 			_id
 			body
 			isPetition
