@@ -82,7 +82,7 @@ const Header = (): JSX.Element => {
 		const route = window.location.pathname
 
 		if (token === undefined && user === null) {
-			if (route === "/about" || route.includes("/campaigns") || route.includes("Advert") || route.includes("Victory") || route.includes("Post") || route.includes("Event") || route.includes("Update") || route === "/events" || route === "/contact" || route === "/home" || route === "/" || route === "/login" || route === "/privacy" || route === "/terms" || route === "/petition-rules") {
+			if (route === "/about" || route.includes("/campaigns") || route.includes("Advert") || route.includes("Victory") || route.includes("Post") || route.includes("Event") || route.includes("Update") || route === "/events" || route === "/contact" || route === "/home" || route === "/" || route === "/login" || route === "/privacy" || route === "/terms" || route === "/petition-rules" || route === "/live" || route.startsWith("/live/")) {
 				console.log(true)
 			} else {
 				// Logged-out visitors on member-only pages go to the public landing page.
