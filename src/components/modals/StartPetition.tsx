@@ -10,7 +10,7 @@ import { useRouter } from "next/router"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Select from "react-select"
-import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant"
+import type { PetitionDraft } from "components/petition-assistant/PetitionAssistant"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
 import ImageAssist from "components/petition-assistant/ImageAssist"
 
@@ -229,7 +229,6 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							</Whisper>
 						</div>
 					) : null}
-					<PetitionAssistant inline className="my-3" onUseDraft={handleUseDraft} categories={PETITION_CATEGORIES} />
 					<div className="my-3 text-sm">
 						<input
 							value={title}
