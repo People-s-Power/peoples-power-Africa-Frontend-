@@ -367,11 +367,12 @@ export function LiveChatBody({ chat, loginHref }: { chat: LiveChat; loginHref: s
 	}, [chat.comments, replyTo])
 
 	return (
-		<div className="flex h-full min-h-0 flex-col">
+		<div className="flex flex-col">
 			<ReactionBar chat={chat} />
 			<div
 				ref={listRef}
-				className="min-h-0 flex-1 space-y-3 overflow-y-auto pb-2 pr-1"
+				// Starts small and grows as comments arrive, up to a cap; then it scrolls.
+				className="max-h-[40vh] space-y-3 overflow-y-auto pb-2 pr-1 md:max-h-[20rem]"
 				onScroll={(e) => {
 					const el = e.currentTarget
 					stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
@@ -407,9 +408,9 @@ export function LiveChatBody({ chat, loginHref }: { chat: LiveChat; loginHref: s
 /** Side panel for desktop (shown from the md breakpoint up). */
 export function LiveChatSidePanel({ chat, loginHref }: { chat: LiveChat; loginHref: string }): JSX.Element {
 	return (
-		<div className="hidden h-[34rem] flex-col rounded-lg border border-gray-200 bg-white p-3 md:flex">
+		<div className="hidden flex-col rounded-lg border border-gray-200 bg-white p-3 md:flex">
 			<h2 className="mb-2 text-base font-bold">Live comments</h2>
-			<div className="min-h-0 flex-1">
+			<div>
 				<LiveChatBody chat={chat} loginHref={loginHref} />
 			</div>
 		</div>
@@ -437,13 +438,7 @@ export function LiveChatMobile({ chat, loginHref }: { chat: LiveChat; loginHref:
 						{open ? "Hide" : "Show"}
 					</button>
 				</div>
-				{open && (
-					<div className="flex h-[60vh] min-h-[18rem] flex-col">
-						<div className="min-h-0 flex-1">
-							<LiveChatBody chat={chat} loginHref={loginHref} />
-						</div>
-					</div>
-				)}
+				{open && <LiveChatBody chat={chat} loginHref={loginHref} />}
 			</div>
 		</div>
 	)
