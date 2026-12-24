@@ -10,6 +10,9 @@ import { useRouter } from "next/router"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Select from "react-select"
+import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant"
+
+const PETITION_CATEGORIES = ["Human right awareness", "Social Policy", "Criminal Justice", "Human Right Action", "Development", "Environment", "Health", "Politics", "Disability", "Equality"]
 
 const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; handelClick(): void; data: any; orgs: any }): JSX.Element => {
 	const [title, setTitle] = useState(data?.title || "")
@@ -66,6 +69,15 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 	useEffect(() => {
 		setActive(author)
 	}, [author !== null])
+
+	// AI assistant: fill the form fields only; submission logic is unchanged.
+	const handleUseDraft = (draft: PetitionDraft) => {
+		if (draft.title) setTitle(draft.title)
+		if (draft.body) setBody(draft.body)
+		if (draft.target) setTarget(draft.target)
+		const match = PETITION_CATEGORIES.find((c) => c.toLowerCase() === (draft.category || "").toLowerCase())
+		if (match) setCategory(match)
+	}
 
 	const [preview, setPreview] = useState(false)
 	const handelPreview = () => {
@@ -262,6 +274,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							))}
 						</div>
 					)}
+					<PetitionAssistant inline className="my-3" onUseDraft={handleUseDraft} />
 					<div className="my-3 text-sm">
 						<input
 							value={title}
