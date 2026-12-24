@@ -22,8 +22,8 @@ export const CampaignShareMenuList = ({
   const [open, setOpen] = useState(false)
 
   return (
-    <div className="dropdown">
-      <span data-bs-toggle="dropdown" {...props}>
+    <div className="dropdown d-flex align-items-center">
+      <span className="d-inline-flex align-items-center" data-bs-toggle="dropdown" {...props}>
         {children}
       </span>
       <ul className="dropdown-menu m-0 ">
