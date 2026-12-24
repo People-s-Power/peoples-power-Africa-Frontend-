@@ -142,9 +142,9 @@ const Header = (): JSX.Element => {
 				<div className="container header">
 					<div className="navbar-brand d-flex justify-content-between align-items-center justify-content-md-start min">
 						{/* <Link href="/home"> */}
-						<a className="navbar-brand">
+						<a className="navbar-brand d-flex align-items-center" style={{ gap: "0.75rem" }}>
 							<img src="/images/logo.svg" className="rounded-full" alt="" loading="lazy" />
-							<h5>{text}</h5>
+							<h5 className="mb-0" style={{ marginLeft: "0.25rem" }}>{text}</h5>
 						</a>
 						{/* </Link> */}
 
