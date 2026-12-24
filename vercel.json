@@ -2,6 +2,12 @@
   "functions": {
     "src/pages/api/petition-image.ts": { "maxDuration": 60 },
     "src/pages/api/petition-assistant.ts": { "maxDuration": 30 },
-    "src/pages/api/transcribe.ts": { "maxDuration": 30 }
+    "src/pages/api/transcribe.ts": { "maxDuration": 30 },
+    "src/pages/api/live/start.ts": { "maxDuration": 30 },
+    "src/pages/api/live/token.ts": { "maxDuration": 30 },
+    "src/pages/api/live/list.ts": { "maxDuration": 30 },
+    "src/pages/api/live/stream.ts": { "maxDuration": 30 },
+    "src/pages/api/live/report.ts": { "maxDuration": 30 },
+    "src/pages/api/live/admin.ts": { "maxDuration": 30 }
   }
 }

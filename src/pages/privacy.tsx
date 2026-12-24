@@ -101,6 +101,14 @@ const PrivacyPage = (): JSX.Element => (
 				If you use image generation (&quot;Generate image with AI&quot;), your petition text is sent to our AI service provider
 				(OpenAI) to create an illustration; the image is only added to your petition if you choose &quot;Use this image&quot;.
 			</P>
+			<P>
+				<strong>Live streams (optional):</strong> if you go live, your video and audio are sent through our live video provider (Agora),
+				which processes the stream to deliver it to the people watching. We do not record or store live streams: when a stream ends, it is
+				gone. The title, your display name and any petition you link are shown to viewers while you are live and are part of the share
+				link. Anyone can watch without an account, and we do not keep a record of who watches a stream; to deliver the video, Agora
+				processes viewers&apos; connection data such as their IP address. If you report a stream, the report goes to our moderators
+				without your IP address or account.
+			</P>
 			<P>We never sell your personal data.</P>
 		</LegalSection>
 

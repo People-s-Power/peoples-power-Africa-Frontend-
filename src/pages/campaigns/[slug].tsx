@@ -20,6 +20,7 @@ import { SINGLE_PETITION } from "apollo/queries/petitionQuery"
 import AddUpdates from "components/modals/AddUpdates"
 import type { InferGetServerSidePropsType, GetServerSideProps } from 'next'
 import { SERVER_URL } from "utils/constants"
+import { GoLiveButton } from "components/live/GoLive"
 import { print } from "graphql"
 import { SignupCom } from "components/auth/signup/Signup"
 import { LIKE } from "apollo/queries/generalQuery"
@@ -209,6 +210,7 @@ const SingleCampaignPage = ({ repo, }: InferGetServerSidePropsType<typeof getSer
 									<Link href={`/report?page=${camp?._id}`}>
 										<div className="text-red-500 cursor-pointer">Report Abuse</div>
 									</Link>
+									{camp?.slug && <GoLiveButton petitionSlug={camp.slug} className="mt-3" />}
 									{update.length >= 1 ? (
 										<div className="bg-gray-100 p-3 mt-5">
 											<div className="text-xl font-bold my-2">PETITION UPDATE</div>

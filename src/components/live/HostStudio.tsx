@@ -1,0 +1,347 @@
+/**
+ * Host studio: camera/mic preview, title, optional petition link, safety notice, then go live.
+ * Browser-only (loaded with next/dynamic, ssr: false); the Agora SDK is imported on demand.
+ */
+import Link from "next/link"
+import React, { useCallback, useEffect, useRef, useState } from "react"
+import { SITE_URL } from "utils/siteConfig"
+import { LiveBadge, LiveRulesList } from "./LiveRules"
+import { liveErrorMessage, signInToken } from "./useLiveStatus"
+
+type Phase = "setup" | "starting" | "live" | "ending" | "ended"
+type Session = { channel: string; ticket: string; appId: string; uid: number; token: string }
+
+const TITLE_MAX = 100
+
+export default function HostStudio({ initialPetition }: { initialPetition?: string }): JSX.Element {
+	const previewRef = useRef<HTMLDivElement>(null)
+	const agoraRef = useRef<any>(null)
+	const clientRef = useRef<any>(null)
+	const micRef = useRef<any>(null)
+	const camRef = useRef<any>(null)
+	const sessionRef = useRef<Session | null>(null)
+	const facingRef = useRef<"user" | "environment">("user")
+
+	const [phase, setPhase] = useState<Phase>("setup")
+	const [previewOn, setPreviewOn] = useState(false)
+	const [previewError, setPreviewError] = useState("")
+	const [title, setTitle] = useState("")
+	const [petition, setPetition] = useState(initialPetition ? `${SITE_URL}/campaigns/${initialPetition}` : "")
+	const [accepted, setAccepted] = useState(false)
+	const [error, setError] = useState("")
+	const [micMuted, setMicMuted] = useState(false)
+	const [camOff, setCamOff] = useState(false)
+	const [cameraCount, setCameraCount] = useState(0)
+	const [viewers, setViewers] = useState<number | null>(null)
+	const [endNote, setEndNote] = useState("")
+	const [shareLink, setShareLink] = useState("")
+	const [streamQuery, setStreamQuery] = useState("")
+
+	const closeTracks = useCallback(() => {
+		try {
+			micRef.current?.close()
+			camRef.current?.close()
+		} catch {
+			// ignore
+		}
+		micRef.current = null
+		camRef.current = null
+	}, [])
+
+	const startPreview = async () => {
+		setPreviewError("")
+		try {
+			const AgoraRTC = agoraRef.current || (await import("agora-rtc-sdk-ng")).default
+			agoraRef.current = AgoraRTC
+			AgoraRTC.setLogLevel(3)
+			const [mic, cam] = await AgoraRTC.createMicrophoneAndCameraTracks({}, { encoderConfig: "720p_1", facingMode: "user" } as any)
+			micRef.current = mic
+			camRef.current = cam
+			if (previewRef.current) cam.play(previewRef.current, { mirror: true })
+			setPreviewOn(true)
+			AgoraRTC.getCameras()
+				.then((list: any[]) => setCameraCount(list.length))
+				.catch(() => setCameraCount(0))
+		} catch (e: any) {
+			const name = String(e?.name || e?.code || "")
+			setPreviewError(
+				/PERMISSION|NotAllowed/i.test(name) || /PERMISSION_DENIED/i.test(String(e?.message))
+					? "Your browser blocked the camera or microphone. Allow access in your browser settings and try again."
+					: "We could not start your camera and microphone. Check that no other app is using them and try again.",
+			)
+		}
+	}
+
+	const leaveAgora = useCallback(async () => {
+		try {
+			await clientRef.current?.leave()
+		} catch {
+			// ignore
+		}
+		clientRef.current = null
+	}, [])
+
+	const goLive = async () => {
+		setError("")
+		if (!title.trim()) return setError(liveErrorMessage("invalid_title"))
+		if (!accepted) return setError(liveErrorMessage("rules_not_accepted"))
+		if (!micRef.current || !camRef.current) return setError("Turn on your camera and microphone first.")
+		setPhase("starting")
+		let session: Session
+		try {
+			const token = signInToken()
+			const r = await fetch("/api/live/start", {
+				method: "POST",
+				headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+				body: JSON.stringify({ title: title.trim(), petition: petition.trim() || undefined, acceptedRules: true }),
+			})
+			const d = await r.json().catch(() => ({}))
+			if (!r.ok) {
+				setPhase("setup")
+				return setError(liveErrorMessage(d?.error))
+			}
+			session = d as Session
+		} catch {
+			setPhase("setup")
+			return setError(liveErrorMessage(undefined))
+		}
+		sessionRef.current = session
+		setStreamQuery(`channel=${encodeURIComponent(session.channel)}&t=${encodeURIComponent(session.ticket)}`)
+		setShareLink(`${SITE_URL}/live/${session.channel}?t=${encodeURIComponent(session.ticket)}`)
+		try {
+			const AgoraRTC = agoraRef.current
+			const client = AgoraRTC.createClient({ mode: "live", codec: "vp8" })
+			clientRef.current = client
+			client.on("connection-state-change", (cur: string, _prev: string, reason?: string) => {
+				if (cur === "DISCONNECTED" && reason && /BANNED/i.test(reason)) {
+					setEndNote("A moderator ended this stream.")
+					finish()
+				}
+			})
+			await client.setClientRole("host")
+			await client.join(session.appId, session.channel, session.token, session.uid)
+			await client.publish([micRef.current, camRef.current])
+			setPhase("live")
+		} catch {
+			await leaveAgora()
+			sessionRef.current = null
+			setPhase("setup")
+			setError("We could not connect to the live service. Please check your connection and try again.")
+		}
+	}
+
+	// Ending a stream is just leaving the channel: nothing is stored, so there is nothing to clean up on the server.
+	const finish = useCallback(async () => {
+		if (!sessionRef.current) return
+		setPhase("ending")
+		await leaveAgora()
+		closeTracks()
+		sessionRef.current = null
+		setPreviewOn(false)
+		setPhase("ended")
+	}, [closeTracks, leaveAgora])
+
+	// Viewer count.
+	useEffect(() => {
+		if (phase !== "live" || !streamQuery) return
+		let stop = false
+		const poll = async () => {
+			try {
+				const r = await fetch(`/api/live/stream?${streamQuery}`)
+				if (stop || !r.ok) return
+				const d = await r.json()
+				setViewers(typeof d?.stream?.viewers === "number" ? d.stream.viewers : null)
+			} catch {
+				// try again next time
+			}
+		}
+		poll()
+		const t = setInterval(poll, 15000)
+		return () => {
+			stop = true
+			clearInterval(t)
+		}
+	}, [phase, streamQuery])
+
+	// Leave the channel when the page is closed or left, so the stream ends straight away.
+	useEffect(() => {
+		const onHide = () => {
+			clientRef.current?.leave().catch(() => undefined)
+		}
+		window.addEventListener("pagehide", onHide)
+		return () => {
+			window.removeEventListener("pagehide", onHide)
+			clientRef.current?.leave().catch(() => undefined)
+			closeTracks()
+		}
+	}, [closeTracks])
+
+	const toggleMic = async () => {
+		if (!micRef.current) return
+		await micRef.current.setMuted(!micMuted)
+		setMicMuted(!micMuted)
+	}
+	const toggleCam = async () => {
+		if (!camRef.current) return
+		await camRef.current.setMuted(!camOff)
+		setCamOff(!camOff)
+	}
+	const switchCamera = async () => {
+		const cam = camRef.current
+		if (!cam) return
+		const next = facingRef.current === "user" ? "environment" : "user"
+		try {
+			await cam.setDevice({ facingMode: next })
+			facingRef.current = next
+		} catch {
+			try {
+				const list: any[] = await agoraRef.current.getCameras()
+				if (list.length > 1) {
+					const current = cam.getTrackLabel?.()
+					const idx = list.findIndex((d) => d.label === current)
+					await cam.setDevice(list[(idx + 1) % list.length].deviceId)
+				}
+			} catch {
+				// keep the current camera
+			}
+		}
+	}
+
+	if (phase === "ended") {
+		return (
+			<div className="mx-auto max-w-xl rounded-lg border border-gray-200 bg-white p-5">
+				<h1 className="mb-2 text-xl font-bold">Your stream has ended</h1>
+				{endNote && <p className="text-sm text-gray-700">{endNote}</p>}
+				<p className="text-sm text-gray-700">Your stream was not recorded or saved.</p>
+				<div className="mt-3 flex flex-wrap gap-3">
+					<Link href="/live">
+						<a className="rounded-full border border-gray-300 px-4 py-2 text-sm no-underline">All live streams</a>
+					</Link>
+				</div>
+			</div>
+		)
+	}
+
+	const live = phase === "live"
+	return (
+		<div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-[3fr_2fr]">
+			<div>
+				<div className="relative w-full overflow-hidden rounded-lg bg-black" style={{ aspectRatio: "16 / 9" }}>
+					<div ref={previewRef} className="absolute inset-0" />
+					{!previewOn && (
+						<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center text-white">
+							<p className="text-sm">Your camera preview will appear here.</p>
+							<button type="button" onClick={startPreview} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-gray-900">
+								Turn on camera and microphone
+							</button>
+						</div>
+					)}
+					{live && (
+						<div className="absolute left-2 top-2 flex items-center gap-2">
+							<LiveBadge />
+							{viewers !== null && <span className="rounded bg-black/60 px-2 py-0.5 text-xs text-white">{viewers} watching</span>}
+						</div>
+					)}
+					{camOff && previewOn && <div className="absolute inset-0 flex items-center justify-center text-sm text-white">Camera is off</div>}
+				</div>
+				{previewError && <p className="mt-2 text-sm text-red-600">{previewError}</p>}
+				{previewOn && (
+					<div className="mt-3 flex flex-wrap gap-2">
+						<button type="button" onClick={toggleMic} className="rounded-full border border-gray-300 px-4 py-2 text-sm">
+							{micMuted ? "Unmute microphone" : "Mute microphone"}
+						</button>
+						<button type="button" onClick={toggleCam} className="rounded-full border border-gray-300 px-4 py-2 text-sm">
+							{camOff ? "Turn camera on" : "Turn camera off"}
+						</button>
+						{cameraCount > 1 && (
+							<button type="button" onClick={switchCamera} className="rounded-full border border-gray-300 px-4 py-2 text-sm">
+								Switch camera
+							</button>
+						)}
+						{live && (
+							<button
+								type="button"
+								onClick={() => window.confirm("End your live stream now?") && finish()}
+								className="rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white"
+							>
+								End stream
+							</button>
+						)}
+					</div>
+				)}
+			</div>
+
+			<div className="rounded-lg border border-gray-200 bg-white p-4">
+				{live ? (
+					<>
+						<h2 className="mb-1 text-lg font-bold">You are live</h2>
+						<p className="mb-2 text-sm text-gray-700">{title}</p>
+						<p className="text-sm text-gray-700">
+							Share this link:{" "}
+							<a className="break-all" href={shareLink} target="_blank" rel="noreferrer">
+								{shareLink}
+							</a>
+						</p>
+						<button
+							type="button"
+							className="mt-2 rounded-full border border-gray-300 px-3 py-1 text-xs"
+							onClick={() => navigator.clipboard?.writeText(shareLink).catch(() => undefined)}
+						>
+							Copy link
+						</button>
+						<p className="mt-2 text-xs text-gray-600">This stream is not recorded or saved. When you end it, it is gone.</p>
+					</>
+				) : (
+					<form
+						onSubmit={(e) => {
+							e.preventDefault()
+							goLive()
+						}}
+					>
+						<h2 className="mb-3 text-lg font-bold">Go live</h2>
+						<label className="mb-3 block text-sm font-semibold">
+							Title (required)
+							<input
+								className="mt-1 w-full rounded border border-gray-300 p-2 text-sm font-normal"
+								value={title}
+								maxLength={TITLE_MAX}
+								onChange={(e) => setTitle(e.target.value)}
+								placeholder="What is happening?"
+								required
+							/>
+							<span className="text-xs font-normal text-gray-500">
+								{title.length}/{TITLE_MAX}
+							</span>
+						</label>
+						<label className="mb-3 block text-sm font-semibold">
+							Link to a petition (optional)
+							<input
+								className="mt-1 w-full rounded border border-gray-300 p-2 text-sm font-normal"
+								value={petition}
+								onChange={(e) => setPetition(e.target.value)}
+								placeholder={`${SITE_URL}/campaigns/...`}
+							/>
+						</label>
+						<div className="mb-3 rounded border border-amber-300 bg-amber-50 p-3">
+							<p className="mb-2 text-sm font-bold">Before you go live</p>
+							<LiveRulesList />
+							<label className="mt-3 flex items-start gap-2 text-sm">
+								<input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1" />
+								<span>I have read these rules and I will follow them.</span>
+							</label>
+						</div>
+						{error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+						<button
+							type="submit"
+							disabled={phase !== "setup" || !previewOn}
+							className="w-full rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+						>
+							{phase === "starting" ? "Starting..." : "Go live now"}
+						</button>
+						{!previewOn && <p className="mt-2 text-xs text-gray-600">Turn on your camera and microphone to continue.</p>}
+					</form>
+				)}
+			</div>
+		</div>
+	)
+}
