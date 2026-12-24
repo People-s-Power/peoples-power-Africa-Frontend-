@@ -17,6 +17,12 @@ and the button is not rendered.
   the one-line `AiNotice`.
 - `src/components/petition-assistant/useAssistantStatus.ts` – shared, cached `GET /api/petition-assistant`
   (one request per page, however many helpers are rendered).
+- `src/pages/api/petition-image.ts` – AI image generator for the petition banner (OpenAI Images).
+- `src/utils/petitionImagePrompt.ts` – visual-description step and the image prompt (safety rules, palette).
+- `src/utils/aiImage.ts` – OpenAI Images call, key selection, `b64_json` / `url` handling.
+- `src/utils/aiCall.ts` – shared upstream helpers (`callModel`, key check) used by both AI routes.
+- `src/components/petition-assistant/ImageAssist.tsx` – "🎨 Generate image with AI" button and panel, shown under
+  the image upload of `/startcamp`, `/editcamp` and the Create/Edit petition modal.
 
 ## Environment variables
 
@@ -27,6 +33,11 @@ and the button is not rendered.
 | `AI_MODEL` | no | `claude-haiku-4-5` (anthropic) / `gpt-4o` (openai) | Model name. |
 | `AI_DAILY_CAP` | no | `500` | Max AI requests per day (per server instance, see note below). |
 | `OPENAI_TRANSCRIBE_KEY` | no | – | OpenAI key used only for Whisper voice transcription. If `AI_PROVIDER=openai`, `AI_API_KEY` is used instead when this is unset. |
+| `OPENAI_IMAGE_KEY` | no | – | OpenAI key for image generation. If unset: `AI_API_KEY` when `AI_PROVIDER=openai`, otherwise `OPENAI_API_KEY`. With none of these, images are off (`image: false`, `POST /api/petition-image` → `503 image_unavailable`). |
+| `AI_IMAGE_MODEL` | no | `gpt-image-1` | OpenAI image model. `dall-e-3` is also supported (uses 1792×1024). **See the model note below.** |
+| `AI_IMAGE_QUALITY` | no | `medium` | `low` / `medium` / `high` (`dall-e-3`: `standard` unless `high`/`hd`). |
+| `AI_IMAGE_DAILY_CAP` | no | `100` | Max generated images per day (per server instance; separate from `AI_DAILY_CAP`). |
+| `AI_IMAGE_FORMAT` | no | `jpeg` | Output format for `gpt-image-*` models: `jpeg` (≈200–400 KB), `png` (2–3 MB) or `webp`. |
 | `AI_BASE_URL` / `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` | no | official endpoints | Optional endpoint override (proxy or local mock for testing). Leave unset in production. |
 
 Voice input: with a transcription key the browser records audio (MediaRecorder) and sends it to
@@ -48,11 +59,61 @@ with Replace / Insert below (body) / Discard; nothing is written into the form w
 Chat mode accepts an optional `categories` list (the categories the form offers); `draft.category` is only
 returned when it matches one of them exactly, and omitted when no list is sent. Drafts now include `aim`.
 
+## Image generation ("🎨 Generate image with AI")
+
+`POST /api/petition-image` with `{ title?, aim?, body?, target?, style?: "illustration"|"poster"|"symbolic", extra? }`
+returns `{ "image": "data:image/jpeg;base64,..." }` (png/webp if configured). `title` or `body` is required; each field
+is capped at 2,000 characters, `extra` ("Anything to include?") at 300. `GET /api/petition-assistant` also returns
+`image: true|false`, and the button is only shown when it is `true`.
+
+How it works:
+1. The text model (`AI_PROVIDER` / `AI_MODEL`) turns the petition into a short visual description (≤ 60 words) under
+   strict rules. If that fails, or the description contains unsafe terms, a keyword-based template is used instead
+   (it never copies the user's words).
+2. The description is wrapped in a fixed prompt: flat/editorial illustration, poster or symbolic style, never
+   photorealistic; no real, identifiable or named people, public figures or police officers' faces (generic,
+   stylised African community figures seen from behind, or symbolic objects); no violence, blood, injuries, weapons,
+   nudity or children in distress; no text, logos or party flags; nothing that could pass as evidence of a real
+   event; hopeful palette with civic green `#0B6E4F` and amber `#F4A300`; Nigerian/African setting where relevant.
+3. OpenAI Images (`/v1/images/generations`, `size 1536x1024`, `n 1`) generates the image. Both `b64_json` and `url`
+   responses are handled; the result is returned as a data URL.
+
+In the form, **Use this image** puts the data URL exactly where a normal upload goes (`filePreview.file` on
+`/startcamp` and `/editcamp`; appended to the cover images `{ url, type: "image" }` in the petition modal), so the
+submission code is unchanged. The preview carries the caption "AI-generated illustration. It does not show real
+people or events." Content-policy rejections (`upstream_400:moderation_blocked` etc.) show "Try describing the issue
+differently".
+
+Limits: 5 images per IP per hour and `AI_IMAGE_DAILY_CAP` per day (in-memory, best-effort, like the text limits).
+Errors: `400` validation, `429 rate_limited|daily_cap_reached`, `503 image_unavailable`,
+`502 { error: "image_error", code: "upstream_<status>:<code>" | "timeout" }`.
+
+**Cost (approximate, check the OpenAI pricing page):** `gpt-image-1` at medium quality, 1536×1024 is listed at about
+**$0.063 per image** (low ≈ $0.016, high ≈ $0.25), plus a small text-model call for the description. At the default
+cap of 100 images/day that is up to ≈ $6.30/day per instance. `dall-e-3` standard 1792×1024 is about $0.08.
+
+**Model note:** OpenAI's model and deprecation pages (checked December 2026) say `gpt-image-1` was shut down on
+23 October 2026 (also `gpt-image-1.5` / `gpt-image-1-mini` on 1 December 2026; `gpt-image-2` is deprecated). The
+default is kept at `gpt-image-1` as specified, but in production set `AI_IMAGE_MODEL` to a current image model
+listed on https://developers.openai.com/api/docs/models and check its sizes, quality values and price. A retired
+model shows up as `502` with a code like `upstream_404:model_not_found`.
+
+**Function duration on Vercel:** one image takes about 15–60 s (the route allows up to 90 s). The default Vercel
+function timeout can be shorter, depending on the plan. The route exports `maxDuration`, but Next.js 12 does not pass
+it to Vercel, so set it in `vercel.json` (allowed maximum depends on the plan):
+
+```json
+{ "functions": { "src/pages/api/petition-image.ts": { "maxDuration": 120 } } }
+```
+
+The response can be a few MB, so the route sets `responseLimit: "8mb"`; the request body is limited to 32 KB.
+
 ## Enabling on Vercel
 
 1. Vercel → project `peoples-power-tech-23` → Settings → Environment Variables.
 2. Add `AI_API_KEY` (mark as Sensitive) for Production (and Preview if wanted). Optionally add
-   `AI_PROVIDER`, `AI_MODEL`, `AI_DAILY_CAP`, `OPENAI_TRANSCRIBE_KEY`.
+   `AI_PROVIDER`, `AI_MODEL`, `AI_DAILY_CAP`, `OPENAI_TRANSCRIBE_KEY`, and for images `OPENAI_IMAGE_KEY`,
+   `AI_IMAGE_MODEL`, `AI_IMAGE_QUALITY`, `AI_IMAGE_DAILY_CAP`.
 3. Redeploy (env changes only apply to new deployments).
 4. Check: `curl https://peoplespower.live/api/petition-assistant` should return `{"enabled":true,...}`.
 5. Set a monthly spending limit on the AI provider account, and update `AI_PROVIDER_NAME` in

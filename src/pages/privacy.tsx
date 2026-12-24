@@ -98,6 +98,8 @@ const PrivacyPage = (): JSX.Element => (
 				type (and your voice recordings, if you use the microphone and the recording is transcribed on our server) is sent to our AI
 				service provider ({AI_PROVIDER_NAME}) solely to generate a draft petition for you. We do not use it to train AI models. Do not enter
 				sensitive information you do not want processed in this way. Nothing is published until you review the draft and post it yourself.
+				If you use image generation (&quot;Generate image with AI&quot;), your petition text is sent to our AI service provider
+				(OpenAI) to create an illustration; the image is only added to your petition if you choose &quot;Use this image&quot;.
 			</P>
 			<P>We never sell your personal data.</P>
 		</LegalSection>

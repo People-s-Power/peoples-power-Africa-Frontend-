@@ -18,6 +18,7 @@ type Bucket = { count: number; resetAt: number }
 const g = globalThis as unknown as {
 	__ppAiBuckets?: Map<string, Bucket>
 	__ppAiDaily?: { day: string; count: number }
+	__ppAiDailyScoped?: Map<string, { day: string; count: number }>
 }
 const buckets: Map<string, Bucket> = g.__ppAiBuckets || (g.__ppAiBuckets = new Map())
 
@@ -37,9 +38,17 @@ function dailyCap(): number {
 
 export type RateResult = { ok: true } | { ok: false; reason: "rate_limited" | "daily_cap_reached"; retryAfter: number }
 
+/**
+ * Optional per-route limits. Omit for the defaults (20 per IP per 10 minutes, shared AI_DAILY_CAP).
+ * `dailyScope` gives the route its own daily counter (with `dailyCap`) instead of the shared one.
+ */
+export type RateOptions = { max?: number; windowMs?: number; dailyScope?: string; dailyCap?: number }
+
 /** Counts one request for `scope` + client IP. Call only for requests that would hit the AI provider. */
-export function checkRateLimit(req: NextApiRequest, scope: string): RateResult {
+export function checkRateLimit(req: NextApiRequest, scope: string, opts: RateOptions = {}): RateResult {
 	const now = Date.now()
+	const windowMs = opts.windowMs && opts.windowMs > 0 ? opts.windowMs : WINDOW_MS
+	const maxPerWindow = opts.max && opts.max > 0 ? opts.max : MAX_PER_WINDOW
 
 	// Opportunistic cleanup so the map cannot grow without bound.
 	if (buckets.size > 5000) {
@@ -51,22 +60,36 @@ export function checkRateLimit(req: NextApiRequest, scope: string): RateResult {
 	const key = `${scope}:${getClientIp(req)}`
 	let b = buckets.get(key)
 	if (!b || b.resetAt <= now) {
-		b = { count: 0, resetAt: now + WINDOW_MS }
+		b = { count: 0, resetAt: now + windowMs }
 		buckets.set(key, b)
 	}
-	if (b.count >= MAX_PER_WINDOW) {
+	if (b.count >= maxPerWindow) {
 		return { ok: false, reason: "rate_limited", retryAfter: Math.ceil((b.resetAt - now) / 1000) }
 	}
 
-	// Global daily cap (shared by all AI routes in this instance).
+	// Daily cap: shared by all AI routes in this instance, unless the route has its own `dailyScope`.
 	const today = new Date().toISOString().slice(0, 10)
-	if (!g.__ppAiDaily || g.__ppAiDaily.day !== today) g.__ppAiDaily = { day: today, count: 0 }
-	if (g.__ppAiDaily.count >= dailyCap()) {
+	let daily: { day: string; count: number }
+	let cap: number
+	if (opts.dailyScope) {
+		const scoped = g.__ppAiDailyScoped || (g.__ppAiDailyScoped = new Map())
+		daily = scoped.get(opts.dailyScope) as { day: string; count: number }
+		if (!daily || daily.day !== today) {
+			daily = { day: today, count: 0 }
+			scoped.set(opts.dailyScope, daily)
+		}
+		cap = opts.dailyCap && opts.dailyCap > 0 ? opts.dailyCap : dailyCap()
+	} else {
+		if (!g.__ppAiDaily || g.__ppAiDaily.day !== today) g.__ppAiDaily = { day: today, count: 0 }
+		daily = g.__ppAiDaily
+		cap = dailyCap()
+	}
+	if (daily.count >= cap) {
 		const tomorrow = new Date(today + "T00:00:00Z").getTime() + 24 * 3600 * 1000
 		return { ok: false, reason: "daily_cap_reached", retryAfter: Math.ceil((tomorrow - now) / 1000) }
 	}
 
 	b.count += 1
-	g.__ppAiDaily.count += 1
+	daily.count += 1
 	return { ok: true }
 }
