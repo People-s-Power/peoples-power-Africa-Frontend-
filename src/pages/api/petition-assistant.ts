@@ -13,7 +13,7 @@
  * Rate limits are in-memory and best-effort on serverless (see utils/aiRateLimit.ts).
  */
 import type { NextApiRequest, NextApiResponse } from "next"
-import { provider } from "utils/aiProvider"
+import { aiKey, provider } from "utils/aiProvider"
 import { checkRateLimit } from "utils/aiRateLimit"
 import { languageNote, PETITION_ASSISTANT_PROMPT } from "utils/petitionAssistantPrompt"
 
@@ -32,7 +32,7 @@ function stripSlash(s: string): string {
 }
 
 export function whisperAvailable(): boolean {
-	return Boolean(process.env.OPENAI_TRANSCRIBE_KEY || (provider() === "openai" && process.env.AI_API_KEY))
+	return Boolean(process.env.OPENAI_TRANSCRIBE_KEY || (provider() === "openai" && aiKey()))
 }
 
 function validate(body: any): { ok: true; messages: ChatMessage[]; lang: "en" | "pcm" } | { ok: false; error: string } {
@@ -149,7 +149,7 @@ export function parseModelOutput(text: string): { reply: string; draft?: Draft }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
 	res.setHeader("Cache-Control", "no-store")
-	const key = process.env.AI_API_KEY
+	const key = aiKey()
 
 	if (req.method === "GET") {
 		return res.status(200).json({ enabled: Boolean(key), whisper: Boolean(key) && whisperAvailable() })
