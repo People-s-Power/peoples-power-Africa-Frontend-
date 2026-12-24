@@ -167,10 +167,11 @@ const UpdateProfileComp = (): JSX.Element => {
 
 
 	return (
-		<form onSubmit={handleSubmit} className="lg:w-[300px] mx-auto">
+		<form onSubmit={handleSubmit} className="w-full max-w-[640px]">
+			<div className="pp-sec-h mt-2 mb-3"><b className="block text-[15px] text-[#00401c]">Basic information</b></div>
 			<div className=" mb-3 g-md-4 g-2">
 				<div className="col">
-					<label className="form-label">Fullname</label>
+					<label className="form-label">Full name</label>
 					<input type="text" name="name" className="form-control" value={info?.name || ""} onChange={handleChange} />
 				</div>
 				{/* <div className="col">
@@ -184,14 +185,14 @@ const UpdateProfileComp = (): JSX.Element => {
 					/>
 				</div> */}
 			</div>
-			<div className=" mb-3 g-md-4 g-2 ">
+			<div className="mb-3 grid grid-cols-1 md:grid-cols-2 gap-3">
 				<div className="col">
 					<label className="form-label">Email</label>
 					<input type="text" className="form-control" placeholder={user?.email} disabled />
 				</div>
 
 				<div className="col">
-					<label className="form-label">Phone no</label>
+					<label className="form-label">Phone number</label>
 					<input type="text" name="phone" className="form-control" value={info?.phone || ""} onChange={handleChange} />
 				</div>
 			</div>
@@ -204,14 +205,15 @@ const UpdateProfileComp = (): JSX.Element => {
 				</div>
 			</div>
 
-			<div className="mb-3">
-				<label className="form-label fw-bold">Interests</label>
-				<div>
+			<div className="mb-4 mt-4">
+				<label className="form-label fw-bold mb-0">Interests</label>
+				<small className="d-block text-gray-500 mb-2">Pick the causes you care about. We use them to show you petitions and experts.</small>
+				<div className="flex flex-wrap gap-2">
 					{INTERESTS.map((interest) => (
-						<div key={interest} className="w-full flex items-center gap-2">
+						<label key={interest} className="inline-flex items-center gap-2 px-3 py-1.5 border border-gray-200 rounded-full text-sm cursor-pointer bg-white hover:border-[#00401c]">
 							<input name="interests" className="rounded text-[#f7a815] ring-0 outline-none" type="checkbox" defaultChecked={user?.interests.includes(interest)} />
 							{interest}
-						</div>
+						</label>
 					))}
 				</div>
 			</div>
@@ -240,7 +242,8 @@ const UpdateProfileComp = (): JSX.Element => {
 					/>
 				</div>
 			</div> */}
-			<div className=" g-md-4 mb-3">
+			<div className="pp-sec-h mt-2 mb-3"><b className="block text-[15px] text-[#00401c]">Location</b><small className="text-gray-500">Helps us suggest experts and petitions near you.</small></div>
+			<div className="mb-3 grid grid-cols-1 md:grid-cols-2 gap-3">
 				<div className="col">
 					<label className="form-label fw-bold" htmlFor="country">
 						Country
@@ -258,7 +261,8 @@ const UpdateProfileComp = (): JSX.Element => {
 				</div>
 			</div>
 
-			<div className="my-4">
+			<div className="pp-sec-h mt-2 mb-3"><b className="block text-[15px] text-[#00401c]">Payout account</b><small className="text-gray-500">Where money from your Wallet is paid out.</small></div>
+			<div className="mb-3">
 				<label className="form-label fw-bold" htmlFor="">
 					Select Bank
 				</label>
@@ -276,7 +280,7 @@ const UpdateProfileComp = (): JSX.Element => {
 
 			<div className="my-4">
 				<label className="form-label fw-bold" htmlFor="accountNumber">
-					Acount Number
+					Account Number
 				</label>
 				<input type="number" name="accountNumber" className="form-control"
 					value={accountNumber}
@@ -294,9 +298,9 @@ const UpdateProfileComp = (): JSX.Element => {
 				<p className="text-lg my-2">{accountName}</p>
 			</div>
 
-			<div className="flex">
-				<button disabled={loading} className="btn px-5 py-2 rounded-pill border-3 fw-bold btn-outline-warning">
-					{loading ? <Loader content="processing..." /> : "Update"}
+			<div className="flex gap-2 pt-3 border-t border-gray-100">
+				<button disabled={loading} className="btn px-5 py-2 rounded-pill fw-bold text-white" style={{ background: "#00401c" }}>
+					{loading ? <Loader content="processing..." /> : "Save changes"}
 				</button>
 				<button type="reset" className="btn px-5 text-black py-2 rounded-pill bg-light text-warning" onClick={() => setInfo(user)}>
 					Cancel
