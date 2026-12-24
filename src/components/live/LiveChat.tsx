@@ -416,45 +416,35 @@ export function LiveChatSidePanel({ chat, loginHref }: { chat: LiveChat; loginHr
 	)
 }
 
-/** Phones (below md): the reactions bar and a "Comments" button that opens a bottom sheet. */
+/** Phones (below md): the reactions bar and the live comments shown open under the video (can be hidden). */
 export function LiveChatMobile({ chat, loginHref }: { chat: LiveChat; loginHref: string }): JSX.Element {
-	const [open, setOpen] = useState(false)
+	const [open, setOpen] = useState(true)
 	const count = chat.comments.length
-	useEffect(() => {
-		if (!open) return
-		const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
-		window.addEventListener("keydown", onKey)
-		return () => window.removeEventListener("keydown", onKey)
-	}, [open])
 	return (
 		<div className="mt-2 md:hidden">
 			<div className="flex flex-wrap items-center gap-2">
 				<ReactionBar chat={chat} compact />
-				<button type="button" className="rounded-full border border-gray-300 px-3 py-1 text-sm font-semibold" onClick={() => setOpen(true)}>
-					💬 Comments{count ? ` (${count})` : ""}
-				</button>
 			</div>
-			{open && (
-				<div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" onClick={() => setOpen(false)}>
-					<div
-						className="flex h-[70vh] flex-col rounded-t-2xl bg-white p-3"
-						onClick={(e) => e.stopPropagation()}
-						role="dialog"
-						aria-modal="true"
-						aria-label="Live comments"
+			<div className="mt-2 rounded-lg border border-gray-200 bg-white p-3">
+				<div className="mb-2 flex items-center justify-between">
+					<h2 className="text-base font-bold">💬 Live comments{count ? ` (${count})` : ""}</h2>
+					<button
+						type="button"
+						className="rounded-full px-3 py-1 text-sm font-semibold text-gray-600"
+						onClick={() => setOpen((o) => !o)}
+						aria-expanded={open}
 					>
-						<div className="mb-2 flex items-center justify-between">
-							<h2 className="text-base font-bold">Live comments</h2>
-							<button type="button" className="rounded-full px-3 py-1 text-sm font-semibold" onClick={() => setOpen(false)}>
-								Close
-							</button>
-						</div>
+						{open ? "Hide" : "Show"}
+					</button>
+				</div>
+				{open && (
+					<div className="flex h-[60vh] min-h-[18rem] flex-col">
 						<div className="min-h-0 flex-1">
 							<LiveChatBody chat={chat} loginHref={loginHref} />
 						</div>
 					</div>
-				</div>
-			)}
+				)}
+			</div>
 		</div>
 	)
 }
