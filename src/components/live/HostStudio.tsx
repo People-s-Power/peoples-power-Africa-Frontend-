@@ -54,6 +54,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [accepted, setAccepted] = useState(false)
 	const [error, setError] = useState("")
 	const [micMuted, setMicMuted] = useState(false)
+	const [copied, setCopied] = useState(false)
+	const copiedTimer = useRef<any>(null)
+	useEffect(() => () => clearTimeout(copiedTimer.current), [])
 	const [camOff, setCamOff] = useState(false)
 	const [cameraCount, setCameraCount] = useState(0)
 	const [viewers, setViewers] = useState<number | null>(null)
@@ -259,6 +262,41 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	}
 
 	const live = phase === "live"
+
+	const copyShareLink = async () => {
+		let ok = false
+		try {
+			if (navigator.clipboard?.writeText) {
+				await navigator.clipboard.writeText(shareLink)
+				ok = true
+			}
+		} catch {
+			ok = false
+		}
+		if (!ok) {
+			// Fallback for browsers that block the Clipboard API (older phones, non-secure frames).
+			try {
+				const ta = document.createElement("textarea")
+				ta.value = shareLink
+				ta.setAttribute("readonly", "")
+				ta.style.position = "fixed"
+				ta.style.opacity = "0"
+				document.body.appendChild(ta)
+				ta.select()
+				ok = document.execCommand("copy")
+				document.body.removeChild(ta)
+			} catch {
+				ok = false
+			}
+		}
+		if (ok) {
+			setCopied(true)
+			clearTimeout(copiedTimer.current)
+			copiedTimer.current = setTimeout(() => setCopied(false), 2500)
+		} else {
+			window.prompt("Copy this link:", shareLink)
+		}
+	}
 	return (
 		<div className="mx-auto grid max-w-5xl gap-4 md:grid-cols-[3fr_2fr]">
 			<div>
@@ -328,10 +366,11 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						</p>
 						<button
 							type="button"
-							className="mt-2 rounded-full border border-gray-300 px-3 py-1 text-xs"
-							onClick={() => navigator.clipboard?.writeText(shareLink).catch(() => undefined)}
+							className={`mt-2 rounded-full border px-3 py-1 text-xs ${copied ? "border-green-600 bg-green-50 text-green-700 font-semibold" : "border-gray-300"}`}
+							onClick={() => copyShareLink()}
+							aria-live="polite"
 						>
-							Copy link
+							{copied ? "✓ Link copied" : "Copy link"}
 						</button>
 						{notified !== null && notified > 0 && (
 							<p className="mt-2 text-xs text-gray-600">
