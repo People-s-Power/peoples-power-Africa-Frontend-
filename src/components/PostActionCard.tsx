@@ -1,5 +1,6 @@
 import React from "react"
 import PropTypes, { InferProps } from "prop-types"
+import GoLive from "./GoLive"
 
 const PostActionCardProp = {
 	authorImage: PropTypes.string,
@@ -10,6 +11,9 @@ const PostActionCardProp = {
 	count: PropTypes.any,
 	refresh: PropTypes.func,
 	hashtag: PropTypes.string,
+	// When set, shows the Go Live button (record an event and post it as this account).
+	goLiveAuthorId: PropTypes.string,
+	goLiveAuthorName: PropTypes.string,
 }
 
 export default function PostActionCard({
@@ -20,7 +24,9 @@ export default function PostActionCard({
 	handelOpenFindExpart,
 	count,
 	refresh,
-	hashtag
+	hashtag,
+	goLiveAuthorId,
+	goLiveAuthorName,
 }: InferProps<typeof PostActionCardProp>): JSX.Element {
 	return (
 		<div className="border-b border-gray-300">
@@ -60,6 +66,7 @@ export default function PostActionCard({
 					<img className="w-6 h-6 my-auto" src="/images/home/icons/tabler_article.svg" alt="" />
 					<div className="my-auto text-sm ml-3">Make a Post</div>
 				</div>
+				{goLiveAuthorId && <GoLive authorId={goLiveAuthorId} authorName={goLiveAuthorName || ""} onPosted={() => refresh?.()} />}
 			</div>
 
 			{count > 0 && (

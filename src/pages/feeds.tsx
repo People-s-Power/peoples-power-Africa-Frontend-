@@ -404,6 +404,8 @@ const HomePage = () => {
 						count={count}
 						hashtag={hashtag}
 						refresh={refresh}
+						goLiveAuthorId={active?._id || active?.id}
+						goLiveAuthorName={active?.name}
 					/>
 					{loading ? (
 						<div className="w-full">
