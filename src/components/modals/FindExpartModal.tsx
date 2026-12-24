@@ -30,7 +30,19 @@ const FindExpartModalProp = {
 
 type Place = { country: string; city: string; users: number; orgs: number; total: number }
 const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
-const placeLabel = (p: { city?: string; country?: string }) => [p.city, p.country].filter(Boolean).join(", ")
+// Some profiles store "----" (or similar) as the city: show just the country for those.
+const realCity = (c?: string) => (c && /[a-z]/i.test(c) ? c : "")
+const placeLabel = (p: { city?: string; country?: string }) => [realCity(p.city), p.country].filter(Boolean).join(", ")
+
+/**
+ * Sub-categories nobody has registered under yet fall back to the closest one that has experts
+ * (live data 24 Dec 2026: "human right action", "equality" and "others" had none).
+ */
+const SUB_FALLBACK: Record<string, string> = {
+	"human right action": "human right awareness",
+	equality: "human right awareness",
+	others: "social policy",
+}
 
 /** Media links from the post, so the expert can see the evidence. Recorded WebM is linked as MP4. */
 function evidenceLines(post: any): string {
@@ -61,6 +73,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 	const [postPlace, setPostPlace] = useState<{ country?: string; city?: string }>({})
 	const [places, setPlaces] = useState<Place[] | null>(null)
 	const [pickedByUser, setPickedByUser] = useState(false)
+	const [subFallbackFrom, setSubFallbackFrom] = useState("")
 
 	useEffect(() => {
 		if (!open || !fromPost || preparedFor === (fromPost._id || fromPost.id)) return
@@ -95,7 +108,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 			})
 			.catch(() => {
 				setCategoryValue("law")
-				setSubCategoryValue("human right action")
+				setSubCategoryValue("human right awareness")
 				toast.info("We copied your post into the message. Please check it and pick the expert type.")
 			})
 			.finally(() => setPreparing(false))
@@ -111,6 +124,12 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 			.then(({ data }) => {
 				if (stop) return
 				const list: Place[] = data?.places || []
+				// Nobody registered under the suggested sub-category: move to the closest one that has experts.
+				if (fromPost && !pickedByUser && !list.length && SUB_FALLBACK[subCategoryValue] && !subFallbackFrom) {
+					setSubFallbackFrom(subCategoryValue)
+					setSubCategoryValue(SUB_FALLBACK[subCategoryValue])
+					return
+				}
 				setPlaces(list)
 				if (!fromPost || pickedByUser || !list.length) return
 				const find = (c?: string, t?: string) => list.find((p) => same(p.country, c) && (!t || same(p.city, t)))
