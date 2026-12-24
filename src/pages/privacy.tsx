@@ -107,7 +107,9 @@ const PrivacyPage = (): JSX.Element => (
 				gone. The title, your display name and any petition you link are shown to viewers while you are live and are part of the share
 				link. Anyone can watch without an account, and we do not keep a record of who watches a stream; to deliver the video, Agora
 				processes viewers&apos; connection data such as their IP address. If you report a stream, the report goes to our moderators
-				without your IP address or account.
+				without your IP address or account. Signed-in members can comment on, reply to and react to a live stream: comments and
+				reactions are shown live to everyone watching, together with your display name and profile picture. They are kept only in our
+				server&apos;s memory while the stream is live and are not saved after the stream ends.
 			</P>
 			<P>We never sell your personal data.</P>
 		</LegalSection>
