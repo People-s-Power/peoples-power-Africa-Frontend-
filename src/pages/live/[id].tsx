@@ -9,8 +9,34 @@ import ReportStream from "components/live/ReportStream"
 import { useLiveStatus } from "components/live/useLiveStatus"
 
 const LiveViewer = dynamic(() => import("components/live/LiveViewer"), { ssr: false })
+const LiveWithChat = dynamic(() => import("components/live/LiveWithChat"), { ssr: false })
 
 type Stream = { id: string; title: string; hostName: string; petitionSlug: string | null; startedAt: string | null; live: boolean; viewers: number | null }
+
+function StreamInfo({ stream }: { stream: Stream }): JSX.Element {
+	return (
+		<>
+			<div className="mt-3 flex flex-wrap items-center gap-2">
+				{stream.live && <LiveBadge />}
+				{stream.live && stream.viewers !== null && <span className="text-xs text-gray-600">{stream.viewers} watching</span>}
+			</div>
+			<h1 className="mb-1 mt-2 text-xl font-bold">{stream.title}</h1>
+			<p className="mb-2 text-sm text-gray-600">{stream.hostName}</p>
+			{stream.petitionSlug && (
+				<p className="mb-3 text-sm">
+					<Link href={`/campaigns/${encodeURIComponent(stream.petitionSlug)}`}>
+						<a className="font-bold">Read the petition linked to this stream</a>
+					</Link>
+				</p>
+			)}
+			<p className="mb-3 text-xs text-gray-600">
+				This stream is not recorded or saved. Comments are shown live and are not saved after the stream ends. Moderators may end it at any
+				time.
+			</p>
+			<ReportStream channel={stream.id} />
+		</>
+	)
+}
 
 const WatchPage = (): JSX.Element => {
 	const { query, isReady } = useRouter()
@@ -44,7 +70,7 @@ const WatchPage = (): JSX.Element => {
 		<FrontLayout showFooter={false}>
 			<>
 				<SEO title={stream?.title || "Live stream"} description="A live stream on People Power." path="/live" />
-				<div className="mx-auto max-w-4xl px-3 py-4">
+				<div className="mx-auto max-w-6xl px-3 py-4">
 					<Link href="/live">
 						<a className="mb-3 inline-block text-sm">Back to all live streams</a>
 					</Link>
@@ -54,27 +80,15 @@ const WatchPage = (): JSX.Element => {
 					{stream && !invalid && (
 						<>
 							{stream.live ? (
-								<LiveViewer channel={stream.id} onNotLive={load} />
+								<LiveWithChat channel={stream.id} info={<StreamInfo stream={stream} />}>
+									<LiveViewer channel={stream.id} onNotLive={load} />
+								</LiveWithChat>
 							) : (
 								<div className="rounded-lg bg-gray-100 p-6 text-center text-sm text-gray-700">
 									This stream is not live at the moment. It may have ended. Live streams are not recorded, so there is no replay.
 								</div>
 							)}
-							<div className="mt-3 flex flex-wrap items-center gap-2">
-								{stream.live && <LiveBadge />}
-								{stream.live && stream.viewers !== null && <span className="text-xs text-gray-600">{stream.viewers} watching</span>}
-							</div>
-							<h1 className="mb-1 mt-2 text-xl font-bold">{stream.title}</h1>
-							<p className="mb-2 text-sm text-gray-600">{stream.hostName}</p>
-							{stream.petitionSlug && (
-								<p className="mb-3 text-sm">
-									<Link href={`/campaigns/${encodeURIComponent(stream.petitionSlug)}`}>
-										<a className="font-bold">Read the petition linked to this stream</a>
-									</Link>
-								</p>
-							)}
-							<p className="mb-3 text-xs text-gray-600">This stream is not recorded or saved. Moderators may end it at any time.</p>
-							<ReportStream channel={stream.id} />
+							{!stream.live && <StreamInfo stream={stream} />}
 						</>
 					)}
 				</div>

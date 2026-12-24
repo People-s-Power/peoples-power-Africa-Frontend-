@@ -14,9 +14,47 @@ The feature turns itself off when any of the environment variables below is miss
 - **Host studio** (`/live/studio`): camera and microphone preview, a title (required, up to 100 characters), an optional petition link, a safety notice the host must tick, mute or unmute, camera on or off, switch camera (shown when the device has more than one camera, for example front and back on a phone), End stream, and a share link with a copy button. It works in mobile browsers that support WebRTC (current Chrome, Safari and Firefox).
 - **Safety notice** (the host must tick it before going live): do not show people's faces or private details without consent; do not accuse a named person of being guilty of a crime; do not film children; the stream is not recorded or saved and moderators may end it at any time; in an emergency, call 112 (`EMERGENCY_NUMBER` in `src/utils/siteConfig.ts`).
 - **/live**: "Live now" list (title, host's first name, number of viewers, Watch button). Refreshes every 30 seconds.
-- **/live/[channel]**: the watch page with the live video, viewer count, the petition link (when the host's share link was used) and **Report this stream**.
+- **/live/[channel]**: the watch page with the live video, viewer count, the petition link (when the host's share link was used), **live comments and reactions** (see below) and **Report this stream**.
 - **Moderation**: a moderator can end any stream with `POST /api/live/admin` (see below).
 - **Live badge and notifications** (see the next section): a "Live now" strip on /feeds, a red LIVE badge with the number of streams in the /feeds sidebar, a "<Name> is live" notice for the host's followers, and a small "is live" message on /feeds when a new stream starts.
+
+## Comments and reactions
+
+Both the watch page and the host studio (while live) show live comments and reactions. On desktop they are in a side panel next to the video; on phones the reactions bar sits under the video and a **💬 Comments** button opens a bottom sheet.
+
+- **Comments and replies**: newest at the bottom. Each comment has a **Reply** button; replies are shown under the comment they answer (one level: a reply to a reply goes under the same comment). Up to 500 characters; emoji are allowed. The 😊 button opens a small built-in emoji grid (no emoji library). Comments show the member's display name and profile picture, the time, and a **Host** label for the host.
+- **Reactions**: 👍 Like, ❤️ Love, 😂 Haha, 😮 Wow, 😢 Sad, 😡 Angry, ✊ Support. Each button shows how many **people** have used that reaction on this stream (for example "❤️ 23"); the tooltip says "Love: 23 people". Members can tap as often as they like; every tap makes an emoji float up over the video for everyone watching. The backend also counts total taps per reaction.
+- **Signed-out viewers** can read comments and see the counts. Instead of the comment box they see **Log in to comment and react** (link to /login), and the reaction buttons are disabled.
+- **Deleting**: authors can delete their own comments; the host can delete any comment on their stream (this needs `LIVE_CHAT_SECRET`, below). Deleting a comment also deletes its replies. **Report this stream** is unchanged.
+- **Not saved**: comments and reaction counts are kept only in the backend's memory while the stream is live (at most the 300 most recent comments). They are never written to a database and are not saved after the stream ends: a stream's comments are dropped when nobody has been connected and nothing has happened for 30 minutes, and in any case 6 hours after the first comment or reaction. The panel says "Comments are not saved after the stream ends."
+- **Limits** (per member, checked by the backend): 1 comment every 2 seconds and 30 per minute; 10 reaction taps per second. Reaction updates are sent to viewers at most every 0.4 seconds per stream (grouped). Line breaks, control characters and text-direction override characters are removed; text is always shown as plain text (no HTML).
+- If the backend cannot be reached, the panel says "Comments are not available right now." and the stream itself keeps working.
+
+### How it works
+
+The site's browser code opens its own socket.io connection to the backend namespace **`/live`** (`{SERVER_URL}/live`, people-powApi-v5 `src/live/live-chat.gateway.ts` and `live-chat.service.ts`). This namespace accepts signed-out connections (the main namespace used for notifications and messages does not). The sign-in token (`__ed_KEY`) is sent at connect time as `auth.token`; the backend checks it (same JWT secret as the rest of the API) and loads the member's name and picture. Everything the server sends about the author is stamped by the server; nothing the browser says about the user is trusted.
+
+Events (client to server, each answered through the socket.io acknowledgement with `{ ok: true, ... }` or `{ ok: false, error }`):
+
+| Event | Who | Payload | Answer |
+| --- | --- | --- | --- |
+| `live:join` | anyone | `{ channel, hostProof? }` | `{ ok, comments, counts, hostUserId, me, isHost }` |
+| `live:leave` | anyone | `{ channel }` | `{ ok }` |
+| `live:comment` | signed in | `{ channel, text, parentId? }` | `{ ok, comment }` |
+| `live:delete` | author or host | `{ channel, id }` | `{ ok, ids }` |
+| `live:react` | signed in | `{ channel, type }` (`like`, `love`, `haha`, `wow`, `sad`, `angry`, `support`) | `{ ok }` |
+
+Server to everyone in the stream's room `live:<channel>`: `live:comment` (the comment with `id`, `parentId`, `text`, `author { id, name, avatar }`, `createdAt`), `live:deleted { ids }`, `live:reactions { counts: { love: { taps, people }, ... }, burst: { love: 3 } }` and `live:host { hostUserId }`. Channel names must match `^[A-Za-z0-9_-]{1,64}$`. A connection is in one stream room at a time. Errors: `invalid_channel`, `login_required`, `not_joined`, `invalid_text`, `parent_not_found`, `forbidden`, `not_found`, `invalid_reaction`, `rate_limited`, `busy`.
+
+**Host identity.** When `LIVE_CHAT_SECRET` is set, `POST /api/live/start` also returns `hostProof`: `<expiry>.<HMAC-SHA256(LIVE_CHAT_SECRET, "pp-live-host|<channel>|<member id>|<expiry>")>` (expiry = 5 hours). The studio sends it with `live:join`. The backend checks it with the same secret and only for the signed-in member it names, then remembers that member as the stream's host (in memory). Without the secret on both sides no proof is issued or accepted: comments and reactions still work, but the host can only delete their own comments.
+
+**One server instance.** The backend's socket.io server has no Redis adapter (like the existing notification and chat sockets), so this works while the API runs as one instance. If the API is scaled to several instances, add the socket.io Redis adapter and move the store to Redis first.
+
+### Deploy order (comments)
+
+1. Generate one long random value (for example `openssl rand -base64 48`) and set it as **`LIVE_CHAT_SECRET`** in DigitalOcean (people-powApi-v5 app, as an encrypted environment variable) and in Vercel (this project, Production). Use the same value in both.
+2. Deploy the backend (`src/live/live-chat.gateway.ts`). It works on its own: it accepts no host proofs until the secret is set.
+3. Deploy this site. Before the backend is deployed the panel shows "Comments are not available right now." and nothing else changes.
 
 ## Live badge and notifications
 
@@ -45,6 +83,7 @@ All are server-side only. Never add a `NEXT_PUBLIC_` prefix. Redeploy after chan
 | `AGORA_CUSTOMER_ID` | yes | Agora RESTful API Customer ID. Used to list channels, count viewers and end streams. |
 | `AGORA_CUSTOMER_SECRET` | yes | Agora RESTful API Customer Secret. Secret. |
 | `LIVE_ADMIN_SECRET` | yes | A long random string (for example 40+ characters from a password manager). Moderators send it to `/api/live/admin`. Secret. |
+| `LIVE_CHAT_SECRET` | no (needed for host comment deletion) | A long random string (at least 16 characters; use 40+). **The same value must also be set on the backend (DigitalOcean).** Signs the host proof for live comments. Secret. |
 
 Test-only overrides (leave them unset in production): `AGORA_API_BASE` (default `https://api.agora.io`) and `LIVE_BACKEND_URL` (default `https://people-powapi-v5-5ifxz.ondigitalocean.app/api/v5`).
 
@@ -61,11 +100,11 @@ No other Agora product is used (no Cloud Recording, no Media Push).
 
 ### Vercel
 
-Add the five variables above and redeploy. `vercel.json` sets a 30-second limit for each `/api/live/*` route.
+Add the five required variables above (and `LIVE_CHAT_SECRET`) and redeploy. `vercel.json` sets a 30-second limit for each `/api/live/*` route.
 
 ## How it works
 
-The site has no database of its own, so the feature is **stateless**: nothing about a stream is stored by the site. (The only thing stored anywhere is the optional follower notice in the backend, described above.)
+The site has no database of its own, so the feature is **stateless**: nothing about a stream is stored by the site. (The only thing stored anywhere is the optional follower notice in the backend, described above. Live comments are kept in the backend's memory only while the stream is live; see "Comments and reactions".)
 
 1. **Start** (`POST /api/live/start`). The studio sends the member's sign-in token (the `__ed_KEY` cookie, as `Authorization: Bearer ...`). The server asks the backend who the token belongs to (`GET /auth/me`, the call the site already makes on load) and allows the stream only if the account has `emailVerified: true` and is not deactivated (`isActive` is not `false`). Nothing the browser says about the user is trusted. The server then returns:
    - a new **channel name** (see below);
@@ -108,7 +147,7 @@ This uses Agora's kicking rule (`POST /dev/v1/kicking-rule`): everyone in the ch
 | Route | Who | Request | Response |
 | --- | --- | --- | --- |
 | `GET /api/live/status` | anyone | | `{ enabled }` |
-| `POST /api/live/start` | logged-in member (Bearer sign-in token or cookie) | `{ title, petition?, acceptedRules: true }` | `{ channel, ticket, appId, uid, token, expiresIn }` |
+| `POST /api/live/start` | logged-in member (Bearer sign-in token or cookie) | `{ title, petition?, acceptedRules: true }` | `{ channel, ticket, appId, uid, token, expiresIn, hostProof? }` (`hostProof` only when `LIVE_CHAT_SECRET` is set) |
 | `GET /api/live/token?channel=` | anyone | | `{ appId, channel, uid, token, role: "audience", expiresIn }` or 409 `not_live` |
 | `GET /api/live/list` | anyone | | `{ live: [{ id, title, hostName, viewers }] }` |
 | `GET /api/live/stream?channel=&t=` | anyone | | `{ stream: { id, title, hostName, petitionSlug, startedAt, live, viewers } }` |
@@ -120,7 +159,7 @@ Errors are short codes such as `login_required`, `email_not_verified`, `account_
 
 ## Testing
 
-`ppfe/test_badge_unit.js` checks the strip and message logic (`src/utils/live/feedLive.ts`: which streams are new, own streams, notice links) and `ppfe/test_badge_render.js` renders the strip and badge. The backend tests are in `src/live/live-notify.service.spec.ts` (`npx jest src/live`).
+`ppfe/test_badge_unit.js` checks the strip and message logic (`src/utils/live/feedLive.ts`: which streams are new, own streams, notice links) and `ppfe/test_badge_render.js` renders the strip and badge. The backend tests are in `src/live/live-notify.service.spec.ts`, `src/live/live-chat.service.spec.ts` and `src/live/live-chat.gateway.spec.ts` (`npx jest src/live`). `ppfe/test_live_chat_socket.js` connects real socket.io clients to the built backend gateway (`dist/live`, no database needed): signed-out read, comments, replies, reactions, host proof and deletes.
 
 `ppfe/test_live_unit.js` checks the token builder against Agora's published AccessToken2 test vectors and against Agora's reference implementation, plus the channel-name and ticket code. `ppfe/test_live.py` runs the built site (`next start`) against a mock backend and a mock Agora REST API (`ppfe/mock_live.py`, using the test-only overrides above).
 

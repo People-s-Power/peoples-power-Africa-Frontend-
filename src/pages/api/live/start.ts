@@ -3,7 +3,10 @@
  *
  *   POST /api/live/start   Authorization: Bearer <People Power sign-in token> (or the sign-in cookie)
  *        { title: string (1-100), petition?: slug or peoplespower.live/campaigns/<slug> link, acceptedRules: true }
- *     -> { channel, ticket, appId, uid, token, expiresIn }
+ *     -> { channel, ticket, appId, uid, token, expiresIn, hostProof? }
+ *
+ * hostProof (only when LIVE_CHAT_SECRET is set) lets the backend's live comments socket recognise the host,
+ * so the host can delete any comment on the stream (see utils/live/hostProof.ts).
  *
  * Who may go live is decided here, not in the browser: the token is checked with the backend (GET /auth/me)
  * and the account must have a verified email address and not be deactivated. Nothing is recorded or stored:
@@ -19,6 +22,7 @@ import { allowMethods, configOr503, petitionSlugFrom, tooMany } from "utils/live
 import { backendToken, ipKey, limitHit, verifyBackendUser } from "utils/live/auth"
 import { makeChannelName } from "utils/live/channel"
 import { HOST_UID, TOKEN_TTL_SEC } from "utils/live/config"
+import { liveChatSecret, signHostProof } from "utils/live/hostProof"
 import { signTicket } from "utils/live/ticket"
 
 export const config = { api: { bodyParser: { sizeLimit: "8kb" } }, maxDuration: 30 }
@@ -53,5 +57,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	const channel = makeChannelName(title, user.name)
 	const ticket = signTicket(c.appCertificate, { c: channel, t: title, h: user.name, p: petitionSlug, s: Math.floor(Date.now() / 1000) })
 	const token = buildRtcToken(c.appId, c.appCertificate, channel, HOST_UID, "publisher", TOKEN_TTL_SEC)
-	return res.status(200).json({ channel, ticket, appId: c.appId, uid: HOST_UID, token, expiresIn: TOKEN_TTL_SEC })
+	const chatSecret = liveChatSecret()
+	const hostProof = chatSecret ? signHostProof(chatSecret, channel, user.id, Math.floor(Date.now() / 1000) + TOKEN_TTL_SEC + 3600) : undefined
+	return res.status(200).json({ channel, ticket, appId: c.appId, uid: HOST_UID, token, expiresIn: TOKEN_TTL_SEC, hostProof })
 }

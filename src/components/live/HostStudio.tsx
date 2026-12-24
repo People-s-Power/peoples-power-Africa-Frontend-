@@ -7,11 +7,12 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 import { SITE_URL } from "utils/siteConfig"
 import { HTTP_URI } from "utils/constants"
 import { rememberOwn } from "utils/live/feedLive"
+import { LiveChatMobile, LiveChatSidePanel, ReactionFloats, useLiveChat } from "./LiveChat"
 import { LiveBadge, LiveRulesList } from "./LiveRules"
 import { liveErrorMessage, signInToken } from "./useLiveStatus"
 
 type Phase = "setup" | "starting" | "live" | "ending" | "ended"
-type Session = { channel: string; ticket: string; appId: string; uid: number; token: string }
+type Session = { channel: string; ticket: string; appId: string; uid: number; token: string; hostProof?: string }
 
 const TITLE_MAX = 100
 
@@ -60,6 +61,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [shareLink, setShareLink] = useState("")
 	const [streamQuery, setStreamQuery] = useState("")
 	const [notified, setNotified] = useState<number | null>(null)
+	const [chatFor, setChatFor] = useState<{ channel: string; hostProof?: string } | null>(null)
+	// Live comments and reactions while live. The host proof lets the host delete any comment.
+	const chat = useLiveChat(phase === "live" && chatFor ? chatFor.channel : "", chatFor?.hostProof)
 
 	const closeTracks = useCallback(() => {
 		try {
@@ -148,6 +152,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 			await client.setClientRole("host")
 			await client.join(session.appId, session.channel, session.token, session.uid)
 			await client.publish([micRef.current, camRef.current])
+			setChatFor({ channel: session.channel, hostProof: typeof session.hostProof === "string" ? session.hostProof : undefined })
 			setPhase("live")
 			notifyFollowers(title.trim(), link).then((n) => {
 				if (sessionRef.current?.channel === session.channel) setNotified(n)
@@ -167,6 +172,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		await leaveAgora()
 		closeTracks()
 		sessionRef.current = null
+		setChatFor(null)
 		setPreviewOn(false)
 		setPhase("ended")
 	}, [closeTracks, leaveAgora])
@@ -273,7 +279,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						</div>
 					)}
 					{camOff && previewOn && <div className="absolute inset-0 flex items-center justify-center text-sm text-white">Camera is off</div>}
+					{live && <ReactionFloats floats={chat.floats} />}
 				</div>
+				{live && <LiveChatMobile chat={chat} loginHref="/login" />}
 				{previewError && <p className="mt-2 text-sm text-red-600">{previewError}</p>}
 				{previewOn && (
 					<div className="mt-3 flex flex-wrap gap-2">
@@ -324,7 +332,13 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 								We let your {notified === 1 ? "follower" : `${notified} followers`} know that you are live.
 							</p>
 						)}
-						<p className="mt-2 text-xs text-gray-600">This stream is not recorded or saved. When you end it, it is gone.</p>
+						<p className="mt-2 text-xs text-gray-600">
+							This stream is not recorded or saved. When you end it, it is gone. Comments are not saved after the stream ends.
+						</p>
+						{chat.isHost && <p className="mt-1 text-xs text-gray-600">You can delete any comment on your stream.</p>}
+						<div className="mt-3">
+							<LiveChatSidePanel chat={chat} loginHref="/login" />
+						</div>
 					</>
 				) : (
 					<form
