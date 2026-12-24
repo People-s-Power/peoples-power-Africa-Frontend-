@@ -1,198 +1,238 @@
-import React, { useState, useEffect } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import FrontLayout from "layout/FrontLayout"
-// import ConnectionCard from "../components/ConnectionCard"
-import { CONNECTIONS } from "apollo/queries/generalQuery"
-import { IUser } from "types/Applicant.types"
 import axios from "axios"
-import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
+import Link from "next/link"
+import { useRouter } from "next/router"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
-import { useRouter } from "next/router"
-import { FOLLOW, UNFOLLOW, FOLLOWERS, FOLLOWING } from "apollo/queries/generalQuery"
-import Link from "next/link"
-import FollowCard from "components/FollowCard"
+import { SERVER_URL } from "utils/constants"
+import { CONNECTIONS, FOLLOW, UNFOLLOW, FOLLOWERS, FOLLOWING } from "apollo/queries/generalQuery"
 
-const connection = () => {
-	const { query } = useRouter()
-	const [users, setUsers] = useState<IUser[]>([])
-	const [followers, setFollowers] = useState<IUser[]>([])
-	const [following, setFollowing] = useState<IUser[]>([])
+/**
+ * My Network: people you may know, your followers and the people you follow,
+ * with Follow / Follow back / Unfollow on every card so users can build a following.
+ */
+
+type Person = { _id: string; name?: string; image?: string; description?: string; followers?: string[] }
+type Tab = "connect" | "followers" | "following"
+
+const PAGE = 24
+const AVATAR = "/images/default-avatar.svg"
+
+async function gql(query: any, variables: any) {
+	const { data } = await axios.post(SERVER_URL + "/graphql", { query: print(query), variables })
+	return data?.data || {}
+}
+
+/** Profile text that is real, not the sign-up placeholder ("Fill this in!!!"). */
+const realBio = (d?: string) => !!d && d.trim().length >= 12 && /[a-z]{3,}\s+[a-z]{2,}/i.test(d) && !/^fill this in/i.test(d.trim())
+
+/** Drop broken records (no id or no real name) and duplicates. */
+function clean(list: any[]): Person[] {
+	const seen = new Set<string>()
+	return (list || []).filter((p: any) => {
+		const id = p?._id && String(p._id)
+		if (!id || seen.has(id) || !p?.name || !/[a-z]/i.test(p.name)) return false
+		seen.add(id)
+		return true
+	})
+}
+
+const MyNetwork = () => {
+	const { query, push } = useRouter()
 	const author = useRecoilValue(UserAtom)
-	const [active, setActive] = useState(query.page || "connect")
-
-	const getUsers = async () => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(CONNECTIONS),
-				variables: {
-					authorId: author?.id,
-				},
-			})
-			console.log(data)
-			setUsers((data?.data?.connections || []).filter(Boolean))
-		} catch (e) {
-			console.log(e)
-		}
-	}
-	const getFollowers = async () => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOWERS),
-				variables: {
-					userId: author?.id,
-				},
-			})
-			// console.log(data)
-			setFollowers((data?.data?.getUserFollowers || []).filter(Boolean))
-		} catch (e) {
-			console.log(e)
-		}
-	}
-	const getFollowing = async () => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOWING),
-				variables: {
-					userId: author?.id,
-				},
-			})
-			// console.log(data)
-			setFollowing((data?.data?.getUserFollowing || []).filter(Boolean))
-		} catch (e) {
-			console.log(e)
-		}
-	}
+	const myId = (author as any)?.id || (author as any)?._id
+	const [tab, setTab] = useState<Tab>("connect")
+	const [suggested, setSuggested] = useState<Person[]>([])
+	const [followers, setFollowers] = useState<Person[]>([])
+	const [following, setFollowing] = useState<Person[]>([])
+	const [loading, setLoading] = useState(true)
+	const [search, setSearch] = useState("")
+	const [shown, setShown] = useState(PAGE)
 
 	useEffect(() => {
-		if (!author?.id) return
-		getUsers()
-		getFollowers()
-		getFollowing()
-	}, [author, active])
+		if (query.page === "followers" || query.page === "following" || query.page === "connect") setTab(query.page as Tab)
+	}, [query.page])
 
+	const load = async () => {
+		if (!myId) return
+		setLoading(true)
+		// Each list shows as soon as it arrives (people-you-may-know is the slow one).
+		const followersP = gql(FOLLOWERS, { userId: myId }).then((d) => setFollowers(clean(d.getUserFollowers))).catch(() => undefined)
+		const followingP = gql(FOLLOWING, { userId: myId }).then((d) => setFollowing(clean(d.getUserFollowing))).catch(() => undefined)
+		const suggestedP = gql(CONNECTIONS, { authorId: myId }).then((d) => setSuggested(clean(d.connections))).catch(() => undefined)
+		await Promise.all([followersP, followingP, suggestedP])
+		setLoading(false)
+	}
+	useEffect(() => {
+		load()
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [myId])
 
-	const search = (value) => {
-		if (value === "") {
-			getUsers()
-			getFollowers()
-			getFollowing()
-			return
+	const followingIds = useMemo(() => new Set(following.map((p) => String(p._id))), [following])
+
+	const follow = async (p: Person) => {
+		setFollowing((prev) => (followingIds.has(String(p._id)) ? prev : [p, ...prev]))
+		try {
+			await gql(FOLLOW, { followerId: myId, followId: p._id })
+		} catch (e) {
+			setFollowing((prev) => prev.filter((x) => String(x._id) !== String(p._id)))
 		}
-		const matchingStrings = []
-		for (const string of active === "connect" ? users : active === "followers" ? followers : active === "following" ? following : null) {
-			if (string?.name?.toLowerCase().includes(String(value).toLowerCase())) {
-				matchingStrings.push(string);
-			}
+	}
+	const unfollow = async (p: Person) => {
+		const before = following
+		setFollowing((prev) => prev.filter((x) => String(x._id) !== String(p._id)))
+		try {
+			await gql(UNFOLLOW, { followerId: myId, unfollowId: p._id })
+		} catch (e) {
+			setFollowing(before)
 		}
-		active === "connect" ? setUsers(matchingStrings) : active === "followers" ? setFollowers(matchingStrings) : active === "following" ? setFollowing(matchingStrings) : null
-		// setMessages(matchingStrings)
+	}
+
+	// Suggestions: not you, not already followed. Real profiles (photo, description) and
+	// people with more followers first, so the first cards are worth following.
+	const score = (p: Person) =>
+		(p.followers?.length || 0) * 2 + (p.image && !/default|avatar/i.test(p.image) ? 2 : 0) + (realBio(p.description) ? 3 : 0)
+	const suggestions = useMemo(
+		() =>
+			suggested
+				.filter((p) => String(p._id) !== String(myId) && !followingIds.has(String(p._id)))
+				.sort((a, b) => score(b) - score(a)),
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[suggested, followingIds, myId]
+	)
+
+	const list = tab === "connect" ? suggestions : tab === "followers" ? followers : following
+	const q = search.trim().toLowerCase()
+	const filtered = q ? list.filter((p) => (p.name || "").toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q)) : list
+
+	const tabs: { key: Tab; label: string; count?: number }[] = [
+		{ key: "connect", label: "People you may know" },
+		{ key: "followers", label: "Followers", count: followers.length },
+		{ key: "following", label: "Following", count: following.length },
+	]
+	const pick = (t: Tab) => {
+		setTab(t)
+		setShown(PAGE)
+		push({ pathname: "/connection", query: { page: t } }, undefined, { shallow: true })
+	}
+
+	if (!author) {
+		return (
+			<FrontLayout showFooter={false}>
+				<div className="max-w-xl mx-auto p-8 text-center">
+					<h1 className="text-2xl font-bold mb-3">My Network</h1>
+					<p className="text-sm mb-6">Sign in to see your followers, the people you follow and people you may know.</p>
+					<Link href="/login">
+						<a className="bg-warning text-white rounded-md px-6 py-2">Sign in</a>
+					</Link>
+				</div>
+			</FrontLayout>
+		)
 	}
 
 	return (
 		<FrontLayout showFooter={false}>
-			<div className="lg:mx-32 shadow-sm p-6">
-				<div className="flex sm:flex-wrap sm:justify-between">
-					<input type="text" onChange={(e) => search(e.target.value)} className="p-3 w-96 rounded-full pl-10 text-sm" placeholder="Search" />
-					<div onClick={() => setActive("connect")} className={active === "connect" ? "border-b border-warning lg:my-auto lg:mx-4 sm:my-2 cursor-pointer" : " lg:my-auto lg:mx-4 sm:my-2 cursor-pointer"}>
-						People You may Know
-					</div>
-					<div onClick={() => setActive("followers")} className={active === "followers" ? "border-b border-warning lg:my-auto lg:mx-4 sm:my-2 cursor-pointer" : " lg:my-auto lg:mx-4 sm:my-2 cursor-pointer"}>
-						Followers
-					</div>
-					<div onClick={() => setActive("following")} className={active === "following" ? "border-b border-warning lg:my-auto lg:mx-4 sm:my-2 cursor-pointer" : " lg:my-auto lg:mx-4 sm:my-2 cursor-pointer"}>
-						Following
-					</div>
+			<div className="lg:mx-32 p-4 lg:p-6">
+				<h1 className="text-2xl font-bold">My Network</h1>
+				<p className="text-sm text-gray-600 mt-1 mb-4">
+					Follow people to see their posts and petitions, and grow the support base for your own.
+				</p>
+
+				<div className="flex flex-wrap gap-2 mb-4">
+					{tabs.map((t) => (
+						<button
+							key={t.key}
+							onClick={() => pick(t.key)}
+							className={`px-4 py-2 rounded-full text-sm border ${tab === t.key ? "bg-warning text-white border-warning" : "bg-white border-gray-300"}`}
+						>
+							{t.label}
+							{typeof t.count === "number" ? ` (${t.count})` : ""}
+						</button>
+					))}
 				</div>
-				<div className="my-4">
-					{
-						active === "followers" ? <p className="text-sm">You have {followers.length} followers who share their activities with you</p> : active === "following" ? <p className="text-sm">You are following {following.length} users who you share your activities with </p> : null
-					}
-				</div>
-				<div className="flex justify-between flex-wrap">
-					{active === "connect"
-						? users.map((user, index) =>
-							user._id !== author.id ? (
-								<FollowCard key={index} user={user} />
-							) : null
-						)
-						: active === "followers"
-							? followers.map((user, index) => (
-								<div key={index} className="p-6 lg:flex w-[60%] justify-between">
-									<div className="flex">
-										<Link href={`user?page=${user._id}`}>
-											<div className="cursor-pointer">
-												<img src={user.image} className="w-20 h-20 mx-auto my-auto rounded-full" alt="" />
-											</div>
+
+				<input
+					type="search"
+					value={search}
+					onChange={(e) => {
+						setSearch(e.target.value)
+						setShown(PAGE)
+					}}
+					className="p-3 w-full lg:w-96 rounded-full border border-gray-300 text-sm mb-4"
+					placeholder={`Search ${tab === "connect" ? "people" : tab}`}
+					aria-label="Search my network"
+				/>
+
+				{loading && !list.length ? (
+					<div className="text-sm text-gray-600 py-10 text-center">Loading your network…</div>
+				) : !filtered.length ? (
+					<div className="text-sm text-gray-600 py-10 text-center">
+						{q
+							? "No one matches your search."
+							: tab === "followers"
+							? "No followers yet. Share your posts and petitions so people can find and follow you."
+							: tab === "following"
+							? "You are not following anyone yet. Start with People you may know."
+							: "No suggestions right now."}
+					</div>
+				) : (
+					<>
+						<div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+							{filtered.slice(0, shown).map((p) => {
+								const isFollowing = followingIds.has(String(p._id))
+								return (
+									<div key={p._id} className="border border-gray-200 rounded-xl bg-white p-4 text-center flex flex-col">
+										<Link href={`/user?page=${p._id}`}>
+											<a className="block">
+												<img
+													src={p.image || AVATAR}
+													onError={(e) => ((e.target as HTMLImageElement).src = AVATAR)}
+													className="w-16 h-16 mx-auto rounded-full object-cover"
+													alt=""
+												/>
+												<div className="text-sm font-semibold mt-2 break-words">{p.name}</div>
+											</a>
 										</Link>
-										<div className="ml-4 my-auto">
-											<div className="lg:text-xl text-lg py-2 ">{user.name}
+										{p.followers?.length ? (
+											<div className="text-xs text-gray-600 mt-1">
+												{p.followers.length} follower{p.followers.length === 1 ? "" : "s"}
 											</div>
-											<div className="text-xs text-gray-700 my-1">{user.followers?.length} Followers</div>
-											<p className='text-xs my-2'>{user.description.slice(0, 80)}</p>
+										) : null}
+										{realBio(p.description) ? <p className="text-xs text-gray-700 mt-1 line-clamp-2">{(p.description as string).slice(0, 90)}</p> : null}
+										<div className="mt-auto pt-3 flex flex-col gap-2">
+											{isFollowing ? (
+												<button onClick={() => unfollow(p)} className="text-xs border border-gray-400 rounded-full py-1.5">
+													Following · Unfollow
+												</button>
+											) : (
+												<button onClick={() => follow(p)} className="text-xs bg-warning text-white rounded-full py-1.5">
+													{tab === "followers" ? "Follow back" : "+ Follow"}
+												</button>
+											)}
+											{tab !== "connect" ? (
+												<Link href={`/messages?page=${p._id}`}>
+													<a className="text-xs border border-warning rounded-full py-1.5">Message</a>
+												</Link>
+											) : null}
 										</div>
 									</div>
-									{/* <Link href={`/messages?page=${user._id}`}>
-										<div className="lg:text-xs border text-warning border-warning lg:p-3 p-2 text-xs h-10 my-auto lg:w-44 w-full my-6 text-center rounded-full cursor-pointer">Send message</div>
-									</Link> */}
-								</div>
-							))
-							: active === "following"
-								? following.map((user, index) => (
-									<div key={index} className="w-full">
-										<Following user={user} getFollowing={() => getFollowing()} />
-									</div>
-								))
-								: null}
-				</div>
+								)
+							})}
+						</div>
+						{filtered.length > shown ? (
+							<div className="text-center my-6">
+								<button onClick={() => setShown((n) => n + PAGE)} className="border border-warning rounded-full px-6 py-2 text-sm">
+									Show more ({filtered.length - shown} more)
+								</button>
+							</div>
+						) : null}
+					</>
+				)}
 			</div>
 		</FrontLayout>
 	)
 }
 
-export default connection
-
-function Following({ user, getFollowing }) {
-	const author = useRecoilValue(UserAtom)
-	const [loading, setLoading] = useState(false)
-	const unfollow = async (id) => {
-		setLoading(true)
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(UNFOLLOW),
-				variables: {
-					followerId: author.id,
-					unfollowId: id,
-				},
-			})
-			console.log(data)
-			setLoading(false)
-			getFollowing()
-		} catch (error) {
-			console.log(error)
-		}
-	}
-	return (
-		<div className="p-6 lg:flex w-[60%] justify-between">
-			<div className="flex">
-				<Link href={`user?page=${user._id}`}>
-					<div className="cursor-pointer">
-						<img src={user.image} className="w-20 h-20 mx-auto my-auto rounded-full" alt="" />
-					</div>
-				</Link>
-				<div className="ml-4 my-auto">
-					<div className="lg:text-xl text-lg py-2 flex">{user.name}
-						{loading ? <p className="text-xs p-2 text-gray-900">loading...</p> : <p className="text-xs p-2 cursor-pointer text-warning" onClick={() => unfollow(user._id)}>
-							Unfollow
-						</p>}
-					</div>
-					<div className="text-xs text-gray-700 my-1">{user.followers?.length} Followers</div>
-					<p className='text-xs my-2'>{user.description.slice(0, 80)}</p>
-				</div>
-			</div>
-			{/* <Link href={`/messages?page=${user._id}`}>
-				<div className="lg:text-xs border text-warning border-warning lg:p-3 p-2 text-xs h-10 my-auto lg:w-44 w-full my-6 text-center rounded-full cursor-pointer">Send message</div>
-			</Link> */}
-		</div>
-	)
-}
+export default MyNetwork
