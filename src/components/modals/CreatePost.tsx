@@ -74,13 +74,23 @@ const CreatePost = ({
 		}
 		setLoading(true)
 		try {
+			// Settings > Social connect: "New posts I make" (personal posts only, never page/org posts)
+			let autoPostEnabled = false
+			const authorId = active.id || active._id
+			if (authorId && authorId === (author?.id || (author as any)?._id)) {
+				try {
+					const { data: share } = await axios.get("/social-share/settings")
+					autoPostEnabled = !!share?.posts
+				} catch (_) {}
+			}
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(CREATE_POST),
 				variables: {
-					authorId: active.id || active._id,
+					authorId,
 					body: body,
 					assets: filesPreview,
 					categories: [category],
+					autoPostEnabled,
 				},
 			})
 			console.log(data)
