@@ -11,6 +11,7 @@ import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Select from "react-select"
 import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant"
+import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
 
 const PETITION_CATEGORIES = ["Human right awareness", "Social Policy", "Criminal Justice", "Human Right Action", "Development", "Environment", "Health", "Politics", "Disability", "Equality"]
 
@@ -73,11 +74,15 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 	// AI assistant: fill the form fields only; submission logic is unchanged.
 	const handleUseDraft = (draft: PetitionDraft) => {
 		if (draft.title) setTitle(draft.title)
+		if (draft.aim) setAim(draft.aim)
 		if (draft.body) setBody(draft.body)
 		if (draft.target) setTarget(draft.target)
 		const match = PETITION_CATEGORIES.find((c) => c.toLowerCase() === (draft.category || "").toLowerCase())
 		if (match) setCategory(match)
 	}
+
+	// Per-field AI helper context (other fields). Category only when one has been chosen.
+	const fieldContext = { title, aim, target, body, category: PETITION_CATEGORIES.includes(category) ? category : "" }
 
 	const [preview, setPreview] = useState(false)
 	const handelPreview = () => {
@@ -274,7 +279,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							))}
 						</div>
 					)}
-					<PetitionAssistant inline className="my-3" onUseDraft={handleUseDraft} />
+					<PetitionAssistant inline className="my-3" onUseDraft={handleUseDraft} categories={PETITION_CATEGORIES} />
 					<div className="my-3 text-sm">
 						<input
 							value={title}
@@ -283,6 +288,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							className="p-2 border border-gray-700 w-full rounded-sm text-sm"
 							placeholder="Title of petition"
 						/>
+						<FieldAssist field="title" value={title} onChange={setTitle} context={fieldContext} />
 					</div>
 					<div className="mt-3 text-sm">
 						<textarea
@@ -291,6 +297,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							className="p-1 border border-gray-700 w-full h-20 rounded-sm"
 							placeholder="What is the aim of this petition"
 						/>
+						<FieldAssist field="aim" value={aim} onChange={setAim} context={fieldContext} />
 					</div>
 
 					<div className="mt-3 text-sm">
@@ -300,6 +307,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							className="p-1 border border-gray-700 w-full h-20 rounded-sm"
 							placeholder="Who are you addressing the petition to ? ( e.g Presidnt, Prime minister, Governor, Senator, Rep e.t.c)"
 						/>
+						<FieldAssist field="target" value={target} onChange={setTarget} context={fieldContext} />
 					</div>
 					<div className="mt-3 text-sm">
 						<textarea
@@ -308,6 +316,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							className="p-1 border border-gray-700 w-full h-32 rounded-sm"
 							placeholder="Type the issue that you are complaining about"
 						/>
+						<FieldAssist field="body" value={body} onChange={setBody} context={fieldContext} />
 					</div>
 					{/* <div className="lg:flex my-2 justify-between">
 						<div className="w-[45%] text-xs">
@@ -337,6 +346,7 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							<Dropdown.Item onClick={() => setCategory("Equality")}>Equality</Dropdown.Item>
 						</Dropdown>
 					</div>
+					<AiNotice className="mt-3" />
 				</Modal.Body>
 				<Modal.Footer>
 					<div className="flex lg:justify-evenly justify-between lg:w-1/2 mx-auto">

@@ -16,6 +16,7 @@ import { useQuery } from "@apollo/client";
 import { GET_CAMPAIGN } from "apollo/queries/campaignQuery";
 import { apollo } from "apollo";
 import Link from "next/link";
+import FieldAssist, { AiNotice, AssistField } from "components/petition-assistant/FieldAssist";
 
 interface IFile {
     file: string;
@@ -86,6 +87,17 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
         onError: (err) => console.log(err),
     });
 
+
+    // Per-field AI helper / dictation: updates only the field state (react-mde reads camp.body).
+    const setField = (field: AssistField) => (next: string) =>
+        setCamp((prev) => ({ ...prev, [field]: next }));
+    const fieldContext = {
+        title: camp.title || "",
+        aim: camp.aim || "",
+        target: camp.target || "",
+        body: camp.body || "",
+        category: category || "",
+    };
 
     const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -165,6 +177,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
                                         required
                                         value={camp.title}
                                     />
+                                    <FieldAssist field="title" value={camp.title || ""} onChange={setField("title")} context={fieldContext} />
                                 </div>
 
                                 <div className="upload-pic flex-column d-flex align-items-center  justify-content-center border-green mb-4">
@@ -216,6 +229,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
                                         required
                                         value={camp.aim}
                                     ></textarea>
+                                    <FieldAssist field="aim" value={camp.aim || ""} onChange={setField("aim")} context={fieldContext} />
                                 </div>
                                 <div className="target mb-4">
                                     <textarea
@@ -230,6 +244,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
                                         required
                                         value={camp.target}
                                     ></textarea>
+                                    <FieldAssist field="target" value={camp.target || ""} onChange={setField("target")} context={fieldContext} />
                                 </div>
                                 <div className="body mb-4 border-green">
                                     <ReactMde
@@ -244,6 +259,8 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
                                         }
                                     />
                                 </div>
+                                <FieldAssist field="body" className="mb-4" value={camp.body || ""} onChange={setField("body")} context={fieldContext} />
+                                <AiNotice className="mb-3" />
                                 <div className="btn-holder d-flex justify-content-end">
                                     {/* <button
 										type="reset"
