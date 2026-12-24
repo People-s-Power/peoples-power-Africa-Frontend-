@@ -20,7 +20,7 @@ const SiteNav = (): JSX.Element => {
 		<header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white/95 backdrop-blur">
 			<nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3" aria-label="Main">
 				<Link href="/">
-					<a className="flex items-center gap-2 text-xl font-extrabold text-[#0B6E4F] no-underline hover:text-[#095a41]">
+					<a className="flex items-center gap-3 text-xl font-extrabold text-[#0B6E4F] no-underline hover:text-[#095a41]">
 						<img src="/images/logo.svg" alt="" aria-hidden="true" width={40} height={40} className="h-10 w-10" />
 						People Power
 					</a>
