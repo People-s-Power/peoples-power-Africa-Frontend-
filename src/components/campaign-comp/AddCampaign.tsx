@@ -12,7 +12,7 @@ import PromoteComp from "./PromoteComp";
 import ShareChampaign from "./ShareChampaign";
 import Link from "next/link";
 import { orgDataState } from "atoms/OrgsAtom";
-import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant";
+import type { PetitionDraft } from "components/petition-assistant/PetitionAssistant";
 import FieldAssist, { AiNotice, AssistField } from "components/petition-assistant/FieldAssist";
 import ImageAssist, { aiImageName } from "components/petition-assistant/ImageAssist";
 
@@ -180,7 +180,6 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 					<div className="upload-container py-5 position-relative">
 						<div className="container upload">
 							<form className="py-5" onSubmit={handleNext}>
-								<PetitionAssistant className="mb-4" onUseDraft={handleUseDraft} />
 								<div className="text-area mb-4">
 									<input
 										className="form-control border-green"
