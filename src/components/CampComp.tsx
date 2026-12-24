@@ -33,7 +33,12 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 	const [petitionOpen, setPetitionOpen] = useState(false)
 	const [expertOpen, setExpertOpen] = useState(false)
 	const isMine = !!author && (author.id || (author as any)._id) === (post.author?._id || post.author?.id)
-	const findExpert = () => (open ? open() : setExpertOpen(true))
+	// Find Expert from a post always uses the post (the page-level modal knows nothing about it).
+	const [expertMounted, setExpertMounted] = useState(false)
+	const findExpert = () => {
+		setExpertMounted(true)
+		setExpertOpen(true)
+	}
 	// Stay mounted after the first open: the petition preview step lives inside StartPetition.
 	const [petitionMounted, setPetitionMounted] = useState(false)
 	const startPetition = () => {
@@ -154,7 +159,7 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 			}
 			{show && <UnHideComp toggle={toggle} id={post._id} />}
 			{petitionMounted && <StartPetition open={petitionOpen} handelClick={() => setPetitionOpen(false)} orgs={null} data={null} fromPost={post} />}
-			{expertOpen && <FindExpartModal author={author} open={expertOpen} handelClose={() => setExpertOpen(false)} orgs={null} />}
+			{expertMounted && <FindExpartModal author={author} open={expertOpen} handelClose={() => setExpertOpen(false)} orgs={null} fromPost={post} />}
 		</div>
 	)
 }

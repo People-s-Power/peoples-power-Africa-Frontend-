@@ -104,6 +104,7 @@ const StartPetition = ({
 	const [preparedFor, setPreparedFor] = useState("")
 	const [preparing, setPreparing] = useState(false)
 	const [emptyPost, setEmptyPost] = useState(false)
+	const [kind, setKind] = useState("")
 	useEffect(() => {
 		if (!open || !fromPost || preparedFor === (fromPost._id || fromPost.id)) return
 		setPreparedFor(fromPost._id || fromPost.id)
@@ -136,11 +137,13 @@ const StartPetition = ({
 				text: text.slice(0, 6000),
 				categories: PETITION_CATEGORIES,
 				media: { images: assets.filter((a) => a.type === "image").length, videos: assets.filter((a) => a.type === "video").length },
+				profile: { country: author?.country || "", city: author?.city || "" },
 			}),
 		})
 			.then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
 			.then((res) => {
 				if (res?.draft) handleUseDraft(res.draft)
+				if (res?.kind) setKind(res.kind)
 			})
 			.catch(() => toast.info("We copied your post. Please add the aim and who the petition is addressed to."))
 			.finally(() => setPreparing(false))
@@ -162,6 +165,10 @@ const StartPetition = ({
 
 	// AI image: appended to the cover images in the same shape handleImage produces ({ url: dataURL, type }).
 	const handleUseAiImage = (dataUrl: string) => setFilePreview((prev) => [...prev, { url: dataUrl, type: "image" }])
+
+	// Cover = the first photo, or the first item when there are no photos.
+	const coverIndex = previewImages.length ? Math.max(0, previewImages.findIndex((m: any) => m?.type === "image")) : -1
+	const cover: any = coverIndex >= 0 ? previewImages[coverIndex] : null
 
 	const [preview, setPreview] = useState(false)
 	const handelPreview = () => {
@@ -293,7 +300,9 @@ const StartPetition = ({
 								? "Preparing your petition from your post… The photos and video are already added."
 								: emptyPost
 									? "Your post's video/photos are added. Add a title, say what happened, then tap Launch. The AI buttons under each box can help."
-									: "We filled this in from your post. Please check every field, then tap Launch."}
+									: kind
+										? `This looks like a "${kind}" petition. We wrote it from your post and added the rights, demands and the right office to address. Please check every field (especially anything marked [add detail] or [to confirm]), then tap Launch.`
+										: "We filled this in from your post. Please check every field, then tap Launch."}
 						</div>
 					) : null}
 					{orgs !== null ? (
@@ -324,58 +333,61 @@ const StartPetition = ({
 						<FieldAssist field="title" value={title} onChange={setTitle} context={fieldContext} />
 					</div>
 					<ImageAssist className="mb-3" context={fieldContext} onUse={handleUseAiImage} />
-					<div className="bg-gray-200 w-full p-4 text-center relative cursor-pointer" onClick={() => uploadRef.current?.click()}>
-						{/* {image?.type === "image" && <img onClick={() => uploadRef.current?.click()} src={image.file} width="500" className="h-52 left-0 object-cover w-full absolute top-0" />} */}
-						{/* {image?.type === "video" && (
-							<video
-								src={image.file}
-								width="500"
-								controls={true}
-								className="embed-responsive-item absolute top-0 w-full object-cover left-0 h-52"
-							>
-								<source src={image.file} type="video/mp4" />
-							</video>
-						)} */}
-						<input type="file" ref={uploadRef} multiple={true}
-							className="d-none" onChange={handleImage} />
-						<img src="/images/home/icons/ant-design_camera-outlined.svg" className="w-20 cursor-pointer h-20 mx-auto" alt="" />
-						<div className="text-base my-3">Upload Petition Cover Image</div>
-						<div className="text-sm my-2 text-gray-800">Cover image should be minimum of 500pxl/width</div>
+					{/* The first photo (or the first video when there is no photo) fills the cover box; the rest are listed below it. */}
+					<div
+						className={`bg-gray-200 w-full text-center relative cursor-pointer overflow-hidden ${cover ? "h-52" : "p-4"}`}
+						onClick={() => uploadRef.current?.click()}
+					>
+						<input type="file" ref={uploadRef} multiple={true} className="d-none" onChange={handleImage} />
+						{cover ? (
+							<>
+								{cover.type === "video" ? (
+									<video src={cover.url} autoPlay muted loop playsInline className="absolute inset-0 w-full h-full object-cover" />
+								) : (
+									<img src={cover.url} alt="Petition cover" className="absolute inset-0 w-full h-full object-cover" />
+								)}
+								<div className="absolute bottom-0 inset-x-0 flex justify-between items-center p-2 bg-gradient-to-t from-black/70 to-transparent text-white text-xs">
+									<span style={{ color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,.9)" }}>Cover {cover.type === "video" ? "video" : "image"} · tap to add more</span>
+									<span
+										className="bg-white/90 text-[red] rounded px-2 py-0.5"
+										onClick={(e) => {
+											e.stopPropagation()
+											handleDelSelected(coverIndex)
+										}}
+									>
+										Delete
+									</span>
+								</div>
+							</>
+						) : (
+							<>
+								<img src="/images/home/icons/ant-design_camera-outlined.svg" className="w-20 cursor-pointer h-20 mx-auto" alt="" />
+								<div className="text-base my-3">Upload Petition Cover Image</div>
+								<div className="text-sm my-2 text-gray-800">Cover image should be minimum of 500pxl/width</div>
+							</>
+						)}
 					</div>
-					{previewImages.length > 0 && (
+					{previewImages.length > 1 && (
 						<div className="flex flex-wrap my-4 w-full">
-							{previewImages.map((image, index) => (
-								image.type === 'image' ?
+							{previewImages.map((image, index) =>
+								index === coverIndex ? null : image.type === "image" ? (
 									<div className="w-[100px] h-[100px] m-[3px]" key={index}>
-										<img
-											src={image.url}
-											alt={`Preview ${index}`}
-											className=" object-cover w-full h-full"
-										/>
-										<div
-											className="flex  cursor-pointer text-[red] justify-center items-center"
-											onClick={() => handleDelSelected(index)}
-										>
+										<img src={image.url} alt={`Preview ${index}`} className=" object-cover w-full h-full" />
+										<div className="flex  cursor-pointer text-[red] justify-center items-center" onClick={() => handleDelSelected(index)}>
 											Delete
 										</div>
 									</div>
-									: <div className="w-[100px] h-[100px] m-[3px]" key={index}>
-										<video
-											src={image.url}
-											width="500"
-											autoPlay muted
-											className="embed-responsive-item w-full object-cover h-full"
-										>
+								) : (
+									<div className="w-[100px] h-[100px] m-[3px]" key={index}>
+										<video src={image.url} width="500" autoPlay muted playsInline className="embed-responsive-item w-full object-cover h-full">
 											<source src={image.url} type="video/mp4" />
 										</video>
-										<div
-											className="flex  cursor-pointer text-[red] justify-center items-center"
-											onClick={() => handleDelSelected(index)}
-										>
+										<div className="flex  cursor-pointer text-[red] justify-center items-center" onClick={() => handleDelSelected(index)}>
 											Delete
 										</div>
 									</div>
-							))}
+								)
+							)}
 						</div>
 					)}
 					<div className="mt-3 text-sm">
