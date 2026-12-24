@@ -13,6 +13,7 @@ import ShareChampaign from "./ShareChampaign";
 import Link from "next/link";
 import { orgDataState } from "atoms/OrgsAtom";
 import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant";
+import FieldAssist, { AiNotice, AssistField } from "components/petition-assistant/FieldAssist";
 
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -90,9 +91,21 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 		setCamp((prev) => ({
 			...prev,
 			title: draft.title || prev.title,
+			aim: draft.aim || prev.aim,
 			body: draft.body || prev.body,
 			target: draft.target || prev.target,
 		}));
+	};
+
+	// Per-field AI helper / dictation: updates only the field state (react-mde reads camp.body).
+	const setField = (field: AssistField) => (next: string) =>
+		setCamp((prev) => ({ ...prev, [field]: next }));
+	const fieldContext = {
+		title: camp.title || "",
+		aim: camp.aim || "",
+		target: camp.target || "",
+		body: camp.body || "",
+		category: category || "",
 	};
 
 	const handleNext = (e: React.FormEvent) => {
@@ -176,6 +189,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 										required
 										value={camp.title}
 									/>
+									<FieldAssist field="title" value={camp.title || ""} onChange={setField("title")} context={fieldContext} />
 								</div>
 
 								<div className="upload-pic flex-column d-flex align-items-center  justify-content-center border-green mb-4">
@@ -227,6 +241,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 										required
 										value={camp.aim}
 									></textarea>
+									<FieldAssist field="aim" value={camp.aim || ""} onChange={setField("aim")} context={fieldContext} />
 								</div>
 								<div className="target mb-4">
 									<textarea
@@ -241,6 +256,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 										required
 										value={camp.target}
 									></textarea>
+									<FieldAssist field="target" value={camp.target || ""} onChange={setField("target")} context={fieldContext} />
 								</div>
 								<div className="text-base mb-2">Type the issues that you want to be addressed...</div>
 								<div className="body mb-4 border-green">
@@ -256,6 +272,8 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 										}
 									/>
 								</div>
+								<FieldAssist field="body" className="mb-4" value={camp.body || ""} onChange={setField("body")} context={fieldContext} />
+								<AiNotice className="mb-3 text-center" />
 								<div className="btn-holder d-flex justify-content-center">
 									<Link href="/campaigns">
 										<button

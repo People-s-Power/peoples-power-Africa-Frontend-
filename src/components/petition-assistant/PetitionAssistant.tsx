@@ -11,11 +11,11 @@
 import Link from "next/link"
 import { Loader2, Mic, Send, Sparkles, Square, X } from "lucide-react"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { detectMicMode, MicMode, useAssistantStatus } from "./useAssistantStatus"
 
-export type PetitionDraft = { title: string; body: string; target: string; category?: string }
+export type PetitionDraft = { title: string; aim?: string; body: string; target: string; category?: string }
 type Msg = { role: "user" | "assistant"; content: string }
 type Lang = "en" | "pcm"
-type MicMode = "whisper" | "webspeech" | null
 
 const MAX_MESSAGES = 20
 const MAX_MESSAGE_CHARS = 4000
@@ -42,7 +42,7 @@ function trimForRequest(msgs: Msg[]): Msg[] {
 }
 
 function draftAsText(d: PetitionDraft): string {
-	return `[Draft]\nTitle: ${d.title}\nAddressed to: ${d.target || "[to confirm]"}\n\n${d.body}`
+	return `[Draft]\nTitle: ${d.title}\nAim: ${d.aim || "[to confirm]"}\nAddressed to: ${d.target || "[to confirm]"}\n\n${d.body}`
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -64,13 +64,16 @@ export default function PetitionAssistant({
 	onUseDraft,
 	inline = false,
 	className = "",
+	categories,
 }: {
 	onUseDraft: (draft: PetitionDraft) => void
+	/** Categories the form offers; the draft's category is only returned when it is exactly one of these. */
+	categories?: string[]
 	/** Render the panel inline (e.g. inside another modal) instead of as a full-screen dialog. */
 	inline?: boolean
 	className?: string
 }): JSX.Element | null {
-	const [enabled, setEnabled] = useState(false)
+	const { enabled, whisper } = useAssistantStatus()
 	const [micMode, setMicMode] = useState<MicMode>(null)
 	const [open, setOpen] = useState(false)
 	const [lang, setLang] = useState<Lang>("en")
@@ -92,27 +95,10 @@ export default function PetitionAssistant({
 	const titleId = useId()
 	const noticeId = useId()
 
-	// Feature detection: hide entirely if the server says disabled or the check fails.
+	// Feature detection (shared, cached GET): hide entirely if the server says disabled or the check fails.
 	useEffect(() => {
-		let cancelled = false
-		fetch("/api/petition-assistant", { method: "GET", headers: { accept: "application/json" } })
-			.then((r) => (r.ok ? r.json() : null))
-			.then((data) => {
-				if (cancelled || !data || data.enabled !== true) return
-				setEnabled(true)
-				const hasRecorder =
-					typeof window !== "undefined" &&
-					typeof (window as any).MediaRecorder !== "undefined" &&
-					!!navigator.mediaDevices?.getUserMedia
-				if (data.whisper === true && hasRecorder) setMicMode("whisper")
-				else if (getSpeechRecognitionCtor()) setMicMode("webspeech")
-				else setMicMode(null)
-			})
-			.catch(() => undefined)
-		return () => {
-			cancelled = true
-		}
-	}, [])
+		if (enabled) setMicMode(detectMicMode(whisper))
+	}, [enabled, whisper])
 
 	const stopRecording = useCallback(() => {
 		if (stopTimerRef.current) clearTimeout(stopTimerRef.current)
@@ -288,7 +274,7 @@ export default function PetitionAssistant({
 			const r = await fetch("/api/petition-assistant", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ messages: trimForRequest(next), lang }),
+				body: JSON.stringify({ messages: trimForRequest(next), lang, ...(categories && categories.length ? { categories } : {}) }),
 			})
 			const data = await r.json().catch(() => null)
 			if (!r.ok) {
@@ -307,6 +293,7 @@ export default function PetitionAssistant({
 				data?.draft && typeof data.draft.title === "string" && typeof data.draft.body === "string"
 					? {
 							title: data.draft.title,
+							...(typeof data.draft.aim === "string" && data.draft.aim ? { aim: data.draft.aim } : {}),
 							body: data.draft.body,
 							target: typeof data.draft.target === "string" ? data.draft.target : "",
 							...(typeof data.draft.category === "string" && data.draft.category ? { category: data.draft.category } : {}),
@@ -393,6 +380,11 @@ export default function PetitionAssistant({
 					<section aria-label="Draft petition" className="rounded-lg border border-warning bg-yellow-50 p-3 text-sm">
 						<div className="text-xs uppercase tracking-wide text-gray-500 mb-1">Draft petition</div>
 						<div className="font-semibold mb-1">{draft.title}</div>
+						{draft.aim && (
+							<div className="mb-1">
+								<span className="text-gray-500">Aim:</span> {draft.aim}
+							</div>
+						)}
 						{draft.target && (
 							<div className="mb-2">
 								<span className="text-gray-500">Addressed to:</span> {draft.target}
