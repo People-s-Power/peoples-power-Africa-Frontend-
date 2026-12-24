@@ -13,6 +13,7 @@
  * Rate limits are in-memory and best-effort on serverless (see utils/aiRateLimit.ts).
  */
 import type { NextApiRequest, NextApiResponse } from "next"
+import { provider } from "utils/aiProvider"
 import { checkRateLimit } from "utils/aiRateLimit"
 import { languageNote, PETITION_ASSISTANT_PROMPT } from "utils/petitionAssistantPrompt"
 
@@ -25,9 +26,6 @@ type Role = "user" | "assistant"
 type ChatMessage = { role: Role; content: string }
 type Draft = { title: string; body: string; target: string; category?: string }
 
-function provider(): "anthropic" | "openai" {
-	return (process.env.AI_PROVIDER || "anthropic").trim().toLowerCase() === "openai" ? "openai" : "anthropic"
-}
 
 function stripSlash(s: string): string {
 	return s.replace(/\/+$/, "")

@@ -8,6 +8,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from "next"
 import { checkRateLimit } from "utils/aiRateLimit"
+import { provider } from "utils/aiProvider"
 
 export const config = { api: { bodyParser: { sizeLimit: "5mb" } } }
 
@@ -27,7 +28,7 @@ const EXT: Record<string, string> = {
 
 function transcribeKey(): string | undefined {
 	if (process.env.OPENAI_TRANSCRIBE_KEY) return process.env.OPENAI_TRANSCRIBE_KEY
-	if ((process.env.AI_PROVIDER || "").trim().toLowerCase() === "openai" && process.env.AI_API_KEY) return process.env.AI_API_KEY
+	if (provider() === "openai" && process.env.AI_API_KEY) return process.env.AI_API_KEY
 	return undefined
 }
 
