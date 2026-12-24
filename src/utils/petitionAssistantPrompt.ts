@@ -61,10 +61,10 @@ Output format: respond ONLY with a single JSON object, no markdown fences, match
 /** Backwards-compatible export: chat prompt with the default category list. */
 export const PETITION_ASSISTANT_PROMPT = chatPrompt(DEFAULT_PETITION_CATEGORIES)
 
-export type AssistField = "title" | "aim" | "body" | "target"
+export type AssistField = "title" | "aim" | "body" | "target" | "message"
 export type AssistAction = "write" | "improve" | "shorten" | "translate_en"
 
-export const FIELD_LIMITS: Record<AssistField, number> = { title: 100, aim: 300, target: 120, body: 4000 }
+export const FIELD_LIMITS: Record<AssistField, number> = { title: 100, aim: 300, target: 120, body: 4000, message: 2500 }
 
 export const FIELD_RULES: Record<AssistField, string> = {
 	title: "The petition TITLE: at most 100 characters, clear and specific (what and where), no ALL CAPS, no trailing full stop, no hashtags or emojis.",
@@ -72,6 +72,8 @@ export const FIELD_RULES: Record<AssistField, string> = {
 	target:
 		"The petition TARGET: the person, office or institution that can act on it, e.g. 'Obio/Akpor Local Government Council' or 'Commissioner of Police, Rivers State Command'. At most 120 characters; just the name of the office/person, not a sentence. If it is not clear from the context who is responsible, suggest the most likely responsible office and append ' [to confirm]'.",
 	body: "The petition BODY: at most 400 words, plain text (no HTML, no markdown headings), paragraphs separated by a blank line: background, the problem, and the request (what we ask, and of whom).",
+	message:
+		"A MESSAGE to a lawyer or human-rights organisation, asking for help with the user's complaint. First person, polite and clear, plain text, at most 200 words. Start with a short greeting, then say what happened (where and when, if given), who is involved, and what help is wanted (e.g. legal advice, representation, help filing a complaint or petition). Keep any greeting the user already wrote.",
 }
 
 export const ACTION_RULES: Record<AssistAction, string> = {
