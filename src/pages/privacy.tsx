@@ -2,6 +2,7 @@ import { LegalLayout, LegalSection, P, UL } from "components/legal/LegalLayout"
 import React from "react"
 import {
 	ADDRESS,
+	AI_PROVIDER_NAME,
 	DPO_EMAIL,
 	DPO_NAME,
 	ENTITY_NAME,
@@ -92,6 +93,12 @@ const PrivacyPage = (): JSX.Element => (
 					</>,
 				]}
 			/>
+			<P>
+				<strong>AI petition assistant (optional):</strong> if you use the &quot;Help me write my petition (AI)&quot; assistant, what you
+				type (and your voice recordings, if you use the microphone and the recording is transcribed on our server) is sent to our AI
+				service provider ({AI_PROVIDER_NAME}) solely to generate a draft petition for you. We do not use it to train AI models. Do not enter
+				sensitive information you do not want processed in this way. Nothing is published until you review the draft and post it yourself.
+			</P>
 			<P>We never sell your personal data.</P>
 		</LegalSection>
 

@@ -12,6 +12,7 @@ import PromoteComp from "./PromoteComp";
 import ShareChampaign from "./ShareChampaign";
 import Link from "next/link";
 import { orgDataState } from "atoms/OrgsAtom";
+import PetitionAssistant, { PetitionDraft } from "components/petition-assistant/PetitionAssistant";
 
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -83,6 +84,17 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 		}
 	};
 	
+	// AI assistant: fill the form fields only; submission logic is unchanged.
+	// The body editor is react-mde (markdown), so paragraphs separated by blank lines are kept as-is.
+	const handleUseDraft = (draft: PetitionDraft) => {
+		setCamp((prev) => ({
+			...prev,
+			title: draft.title || prev.title,
+			body: draft.body || prev.body,
+			target: draft.target || prev.target,
+		}));
+	};
+
 	const handleNext = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!filePreview) {
@@ -150,6 +162,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 					<div className="upload-container py-5 position-relative">
 						<div className="container upload">
 							<form className="py-5" onSubmit={handleNext}>
+								<PetitionAssistant className="mb-4" onUseDraft={handleUseDraft} />
 								<div className="text-area mb-4">
 									<input
 										className="form-control border-green"

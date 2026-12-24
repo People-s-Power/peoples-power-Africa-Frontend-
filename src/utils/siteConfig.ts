@@ -31,6 +31,8 @@ export const RETENTION_YEARS = "[X]"
 /** Working days to act on right-of-reply / takedown requests. */
 export const TAKEDOWN_DAYS = "[5]"
 export const PAYMENT_PROVIDER = "[Paystack/Flutterwave]"
+/** AI service used by the optional petition assistant (set to match the AI_PROVIDER env var). */
+export const AI_PROVIDER_NAME = "[AI provider]"
 export const BILLING_PERIOD = "[monthly/annually]"
 export const REFUND_POLICY = "[Refund policy.]"
 export const GOVERNING_VENUE = "[Rivers State / Federal Capital Territory]"
