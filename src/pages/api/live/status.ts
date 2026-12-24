@@ -18,7 +18,11 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
 		res.setHeader("Allow", "GET")
 		return res.status(405).json({ error: "method_not_allowed" })
 	}
-	if (liveConfig()) return res.status(200).json({ enabled: true })
+	if (liveConfig()) {
+		const chatSecret = (process.env.LIVE_CHAT_SECRET || "").trim()
+		// hostModeration: whether LIVE_CHAT_SECRET is set here (lets hosts delete any comment). Never the value.
+		return res.status(200).json({ enabled: true, hostModeration: chatSecret.length >= 16 })
+	}
 	const val = (k: string) => (process.env[k] || "").trim()
 	const missing = REQUIRED.filter((k) => !val(k))
 	const invalid = HEX32.filter((k) => val(k) && !/^[0-9a-fA-F]{32}$/.test(val(k)))
