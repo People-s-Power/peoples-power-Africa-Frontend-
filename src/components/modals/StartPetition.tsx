@@ -16,7 +16,35 @@ import ImageAssist from "components/petition-assistant/ImageAssist"
 
 const PETITION_CATEGORIES = ["Human right awareness", "Social Policy", "Criminal Justice", "Human Right Action", "Development", "Environment", "Health", "Politics", "Disability", "Equality"]
 
-const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; handelClick(): void; data: any; orgs: any }): JSX.Element => {
+/** Post assets in the shape the petition form uses ({ url, type }); recorded WebM is served as MP4. */
+export function postAssets(post: any): { url: string; type: string }[] {
+	return (post?.asset || [])
+		.filter((a: any) => a?.url && (a.type === "image" || a.type === "video"))
+		.map((a: any) => ({ url: a.type === "video" ? String(a.url).replace(/\.(webm|mkv)$/i, ".mp4") : a.url, type: a.type }))
+}
+
+/** Fallback title when the AI is unavailable: the post's first sentence, at most 100 characters. */
+function titleFromText(text: string): string {
+	const first = (text || "").replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s/)[0] || ""
+	if (first.length <= 100) return first.replace(/[.]$/, "")
+	const cut = first.slice(0, 100)
+	return cut.slice(0, cut.lastIndexOf(" ") > 60 ? cut.lastIndexOf(" ") : 100)
+}
+
+const StartPetition = ({
+	open,
+	handelClick,
+	data,
+	orgs,
+	fromPost,
+}: {
+	open: boolean
+	handelClick(): void
+	data: any
+	orgs: any
+	/** Feed post to turn into a petition: its text, photos and video are filled in automatically. */
+	fromPost?: any
+}): JSX.Element => {
 	const [title, setTitle] = useState(data?.title || "")
 	const [loading, setLoading] = useState(false)
 	const uploadRef = useRef<HTMLInputElement>(null)
@@ -71,6 +99,53 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 	useEffect(() => {
 		setActive(author)
 	}, [author !== null])
+
+	// "Start Petition" from a post: copy its photos/video and text, then let the AI write every field.
+	const [preparedFor, setPreparedFor] = useState("")
+	const [preparing, setPreparing] = useState(false)
+	const [emptyPost, setEmptyPost] = useState(false)
+	useEffect(() => {
+		if (!open || !fromPost || preparedFor === (fromPost._id || fromPost.id)) return
+		setPreparedFor(fromPost._id || fromPost.id)
+		const raw = String(fromPost.body || "")
+		const liveLine = raw.match(/^🔴 Live recording[^\n]*·\s*([^\n]+)$/m)
+		const text = raw.replace(/^🔴 Live recording[^\n]*$/m, "").trim()
+		const assets = postAssets(fromPost)
+		setFilePreview(assets)
+		setBody(text)
+		setTitle(titleFromText(text))
+		setEmptyPost(!text)
+		const postCats = (fromPost.categories || []).map((c: string) => String(c).toLowerCase())
+		const cat = PETITION_CATEGORIES.find((c) => postCats.includes(c.toLowerCase()))
+		if (cat) setCategory(cat)
+		if (!text) {
+			// Live recordings have no text: start the body from what we know (the recording time).
+			setBody(
+				liveLine
+					? `On ${liveLine[1].trim()}, I recorded the attached video of [add detail: what happened, where, and who was involved].`
+					: ""
+			)
+			return
+		}
+		setPreparing(true)
+		fetch("/api/petition-assistant", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				mode: "from_post",
+				text: text.slice(0, 6000),
+				categories: PETITION_CATEGORIES,
+				media: { images: assets.filter((a) => a.type === "image").length, videos: assets.filter((a) => a.type === "video").length },
+			}),
+		})
+			.then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+			.then((res) => {
+				if (res?.draft) handleUseDraft(res.draft)
+			})
+			.catch(() => toast.info("We copied your post. Please add the aim and who the petition is addressed to."))
+			.finally(() => setPreparing(false))
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, fromPost])
 
 	// AI assistant: fill the form fields only; submission logic is unchanged.
 	const handleUseDraft = (draft: PetitionDraft) => {
@@ -212,6 +287,15 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 					</div>
 				</Modal.Header>
 				<Modal.Body>
+					{fromPost ? (
+						<div className="mb-3 p-3 rounded-md bg-yellow-50 border border-warning text-sm">
+							{preparing
+								? "Preparing your petition from your post… The photos and video are already added."
+								: emptyPost
+									? "Your post's video/photos are added. Add a title, say what happened, then tap Launch. The AI buttons under each box can help."
+									: "We filled this in from your post. Please check every field, then tap Launch."}
+						</div>
+					) : null}
 					{orgs !== null ? (
 						<div className="p-2 w-full rounded-md">
 							<Whisper placement="bottom" trigger="click" speaker={speaker}>

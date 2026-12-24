@@ -14,6 +14,10 @@
  *          text?: string, context?: { title?, aim?, body?, target?, category? }, lang?: 'en' | 'pcm' }
  *        -> { suggestion }
  *
+ *   POST /api/petition-assistant  (from-post mode, used by "Start Petition" on a feed post)
+ *        { mode: 'from_post', text: string, categories?: string[], media?: { images?: number, videos?: number }, lang? }
+ *        -> { reply, draft: { title, aim, body, target, category? } }
+ *
  * Env (see docs/PETITION_ASSISTANT.md):
  *   AI_API_KEY (required), AI_PROVIDER ('anthropic' | 'openai', default 'anthropic'),
  *   AI_MODEL (optional; defaults gpt-4o / claude-haiku-4-5), AI_DAILY_CAP (default 500),
@@ -33,6 +37,7 @@ import {
 	chatPrompt,
 	FIELD_LIMITS,
 	fieldPrompt,
+	fromPostPrompt,
 	languageNote,
 } from "utils/petitionAssistantPrompt"
 
@@ -119,6 +124,26 @@ export function validateField(body: any): FieldInput | Invalid {
 	}
 	if (action === "write" && !t.trim() && !Object.keys(ctx).length) return { ok: false, error: "context_required" }
 	return { ok: true, field, action, text: t, context: ctx, lang: lang === "pcm" ? "pcm" : "en" }
+}
+
+type FromPostInput = { ok: true; text: string; categories: string[] | null; images: number; videos: number; lang: Lang }
+
+export function validateFromPost(body: any): FromPostInput | Invalid {
+	if (!body || typeof body !== "object") return { ok: false, error: "invalid_body" }
+	const { text, lang, media } = body
+	if (typeof text !== "string" || !text.trim()) return { ok: false, error: "text_required" }
+	if (text.length > MAX_FIELD_CHARS) return { ok: false, error: "text_too_long" }
+	const categories = validateCategories(body.categories)
+	if (categories === false) return { ok: false, error: "invalid_categories" }
+	const count = (v: unknown) => (typeof v === "number" && v >= 0 && v < 100 ? Math.floor(v) : 0)
+	return {
+		ok: true,
+		text: text.trim(),
+		categories,
+		images: count(media?.images),
+		videos: count(media?.videos),
+		lang: lang === "pcm" ? "pcm" : "en",
+	}
 }
 
 function str(v: unknown, max: number): string {
@@ -240,7 +265,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	if (!(await keyAccepted(key))) return res.status(503).json({ error: "assistant_unavailable" })
 
 	const isField = req.body && typeof req.body === "object" && req.body.mode === "field"
-	if (req.body && typeof req.body === "object" && req.body.mode !== undefined && req.body.mode !== "field" && req.body.mode !== "chat") {
+	const isFromPost = req.body && typeof req.body === "object" && req.body.mode === "from_post"
+	if (req.body && typeof req.body === "object" && req.body.mode !== undefined && !["field", "chat", "from_post"].includes(req.body.mode)) {
 		return res.status(400).json({ error: "invalid_mode" })
 	}
 
@@ -265,6 +291,29 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 			const suggestion = parseSuggestion(v.field, text)
 			if (!suggestion) return res.status(502).json({ error: "assistant_error", code: "empty_suggestion" })
 			return res.status(200).json({ suggestion })
+		} catch (err: any) {
+			return upstreamFailure(res, err)
+		}
+	}
+
+	if (isFromPost) {
+		const v = validateFromPost(req.body)
+		if (v.ok === false) return res.status(400).json({ error: v.error })
+		const rl = checkRateLimit(req, "assistant")
+		if (rl.ok === false) {
+			res.setHeader("Retry-After", String(rl.retryAfter))
+			return res.status(429).json({ error: rl.reason })
+		}
+		const media = [v.images ? `${v.images} photo(s)` : "", v.videos ? `${v.videos} video(s)` : ""].filter(Boolean).join(" and ")
+		const userMsg = `The user's post${media ? ` (with ${media} attached)` : ""}:\n<post>\n${v.text}\n</post>\n\nWrite the full petition draft now.`
+		try {
+			const text = await callModel(`${fromPostPrompt(v.categories)}\n\n${languageNote(v.lang)}`, [{ role: "user", content: userMsg }], key, {
+				maxTokens: 1600,
+				temperature: 0.3,
+			})
+			const out = parseModelOutput(text, v.categories)
+			if (!out.draft) return res.status(502).json({ error: "assistant_error", code: "no_draft" })
+			return res.status(200).json(out)
 		} catch (err: any) {
 			return upstreamFailure(res, err)
 		}

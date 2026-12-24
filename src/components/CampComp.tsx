@@ -13,6 +13,8 @@ import { print } from "graphql"
 import Link from "next/link"
 import UnHideComp from "./UnHideComp"
 import ImageCarousel from "./ImageCarousel"
+import StartPetition from "./modals/StartPetition"
+import FindExpartModal from "./modals/FindExpartModal"
 
 
 interface IProps {
@@ -27,6 +29,17 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 	const [more, setMore] = useState(post.body?.length > 250 ? true : false)
 	const [following, setFollowing] = useState(false)
 	const [show, setShow] = useState(false)
+	// "Start Petition" on this post opens the petition form pre-filled from the post.
+	const [petitionOpen, setPetitionOpen] = useState(false)
+	const [expertOpen, setExpertOpen] = useState(false)
+	const isMine = !!author && (author.id || (author as any)._id) === (post.author?._id || post.author?.id)
+	const findExpert = () => (open ? open() : setExpertOpen(true))
+	// Stay mounted after the first open: the petition preview step lives inside StartPetition.
+	const [petitionMounted, setPetitionMounted] = useState(false)
+	const startPetition = () => {
+		setPetitionMounted(true)
+		setPetitionOpen(true)
+	}
 
 	const toggle = val => {
 		setShow(val)
@@ -105,10 +118,18 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 					)}
 					<div className="p-2">
 						<ImageCarousel image={post.asset} />
-						{author?.id === post.author?._id ? (
-							<div className="text-gray-400 p-1">Hello {author.name}, you can  resolve your complaint speedily by finding an expert or converting your complaint to a petition
-								<button className="border border-warning p-1 mt-1 mr-4 text-black rounded-md bg-white" onClick={() => open()}>Find Expert</button>
-								<button className="border border-warning p-1 mt-1 text-black rounded-md bg-white" onClick={() => openPetition()}>Start Petition</button>
+						{isMine && post.isPetition !== true ? (
+							<div className="mt-2 flex gap-2 rounded-md border border-warning bg-yellow-50 p-3 text-sm text-gray-800" role="note">
+								<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#F7A607" className="shrink-0 mt-0.5" viewBox="0 0 16 16" aria-hidden="true">
+									<path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zM8 1.918l-.797.161A4.002 4.002 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4.002 4.002 0 0 0-3.203-3.92L8 1.917z" />
+								</svg>
+								<div>
+									<div>You can resolve your complaint speedily by finding an expert or converting your complaint to a petition.</div>
+									<div className="mt-2 flex flex-wrap gap-2">
+										<button className="border border-warning px-3 py-1 text-black rounded-md bg-white" onClick={findExpert}>Find Expert</button>
+										<button className="px-3 py-1 text-white rounded-md bg-warning" onClick={startPetition}>Start Petition</button>
+									</div>
+								</div>
 							</div>
 						) : null}
 						{author?.id === post.author?._id && post.likes >= 10 ? (
@@ -117,7 +138,7 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 									N:B : With more than 10 persons supporting this camplaint concern we recomend thatyou make this post a petition/campaign for the issues raised to
 									be addresed.Making this post a petition will send your campaign to the right person/authority who will address it.
 								</div>
-								<button className="border border-black p-2" onClick={() => openPetition()}>Start Petition</button>
+								<button className="border border-black p-2" onClick={startPetition}>Start Petition</button>
 							</div>
 						) : null}
 						{post.isPetition === true ? (
@@ -132,6 +153,8 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 				</div>
 			}
 			{show && <UnHideComp toggle={toggle} id={post._id} />}
+			{petitionMounted && <StartPetition open={petitionOpen} handelClick={() => setPetitionOpen(false)} orgs={null} data={null} fromPost={post} />}
+			{expertOpen && <FindExpartModal author={author} open={expertOpen} handelClose={() => setExpertOpen(false)} orgs={null} />}
 		</div>
 	)
 }
