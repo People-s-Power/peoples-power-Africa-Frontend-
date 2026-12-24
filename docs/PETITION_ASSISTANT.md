@@ -50,3 +50,6 @@ Transcribed text is put in the text box for review and is never sent automatical
 - The model is instructed not to invent facts, to mark unknowns as `[to confirm]`, to phrase allegations as
   allegations, not to give legal advice, and to point to emergency services (112) when someone is in danger.
   Users must still review drafts before publishing.
+
+## Key names
+The assistant reads `AI_API_KEY`, or falls back to `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`. Set it in the **Expert Hub** Vercel team (project peoples-power-tech-23) for **Production**, then redeploy.
