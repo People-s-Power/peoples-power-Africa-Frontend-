@@ -16,7 +16,7 @@ import { Check, Loader2, Mic, Sparkles, Square, X } from "lucide-react"
 import { KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { detectMicMode, getSpeechRecognitionCtor, MicMode, useAssistantStatus } from "./useAssistantStatus"
 
-export type AssistField = "title" | "aim" | "body" | "target"
+export type AssistField = "title" | "aim" | "body" | "target" | "message"
 export type AssistAction = "write" | "improve" | "shorten" | "translate_en"
 export type AssistContext = { title?: string; aim?: string; body?: string; target?: string; category?: string }
 
@@ -29,6 +29,7 @@ export const FIELD_LABELS: Record<AssistField, string> = {
 	aim: "aim",
 	body: "petition text",
 	target: "addressed to",
+	message: "message",
 }
 
 const ACTION_LABELS: Record<AssistAction, string> = {
@@ -115,7 +116,7 @@ export default function FieldAssist({
 	const actions: AssistAction[] = useMemo(() => {
 		if (isEmpty) return ["write"]
 		const a: AssistAction[] = ["improve"]
-		if (field === "body" || field === "aim") a.push("shorten")
+		if (field === "body" || field === "aim" || field === "message") a.push("shorten")
 		a.push("translate_en")
 		return a
 	}, [isEmpty, field])
@@ -126,7 +127,7 @@ export default function FieldAssist({
 			const t = (text || "").trim()
 			if (!t) return
 			const prev = valueRef.current || ""
-			const next = (prev.trim() ? `${prev.replace(/\s+$/, "")} ${t}` : t).slice(0, field === "body" ? 20000 : MAX_CHARS)
+			const next = (prev.trim() ? `${prev.replace(/\s+$/, "")} ${t}` : t).slice(0, field === "body" || field === "message" ? 20000 : MAX_CHARS)
 			valueRef.current = next
 			onChange(next)
 		},

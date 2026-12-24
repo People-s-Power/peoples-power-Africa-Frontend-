@@ -15,6 +15,12 @@ import { io } from "socket.io-client"
 import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { socket } from "pages/_app"
+import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
+
+const MESSAGE_TEMPLATE = `Hello,
+I'd like to invite you to take a look at my complaint below and submit a proposal if you're available and interested:
+
+`
 
 const FindExpartModalProp = {
 	author: PropTypes.shape({ image: PropTypes.string, name: PropTypes.string }).isRequired,
@@ -34,10 +40,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs }: InferProps<typeof 
 	const user = useRecoilValue(UserAtom)
 	const [loading, setLoading] = useState(false)
 	const [active, setActive] = useState<any>(author)
-	const [message, setMessage] = React.useState(`
-Hello!
-I'd like to invite you to take a look at my complaint below and submit a proposal if you're available and interested:
-Start your Complaint…`)
+	const [message, setMessage] = React.useState(MESSAGE_TEMPLATE)
 
 	useEffect(() => {
 		setActive(author)
@@ -95,8 +98,17 @@ Start your Complaint…`)
 		{ value: "others", label: "Others" },
 	]
 	const handleSubmit = () => {
-		if (screen === 1 && categoryValue) {
+		if (screen === 1) {
+			if (!categoryValue) {
+				toast.error("Please select the category of service provider.")
+				return
+			}
+			if (message.trim().length <= MESSAGE_TEMPLATE.trim().length + 10) {
+				toast.error("Please describe your complaint before continuing.")
+				return
+			}
 			setScreen(2)
+			return
 		}
 		if (screen === 2 && categoryValue) {
 			setLoading(true)
@@ -117,6 +129,7 @@ Start your Complaint…`)
 					setScreen(1)
 					setCategoryValue("")
 					setSubCategoryValue("")
+					setMessage(MESSAGE_TEMPLATE)
 					setLoading(false)
 				}
 			)
@@ -150,7 +163,7 @@ Start your Complaint…`)
 			<Modal open={open} onClose={handelClose}>
 				<Modal.Header>
 					<div className="border-b border-gray-200 p-3 w-full">
-						<Modal.Title>Find An Expart</Modal.Title>
+						<Modal.Title>Find an Expert</Modal.Title>
 					</div>
 				</Modal.Header>
 				<Modal.Body>
@@ -177,12 +190,13 @@ Start your Complaint…`)
 					</div> */}
 					{screen === 1 ? (
 						<div>
-							<div className="h-96">
+							<div className="min-h-[24rem]">
 								<Select
 									className="mb-4"
 									classNamePrefix="select"
 									placeholder="Select Category of Service Provider"
-									onChange={(val: any) => setCategoryValue(val.value)}
+									value={category.find((c) => c.value === categoryValue) || null}
+									onChange={(val: any) => setCategoryValue(val?.value || "")}
 									isClearable={true}
 									isSearchable={true}
 									name="color"
@@ -192,7 +206,8 @@ Start your Complaint…`)
 									<Select
 										className="mb-4"
 										classNamePrefix="select"
-										onChange={(val: any) => setSubCategoryValue(val.value)}
+										value={subCategory.find((c) => c.value === subCategoryValue) || null}
+										onChange={(val: any) => setSubCategoryValue(val?.value || "")}
 										placeholder="Select Sub-Category of Service Provider"
 										isClearable={true}
 										isSearchable={true}
@@ -216,7 +231,8 @@ Start your Complaint…`)
 									isClearable={true}
 									isSearchable={true}
 									name="color"
-									onChange={(val: any) => setCountry(val.value)}
+									value={country ? { label: country, value: country } : null}
+									onChange={(val: any) => setCountry(val?.value || "")}
 									options={countries}
 								/>
 								<Select
@@ -226,30 +242,51 @@ Start your Complaint…`)
 									isClearable={true}
 									isSearchable={true}
 									name="color"
-									onChange={(val: any) => setCity(val.value)}
+									value={city ? { label: city, value: city } : null}
+									onChange={(val: any) => setCity(val?.value || "")}
 									options={cities}
 								/>
 								<textarea
 									name=""
 									onChange={(e) => setMessage(e.target.value)}
 									value={message}
-									className="w-full h-32 border border-white bg-gray-100 text-sm"
-									placeholder="Start your complaint..."
+									className="w-full h-40 border border-white bg-gray-100 text-sm p-2"
+									placeholder="Describe your complaint..."
+									aria-label="Your message to the expert"
 								></textarea>
-								<p className="font-bold">Example: For the past 3 weeks I have been very down with sickness with symptoms like voting, headache, fever and fatigue. Please I need your expert advice.</p>
+								<FieldAssist field="message" value={message} onChange={setMessage} context={{ category: subCategoryValue || categoryValue || "" }} />
+								<div className="mt-3 text-sm text-gray-700">
+									<p className="font-bold mb-1">Examples:</p>
+									<ul className="list-disc pl-5 mb-2">
+										<li>My brother was arrested by police in Port Harcourt on 2 March and has been held for three weeks without being charged to court. We need a lawyer to help secure his release.</li>
+										<li>Our community in Ogoni has been affected by an oil spill for six months, and no clean-up or compensation has been done. We want help to file a petition to the authorities.</li>
+										<li>I was dismissed from my job after I reported that I was pregnant. I need advice on my rights and how to file a complaint.</li>
+									</ul>
+								</div>
+								<AiNotice className="mt-1" />
 							</div>
 						</div>
 					) : (
 						<div>
 							<div className="text-bold">{categoryValue}</div>
 							<div className="mb-6">{subCategoryValue}</div>
-							<div>{message}</div>
+							<div style={{ whiteSpace: "pre-wrap" }}>{message}</div>
 						</div>
 					)}
 				</Modal.Body>
 
 				<Modal.Footer>
-					<button onClick={handleSubmit} className="p-1 bg-warning text-white rounded-sm ">
+					{screen === 2 && (
+						<button
+							type="button"
+							onClick={() => setScreen(1)}
+							disabled={loading}
+							className="p-1 px-3 mr-2 border border-gray-400 text-gray-800 bg-white rounded-sm"
+						>
+							Edit
+						</button>
+					)}
+					<button onClick={handleSubmit} disabled={loading} className="p-1 px-3 bg-warning text-white rounded-sm ">
 						{screen === 1 ? "Next" : loading ? "Loading..." : "Send Message"}
 					</button>
 				</Modal.Footer>

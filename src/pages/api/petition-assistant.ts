@@ -45,7 +45,7 @@ const MAX_CATEGORIES = 30
 // Shared upstream helpers now live in utils/aiCall.ts; re-exported here for existing imports.
 export { callAnthropic, callModel, callOpenAI, DEFAULT_ANTHROPIC_MODEL, DEFAULT_OPENAI_MODEL } from "utils/aiCall"
 
-const FIELDS: AssistField[] = ["title", "aim", "body", "target"]
+const FIELDS: AssistField[] = ["title", "aim", "body", "target", "message"]
 const ACTIONS: AssistAction[] = ["write", "improve", "shorten", "translate_en"]
 const CONTEXT_KEYS = ["title", "aim", "body", "target", "category"] as const
 
@@ -175,7 +175,7 @@ export function cleanSuggestion(field: AssistField, s: string): string {
 	// strip wrapping quotes and a leading "Title:"-style label
 	out = out.replace(/^(title|aim|target|body|addressed to)\s*:\s*/i, "")
 	if (/^["'“‘][\s\S]*["'”’]$/.test(out) && out.length > 1) out = out.slice(1, -1).trim()
-	if (field !== "body") out = out.replace(/\s*\n+\s*/g, " ")
+	if (field !== "body" && field !== "message") out = out.replace(/\s*\n+\s*/g, " ")
 	if (field === "title") {
 		out = out.replace(/\.$/, "")
 		const letters = out.replace(/[^A-Za-z]/g, "")
@@ -184,6 +184,7 @@ export function cleanSuggestion(field: AssistField, s: string): string {
 		}
 	}
 	if (field === "body") out = wordLimit(out.replace(/\n{3,}/g, "\n\n"), 420)
+	if (field === "message") out = wordLimit(out.replace(/\n{3,}/g, "\n\n"), 230)
 	return charLimit(out, FIELD_LIMITS[field])
 }
 
@@ -202,7 +203,7 @@ export function parseSuggestion(field: AssistField, text: string): string {
 function fieldUserMessage(v: FieldInput): string {
 	const lines: string[] = []
 	const ctx = v.context
-	const label: Record<string, string> = { title: "Title", aim: "Aim", target: "Addressed to (target)", body: "Body", category: "Category" }
+	const label: Record<string, string> = { title: "Title", aim: "Aim", target: "Addressed to (target)", body: "Body", message: "Message to expert", category: "Category" }
 	const others = CONTEXT_KEYS.filter((k) => k !== v.field && ctx[k])
 	lines.push("Petition form context (other fields, written by the user):")
 	if (others.length) others.forEach((k) => lines.push(`${label[k]}:\n<${k}>\n${ctx[k]}\n</${k}>`))
@@ -258,7 +259,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 		}`
 		try {
 			const text = await callModel(system, [{ role: "user", content: fieldUserMessage(v) }], key, {
-				maxTokens: v.field === "body" ? 1200 : 300,
+				maxTokens: v.field === "body" ? 1200 : v.field === "message" ? 700 : 300,
 				temperature: 0.3,
 			})
 			const suggestion = parseSuggestion(v.field, text)
