@@ -44,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	const auth = await verifyBackendUser(c, backendToken(req))
 	if (auth.ok === false) return res.status(auth.status).json({ error: auth.error })
 	const user = auth.user
-	if (!user.emailVerified) return res.status(403).json({ error: "email_not_verified" })
+	// Any logged-in member may go live (owner decision); email verification is not required.
 	if (!user.isActive) return res.status(403).json({ error: "account_inactive" })
 
 	const userWait = limitHit(`live-start:user:${user.id}`, 5, HOUR)

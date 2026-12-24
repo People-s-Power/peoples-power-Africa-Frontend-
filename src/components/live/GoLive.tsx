@@ -49,10 +49,6 @@ export function useGoLive(): { enabled: boolean; start: (petitionSlug?: string |
 			router.push(LOGIN_ROUTE)
 			return
 		}
-		if (user.emailVerified !== true) {
-			setOpen(true)
-			return
-		}
 		router.push(studioHref(petitionSlug))
 	}
 	return { enabled, start, modal: <VerifyEmailModal open={open} onClose={() => setOpen(false)} /> }

@@ -1,6 +1,6 @@
 # Go Live (live streaming)
 
-Verified members can stream live video from their phone or computer browser. Anyone can watch, and watching does not need an account. Streams are **not recorded or saved**. When a stream ends, it is gone. The /live page says "Replays are coming soon".
+Any logged-in member can stream live video from their phone or computer browser. Anyone can watch, and watching does not need an account. Streams are **not recorded or saved**. When a stream ends, it is gone. The /live page says "Replays are coming soon".
 
 The feature turns itself off when any of the environment variables below is missing: `GET /api/live/status` returns `{ "enabled": false }`, and the Go Live buttons and the /live pages hide themselves or show "Live streaming is not available right now".
 
@@ -10,7 +10,7 @@ The feature turns itself off when any of the environment variables below is miss
   - the feed action row ("Find Expert", "Events", "Make a Post", **Go Live**) in `src/components/PostActionCard.tsx`, which appears on /feeds, /user and /org;
   - the left sidebar on /feeds: **Go Live** (start) and **Live now** (watch, links to /live). /user and /org have no such sidebar;
   - a **🔴 Go Live** button on each petition page (`/campaigns/[slug]`) for logged-in members. It fills in a link to that petition.
-  - Logged-out people are sent to log in. Members whose email is not verified see a message asking them to verify it, with a link to the verification page (`/login?mode=verify token`).
+  - Logged-out people are sent to log in. Email verification is not required (owner decision, 24 Dec 2026).
 - **Host studio** (`/live/studio`): camera and microphone preview, a title (required, up to 100 characters), an optional petition link, a safety notice the host must tick, mute or unmute, camera on or off, switch camera (shown when the device has more than one camera, for example front and back on a phone), End stream, and a share link with a copy button. It works in mobile browsers that support WebRTC (current Chrome, Safari and Firefox).
 - **Safety notice** (the host must tick it before going live): do not show people's faces or private details without consent; do not accuse a named person of being guilty of a crime; do not film children; the stream is not recorded or saved and moderators may end it at any time; in an emergency, call 112 (`EMERGENCY_NUMBER` in `src/utils/siteConfig.ts`).
 - **/live**: "Live now" list (title, host's first name, number of viewers, Watch button). Refreshes every 30 seconds.
@@ -91,7 +91,7 @@ This uses Agora's kicking rule (`POST /dev/v1/kicking-rule`): everyone in the ch
 | Route | Who | Request | Response |
 | --- | --- | --- | --- |
 | `GET /api/live/status` | anyone | | `{ enabled }` |
-| `POST /api/live/start` | verified member (Bearer sign-in token or cookie) | `{ title, petition?, acceptedRules: true }` | `{ channel, ticket, appId, uid, token, expiresIn }` |
+| `POST /api/live/start` | logged-in member (Bearer sign-in token or cookie) | `{ title, petition?, acceptedRules: true }` | `{ channel, ticket, appId, uid, token, expiresIn }` |
 | `GET /api/live/token?channel=` | anyone | | `{ appId, channel, uid, token, role: "audience", expiresIn }` or 409 `not_live` |
 | `GET /api/live/list` | anyone | | `{ live: [{ id, title, hostName, viewers }] }` |
 | `GET /api/live/stream?channel=&t=` | anyone | | `{ stream: { id, title, hostName, petitionSlug, startedAt, live, viewers } }` |

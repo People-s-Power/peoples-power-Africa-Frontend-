@@ -436,11 +436,16 @@ export default function GoLive({
 
 	return (
 		<>
-			<div className="relative" ref={menuRef}>
+			<div
+				className="relative"
+				ref={menuRef}
+				onMouseEnter={() => onStreamLive && setMenuOpen(true)}
+				onMouseLeave={() => onStreamLive && setMenuOpen(false)}
+			>
 				<div
 					className="flex cursor-pointer"
-					onClick={() => (onStreamLive ? setMenuOpen((o) => !o) : start())}
-					title={onStreamLive ? "Go Live" : "Record an event live and post it"}
+					onClick={() => (onStreamLive ? setMenuOpen(true) : start())}
+					title={onStreamLive ? undefined : "Record an event live and post it"}
 					role="button"
 					aria-haspopup={onStreamLive ? "menu" : undefined}
 					aria-expanded={onStreamLive ? menuOpen : undefined}
@@ -450,14 +455,10 @@ export default function GoLive({
 						<span className="relative inline-flex w-3 h-3 rounded-full bg-red-600" />
 					</span>
 					<div className="my-auto text-sm ml-2 text-red-600 font-semibold">Go Live</div>
-					{onStreamLive && (
-						<svg className="my-auto ml-1 w-3 h-3 text-red-600" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-							<path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z" />
-						</svg>
-					)}
 				</div>
 				{onStreamLive && menuOpen && (
-					<div role="menu" className="absolute right-0 top-full mt-2 z-[55] w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-left">
+					<div role="menu" className="absolute right-0 top-full pt-2 z-[55] w-64 text-left">
+					<div className="bg-white border border-gray-200 rounded-lg shadow-lg py-1">
 						<button
 							type="button"
 							role="menuitem"
@@ -482,6 +483,7 @@ export default function GoLive({
 							<div className="text-sm font-semibold">Stream live</div>
 							<div className="text-xs text-gray-500">Broadcast now. People watch in real time. Not recorded.</div>
 						</button>
+					</div>
 					</div>
 				)}
 			</div>

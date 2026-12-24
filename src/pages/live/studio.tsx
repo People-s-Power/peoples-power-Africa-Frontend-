@@ -38,16 +38,6 @@ const StudioPage = (): JSX.Element => {
 				to go live.
 			</p>
 		)
-	else if (user.emailVerified !== true)
-		body = (
-			<div className="max-w-xl rounded-lg border border-gray-200 bg-white p-4">
-				<h1 className="mb-2 text-xl font-bold">Verify your email to go live</h1>
-				<p className="mb-3 text-sm text-gray-700">Only members with a verified email address can start a live stream.</p>
-				<Link href={VERIFY_EMAIL_ROUTE}>
-					<a className="rounded-full bg-warning px-4 py-2 text-sm font-bold text-white no-underline">Verify my email</a>
-				</Link>
-			</div>
-		)
 	else body = <HostStudio initialPetition={petition} />
 
 	return (
