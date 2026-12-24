@@ -307,6 +307,12 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						)}
 					</div>
 				)}
+				{/* Desktop: live comments directly under the video and its controls. Phones use LiveChatMobile above. */}
+				{live && (
+					<div className="mt-3">
+						<LiveChatSidePanel chat={chat} loginHref="/login" />
+					</div>
+				)}
 			</div>
 
 			<div className="rounded-lg border border-gray-200 bg-white p-4">
@@ -336,9 +342,6 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 							This stream is not recorded or saved. When you end it, it is gone. Comments are not saved after the stream ends.
 						</p>
 						{chat.isHost && <p className="mt-1 text-xs text-gray-600">You can delete any comment on your stream.</p>}
-						<div className="mt-3">
-							<LiveChatSidePanel chat={chat} loginHref="/login" />
-						</div>
 					</>
 				) : (
 					<form
