@@ -116,14 +116,14 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 							</div>
 						</Link>
 						{timeLine ? searchForValue(event.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-							{following ? <span>Following</span> : <span onClick={() => follow(event.author._id)} className="cursor-pointer">+ Follow</span>}
+							{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(event.author._id)} className="cursor-pointer inline-block pp-press">+ Follow</span>}
 						</div> : <HideComp id={event._id} toggle={toggle} />}
 					</div>
 					<div className="text-sm my-1">{event.author.description?.slice(0, 70)} {event.author.description?.length > 100 && '...'}</div>
 				</div>
-				<div className="text-xl my-3">{event.name}</div>
+				<div className="text-xl my-3 sm:text-lg sm:leading-snug sm:font-semibold">{event.name}</div>
 				<ImageCarousel image={event.asset} />
-				<div className="p-3 text-sm my-auto">
+				<div className="p-3 text-sm my-auto sm:!px-0 sm:text-base">
 					<div>
 						{event.author.name} created event for {event.startDate} AT {event.time}
 					</div>
@@ -161,7 +161,7 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 					<div className="flex sm:mb-2">
 						{
 							event.author._id === author.id ?
-								<button onClick={() => handelClick()} className="bg-transparent text-sm flex justify-between w-44 my-4">View all attendees <img className="my-auto w-6 h-2" src="/images/btn-arrow.png" alt="" /></button> : <button onClick={() => interested(event)} className="p-3 bg-warning text-white w-72 rounded-md mr-8">
+								<button onClick={() => handelClick()} className="bg-transparent text-sm flex justify-between w-44 my-4">View all attendees <img className="my-auto w-6 h-2" src="/images/btn-arrow.png" alt="" /></button> : <button onClick={() => interested(event)} className="pp-press p-3 bg-warning text-white w-72 rounded-md mr-8 sm:w-full sm:mr-0 sm:min-h-[44px]">
 									Interested
 								</button>
 						}

@@ -17,10 +17,14 @@ import axios from "axios"
 
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
+import FollowButton from "components/motion/FollowButton"
 const FollowSlides = () => {
 	const [users, setUsers] = useState<IUser[]>([])
 	const author = useRecoilValue(UserAtom)
 	const [following, setFollow] = useState(false)
+	// Per-card state for the follow animation (pressed -> "Following" pop with a check mark).
+	const [busyId, setBusyId] = useState<string | null>(null)
+	const [followedIds, setFollowedIds] = useState<string[]>([])
 
 	const getUsers = async () => {
 		try {
@@ -41,6 +45,7 @@ const FollowSlides = () => {
 	}, [])
 
 	const follow = async (user: any) => {
+		setBusyId(user?._id)
 		try {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(FOLLOW),
@@ -51,10 +56,13 @@ const FollowSlides = () => {
 			})
 			console.log(data)
 			setFollow(true)
-			getUsers()
+			setFollowedIds((ids) => [...ids, user?._id])
+			// Let the "Following" pop play before the list refreshes.
+			setTimeout(() => getUsers(), 700)
 		} catch (error) {
 			console.log(error.response)
 		}
+		setBusyId(null)
 	}
 
 	const settings = {
@@ -103,35 +111,34 @@ const FollowSlides = () => {
 	return (
 		<>
 			{users.length > 0 ? (
-				<div className="lg:hidden sm:block">
-					<div className="text-center font-bold text-lg my-3">Grow Your Supporters</div>
-					<SliderTwo {...settings}>
+				<div className="lg:hidden sm:block my-3 rounded-lg border border-gray-200 bg-white py-3">
+					<div className="text-center font-bold text-lg my-3 sm:!mt-0 sm:!mb-2 sm:px-3 sm:!text-left sm:text-[15px]">Grow Your Supporters</div>
+					{/* Native swipe row (scroll-snap) instead of a JS slider: lighter and smoother on phones. */}
+					<div className="pp-hscroll gap-3 px-3 pb-1">
 						{users.map((user, i) =>
 							user?._id !== author?.id ? (
-								<div key={i} className="my-4 w-1/2 text-center border px-1 py-3">
-									<img src={user?.image} className="w-12 mx-auto h-12 rounded-full" alt="" />
-									<div className="">
-										<div className="text-base font-light">{user?.name} </div>
+								<div key={i} className="w-40 text-center rounded-xl border border-gray-200 px-2 py-3 flex flex-col items-center">
+									<img src={user?.image} className="w-14 mx-auto h-14 rounded-full object-cover" alt="" />
+									<div className="w-full">
+										<div className="text-base font-light truncate mt-1">{user?.name} </div>
 										<div className="text-xs"></div>
-										<div className="flex cursor-pointer justify-between px-4 py-1 text-xs border border-black w-32 mx-auto mt-2 rounded-md">
-											<div className="text-lg">+</div>
-											<div className="my-auto text-sm" onClick={() => follow(user)}>
-												Follow
-											</div>
-										</div>
+										<FollowButton
+											className="mt-2 w-full"
+											onClick={() => follow(user)}
+											loading={busyId === user?._id}
+											followed={followedIds.includes(user?._id)}
+										/>
 									</div>
 								</div>
 							) : null
 						)}
-						<div className="my-4 w-1/2 text-center border p-1 h-auto">
-							<div className="my-12 ">
-								<Link href="/connection">
-									<div className="text-warning cursor-pointer   text-sm">view more</div>
-								</Link>
-							</div>
+						<div className="w-40 text-center rounded-xl border border-gray-200 p-1 flex items-center justify-center">
+							<Link href="/connection">
+								<a className="text-warning cursor-pointer text-sm no-underline min-h-[44px] flex items-center px-3">view more</a>
+							</Link>
 						</div>
-					</SliderTwo>
-					<div className="text-sm text-center mb-3">
+					</div>
+					<div className="text-sm text-center mt-3">
 						<Link href="/connection">
 							<div className="text-warning cursor-pointer text-sm">view more connections</div>
 						</Link>

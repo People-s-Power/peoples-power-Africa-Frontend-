@@ -102,3 +102,6 @@ border-radius: 100%;
     opacity: 0;
   }
 }
+
+// Feed motion (reveal, image shimmer/hover, follow button press/pop). Honours prefers-reduced-motion.
+@import "./motion";
