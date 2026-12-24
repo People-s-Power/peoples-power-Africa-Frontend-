@@ -154,12 +154,36 @@ export function parseModelOutput(text: string): { reply: string; draft?: Draft }
 	return { reply: raw.slice(0, 6000) || "Sorry, I could not answer that. Please try again." }
 }
 
+/** Cheap, cached check that the key is accepted, so the UI hides itself if the key is invalid. */
+let keyCheck: { ok: boolean; at: number } | null = null
+async function keyAccepted(key: string): Promise<boolean> {
+	const now = Date.now()
+	if (keyCheck && now - keyCheck.at < (keyCheck.ok ? 30 * 60_000 : 2 * 60_000)) return keyCheck.ok
+	let ok = true
+	try {
+		if (provider() === "openai") {
+			const base = stripSlash(process.env.AI_BASE_URL || "https://api.openai.com")
+			const r = await fetchWithTimeout(`${base}/v1/models`, { headers: { authorization: `Bearer ${key}` } })
+			ok = r.status !== 401 && r.status !== 403
+		} else {
+			const base = stripSlash(process.env.ANTHROPIC_BASE_URL || process.env.AI_BASE_URL || "https://api.anthropic.com")
+			const r = await fetchWithTimeout(`${base}/v1/models`, { headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } })
+			ok = r.status !== 401 && r.status !== 403
+		}
+	} catch {
+		ok = true // network hiccup: don't hide the feature
+	}
+	keyCheck = { ok, at: now }
+	return ok
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
 	res.setHeader("Cache-Control", "no-store")
 	const key = aiKey()
 
 	if (req.method === "GET") {
-		return res.status(200).json({ enabled: Boolean(key), whisper: Boolean(key) && whisperAvailable() })
+		const enabled = Boolean(key) && (await keyAccepted(key as string))
+		return res.status(200).json({ enabled, whisper: enabled && whisperAvailable() })
 	}
 	if (req.method !== "POST") {
 		res.setHeader("Allow", "GET, POST")
