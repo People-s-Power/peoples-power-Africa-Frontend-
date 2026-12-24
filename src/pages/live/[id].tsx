@@ -68,7 +68,7 @@ const WatchPage = (): JSX.Element => {
 							<p className="mb-2 text-sm text-gray-600">{stream.hostName}</p>
 							{stream.petitionSlug && (
 								<p className="mb-3 text-sm">
-									<Link href={`/campaigns/${stream.petitionSlug}`}>
+									<Link href={`/campaigns/${encodeURIComponent(stream.petitionSlug)}`}>
 										<a className="font-bold">Read the petition linked to this stream</a>
 									</Link>
 								</p>

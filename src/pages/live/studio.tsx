@@ -23,7 +23,7 @@ const StudioPage = (): JSX.Element => {
 		const t = setTimeout(() => setWaited(true), 8000)
 		return () => clearTimeout(t)
 	}, [])
-	const petition = typeof query.petition === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(query.petition) ? query.petition : undefined
+	const petition = typeof query.petition === "string" && /^[^\s/?#<>"'`\\]{1,200}$/.test(query.petition) ? query.petition : undefined
 
 	let body: JSX.Element
 	if (!status.loaded || hasToken === null || (hasToken && !user && !waited) || !isReady) body = <p className="text-gray-600">Loading...</p>
