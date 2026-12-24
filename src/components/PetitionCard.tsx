@@ -132,18 +132,18 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 						</Link>
 
 						{timeLine ? searchForValue(petition.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-							{following ? <span>Following</span> : <span onClick={() => follow(petition.author._id)} className="cursor-pointer">+ Follow</span>}
+							{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(petition.author._id)} className="cursor-pointer inline-block pp-press">+ Follow</span>}
 						</div> : <HideComp id={petition._id} toggle={toggle} />}
 					</div>
 					<div className="text-sm my-1">{petition.author.description?.slice(0, 70)} {petition.author.description?.length > 100 && '...'}</div>
 				</div>
-				<div className="p-2">
-					<p className="text-lg">{petition.title}</p>
+				<div className="p-2 sm:!px-0">
+					<p className="text-lg sm:leading-snug sm:font-semibold">{petition.title}</p>
 					<ImageCarousel image={petition.asset} />
-					<div className="text-sm p-2 leading-loose">{petition.excerpt}...</div>
+					<div className="text-sm p-2 leading-loose sm:text-base sm:!px-0">{petition.excerpt}...</div>
 					<div className="my-3 flex justify-end">
 						<Link href={`/campaigns/${petition?.slug}`}>
-							<button className="p-2 ml-auto w-40 bg-warning text-white">View Full Petiton</button>
+							<button className="pp-press p-2 ml-auto w-40 bg-warning text-white sm:w-full sm:rounded-md sm:min-h-[44px]">View Full Petition</button>
 						</Link>
 					</div>
 				</div>

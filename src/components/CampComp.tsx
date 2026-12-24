@@ -99,20 +99,20 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 							</Link>
 
 							{timeLine ? searchForValue(post.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-								{following ? <span>Following</span> : <span onClick={() => follow(post.author._id)} className="cursor-pointer"><span className="px-1 sm:hidden">+</span> Follow</span>}
+								{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(post.author._id)} className="cursor-pointer inline-block pp-press"><span className="px-1 sm:hidden">+</span> Follow</span>}
 							</div> : <HideComp id={post._id} toggle={toggle} />}
 						</div>
 						<div className="text-sm my-1">{post.author.description?.slice(0, 70)} {post.author.description?.length > 100 && '...'}</div>
 					</div>
 					{more ? (
-						<div className="text-sm p-2 leading-loose">
+						<div className="text-sm p-2 leading-loose sm:text-base sm:!px-0">
 							{post.body.slice(0, 250)}{" "}
 							<span className="text-warning underline" onClick={() => setMore(!more)}>
 								..see more
 							</span>
 						</div>
 					) : (
-						<div className="text-sm p-2 leading-loose">
+						<div className="text-sm p-2 leading-loose sm:text-base sm:!px-0">
 							{post.body}
 							{post.body.length > 250 ? (
 								<span className="text-warning underline" onClick={() => setMore(!more)}>
@@ -121,7 +121,7 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 							) : null}
 						</div>
 					)}
-					<div className="p-2">
+					<div className="p-2 sm:!px-0">
 						<ImageCarousel image={post.asset} />
 						{isMine && post.isPetition !== true ? (
 							<div className="mt-2 flex gap-2 rounded-md border border-warning bg-yellow-50 p-3 text-sm text-gray-800" role="note">
@@ -131,8 +131,8 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 								<div>
 									<div>You can resolve your complaint speedily by finding an expert or converting your complaint to a petition.</div>
 									<div className="mt-2 flex flex-wrap gap-2">
-										<button className="border border-warning px-3 py-1 text-black rounded-md bg-white" onClick={findExpert}>Find Expert</button>
-										<button className="px-3 py-1 text-white rounded-md bg-warning" onClick={startPetition}>Start Petition</button>
+										<button className="pp-press border border-warning px-3 py-1 text-black rounded-md bg-white sm:min-h-[44px] sm:px-4" onClick={findExpert}>Find Expert</button>
+										<button className="pp-press px-3 py-1 text-white rounded-md bg-warning sm:min-h-[44px] sm:px-4" onClick={startPetition}>Start Petition</button>
 									</div>
 								</div>
 							</div>

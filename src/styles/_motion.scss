@@ -1,0 +1,277 @@
+// Motion for the feed: reveal on scroll, image hover/press + loading shimmer, follow-button press/pop.
+// Only transform and opacity are animated (GPU friendly); everything is switched off for
+// people who ask for reduced motion.
+
+// 1. Cards fade and slide up the first time they scroll into view (see hooks/useInView + motion/Reveal).
+.pp-reveal {
+	opacity: 0;
+	transform: translate3d(0, 16px, 0);
+	transition: opacity 350ms ease-out, transform 350ms cubic-bezier(0.2, 0.7, 0.3, 1);
+	will-change: opacity, transform;
+	&.is-visible {
+		opacity: 1;
+		transform: none;
+		will-change: auto;
+	}
+}
+
+// 2. Images: rounded frame, shimmer while loading, fade in when ready, subtle lift on hover/press.
+.pp-media {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	border-radius: 0.5rem;
+	background-color: #f1f3f5;
+	transform: translateZ(0); // keeps the rounded clip while the image scales
+	transition: transform 250ms ease-out, box-shadow 250ms ease-out;
+	> img,
+	> video {
+		display: block;
+		transition: transform 300ms ease-out, opacity 300ms ease-out;
+	}
+	&.is-loading > img {
+		opacity: 0;
+	}
+	&.is-loading::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.65) 50%, rgba(255, 255, 255, 0) 100%);
+		transform: translateX(-100%);
+		animation: pp-shimmer 1.2s ease-in-out infinite;
+		pointer-events: none;
+	}
+	&:active {
+		transform: scale(0.99);
+	}
+}
+@media (hover: hover) {
+	.pp-media:hover {
+		box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.35);
+		> img,
+		> video {
+			transform: scale(1.03);
+		}
+	}
+}
+@keyframes pp-shimmer {
+	100% {
+		transform: translateX(100%);
+	}
+}
+
+// 3. Follow buttons: press (scale down/up), ripple, and a quick pop with a check mark once followed.
+.pp-press {
+	transition: transform 150ms ease-out, background-color 250ms ease-out, color 250ms ease-out, border-color 250ms ease-out;
+	-webkit-tap-highlight-color: transparent;
+	&:active {
+		transform: scale(0.94);
+	}
+}
+.pp-follow {
+	position: relative;
+	overflow: hidden;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-height: 44px;
+	padding: 0 1rem;
+	border: 1px solid #000;
+	border-radius: 9999px;
+	background: #fff;
+	font-size: 14px;
+	line-height: 1;
+	cursor: pointer;
+	user-select: none;
+	* {
+		color: inherit;
+	}
+	&:focus-visible {
+		outline: 2px solid #18c73e;
+		outline-offset: 2px;
+	}
+	&[aria-busy="true"] {
+		cursor: progress;
+		opacity: 0.75;
+	}
+	&.is-followed {
+		background: #18c73e;
+		border-color: #18c73e;
+		color: #fff;
+		animation: pp-pop 350ms cubic-bezier(0.3, 1.6, 0.5, 1);
+	}
+	.pp-follow-check {
+		display: inline-block;
+		animation: pp-check-in 300ms ease-out both;
+	}
+}
+.pp-ripple {
+	position: absolute;
+	width: 16px;
+	height: 16px;
+	margin: -8px 0 0 -8px;
+	border-radius: 9999px;
+	background: currentColor;
+	opacity: 0;
+	pointer-events: none;
+	animation: pp-ripple 400ms ease-out;
+}
+// Small inline "Following" label on cards (profile timelines).
+.pp-follow-pop {
+	animation: pp-pop 350ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes pp-pop {
+	0% {
+		transform: scale(1);
+	}
+	45% {
+		transform: scale(1.1);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+@keyframes pp-check-in {
+	0% {
+		opacity: 0;
+		transform: scale(0.4) rotate(-20deg);
+	}
+	100% {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes pp-ripple {
+	0% {
+		opacity: 0.25;
+		transform: scale(0);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(12);
+	}
+}
+
+// 4. Mobile feed helpers.
+.pp-hscroll {
+	display: flex;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x mandatory;
+	scroll-padding-inline: 0.75rem;
+	-webkit-overflow-scrolling: touch;
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+	> * {
+		scroll-snap-align: start;
+		flex: none;
+	}
+}
+// Only below the desktop breakpoint, where the left menu is a drawer.
+@media (max-width: 1023px) {
+	.pp-drawer-in {
+		animation: pp-drawer-in 250ms ease-out;
+	}
+}
+@keyframes pp-drawer-in {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: none;
+	}
+}
+.pp-fade-in {
+	animation: pp-fade-in 250ms ease-out;
+}
+@keyframes pp-fade-in {
+	0% {
+		opacity: 0;
+	}
+}
+// Action row under "Start Petition" (Find Expert / Events / Make a Post / Go Live): on phones each
+// item becomes an equal column with the icon above a short label and a 48px tap area.
+@media (max-width: 699px) {
+	.pp-action-row {
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		gap: 0.25rem;
+		padding: 0 0.5rem;
+		> * {
+			min-width: 0;
+		}
+		> .flex,
+		> .relative > .flex {
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			min-height: 56px;
+			border-radius: 0.75rem;
+			text-align: center;
+			transition: transform 150ms ease-out;
+			-webkit-tap-highlight-color: transparent;
+			&:active {
+				transform: scale(0.95);
+			}
+		}
+		.ml-2,
+		.ml-3 {
+			margin-left: 0 !important;
+			margin-top: 0.25rem;
+		}
+		.text-sm {
+			font-size: 13px;
+			line-height: 1.2;
+			white-space: nowrap;
+		}
+		.my-auto {
+			margin-top: 0.25rem;
+			margin-bottom: 0;
+		}
+		img.my-auto,
+		svg.my-auto,
+		.relative.my-auto {
+			margin-top: 0;
+		}
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pp-reveal,
+	.pp-reveal.is-visible {
+		opacity: 1;
+		transform: none;
+		transition: none;
+	}
+	.pp-media,
+	.pp-media > img,
+	.pp-media > video,
+	.pp-press,
+	.pp-follow,
+	.pp-action-row .flex {
+		transition: none !important;
+		animation: none !important;
+	}
+	.pp-media:hover > img,
+	.pp-media:hover > video,
+	.pp-media:active,
+	.pp-press:active,
+	.pp-action-row .flex:active {
+		transform: none !important;
+	}
+	.pp-media.is-loading::after,
+	.pp-ripple,
+	.pp-follow-check,
+	.pp-follow-pop,
+	.pp-drawer-in,
+	.pp-fade-in {
+		animation: none !important;
+	}
+	.pp-ripple {
+		display: none;
+	}
+}

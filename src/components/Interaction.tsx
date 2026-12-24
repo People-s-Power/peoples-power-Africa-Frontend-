@@ -279,7 +279,7 @@ const CampComp = ({ post }: { post: any }): JSX.Element => {
 
 	return (
 		<div className="border-t border-gray-200">
-			<div className="pt-3 flex justify-between" onMouseEnter={() => view(post._id || post.id)}>
+			<div className="pt-3 flex justify-between sm:items-center" onMouseEnter={() => view(post._id || post.id)}>
 				{liked ? (
 					<div className="flex  cursor-pointer" onClick={() => { like() }}>
 						<img className="w-8 h-8 sm:w-6 sm:h-6 sm:my-auto" src="/images/home/icons/liked.svg" alt="" />

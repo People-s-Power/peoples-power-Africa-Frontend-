@@ -38,16 +38,17 @@ export default function PostActionCard({
 					<h1 className="text-2xl font-semibold">#{hashtag || "Social Policy"}</h1>
 					<p className="text-sm text-zinc-400 my-1">202240</p>
 					<div className="the-hash hidden">{hashtag}</div>
-					<button className="text-white bg-warning p-3 py-2 rounded">+ Follow</button>
+					<button className="pp-press text-white bg-warning p-3 py-2 rounded sm:min-h-[44px]">+ Follow</button>
 				</div>
 			</div>}
-			<div className="flex justify-center">
-				<img src={authorImage ? authorImage : ""} className="w-14 h-14 mx-4 rounded-full" alt="" />
-				<div onClick={() => handelPetition()} className="p-3 pl-8 rounded-full w-[80%] border border-black text-sm cursor-pointer">
+			<div className="flex justify-center sm:items-center sm:gap-2 sm:px-3 sm:pt-2">
+				<img src={authorImage ? authorImage : ""} className="w-14 h-14 mx-4 rounded-full sm:w-10 sm:h-10 sm:!mx-0 sm:shrink-0 object-cover" alt="" />
+				<div onClick={() => handelPetition()} className="pp-press p-3 pl-8 rounded-full w-[80%] border border-black text-sm cursor-pointer sm:flex-1 sm:w-auto sm:min-w-0 sm:!pl-4 sm:!py-2.5 sm:min-h-[44px] sm:text-[14px] sm:leading-snug sm:rounded-3xl">
 					What are your complaints? Start Petition
 				</div>
 			</div>
-			<div className="flex justify-evenly my-4">
+			{/* Phones: equal columns, icon above a short label (styles/_motion.scss .pp-action-row). */}
+			<div className="pp-action-row flex justify-evenly my-4 sm:!my-3">
 				<div className="flex w-16 justify-between sm:hidden">
 					<div onClick={() => handelClick()} className="w-6 cursor-pointer">
 						<img className="w-6 h-6 my-auto" src="/images/home/icons/ic_outline-photo-camera.svg" alt="" />

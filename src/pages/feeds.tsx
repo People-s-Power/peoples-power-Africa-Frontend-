@@ -35,6 +35,8 @@ import { socket } from "pages/_app"
 import Timeline from "components/Timeline"
 import { Dropdown, Loader, Popover, Whisper } from "rsuite"
 import NotificationCard from "components/NotificationCard"
+import Reveal from "components/motion/Reveal"
+import FollowButton from "components/motion/FollowButton"
 
 const HomePage = () => {
 	const author = useRecoilValue(UserAtom)
@@ -255,6 +257,9 @@ const HomePage = () => {
 		}
 	}
 
+	// Shortcut chips on phones/tablets: 44px tall tap targets.
+	const chip = "pp-press inline-flex items-center gap-2 h-11 px-4 rounded-full border border-gray-300 bg-white text-[14px] text-[#000] whitespace-nowrap no-underline cursor-pointer"
+
 	const speaker = (
 		<Popover>
 			<div
@@ -289,7 +294,7 @@ const HomePage = () => {
 		<FrontLayout showFooter={false}>
 			<main className="flex lg:mx-20">
 				{toggle && (
-					<aside className="lg:w-[20%] w-[80%] text-center fixed bg-white sm:z-20 lg:left-20">
+					<aside className="lg:w-[20%] w-[80%] text-center fixed bg-white sm:z-20 lg:left-20 pp-drawer-in sm:w-[85%] sm:max-w-[320px] sm:shadow-xl sm:max-h-[calc(100vh-5rem)] sm:overflow-y-auto">
 						<div className="bg-warning w-full h-10"></div>
 						<div className="p-2 relative -top-6 border-b border-gray-200">
 							<Whisper placement="bottom" trigger="click" speaker={speaker}>
@@ -305,17 +310,17 @@ const HomePage = () => {
 							<div className="text-base font-light">{active?.name}</div>
 							<div className="text-xs px-3">{active?.description?.substring(0, 100) + "..."}</div>
 						</div>
-						<div className="overflow-y-auto overflow-x-hidden h-[400px]">
+						<div className="overflow-y-auto overflow-x-hidden h-[400px] sm:h-auto">
 							<div className="border-b border-gray-200 px-3">
-								<div className="flex justify-between my-2">
+								<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 									<div className="text-sm my-auto">Start Petition</div>
-									<div onClick={() => handelPetition()} className="text-center cursor-pointer">
+									<div onClick={() => handelPetition()} className="text-center cursor-pointer sm:min-w-[44px]">
 										<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
 										<span className="text-xs text-center">start</span>
 									</div>
 								</div>
 								{/* <a href="https://teamapp-6jfl6.ondigitalocean.app/" target="_blank">
-									<div className="flex justify-between my-2">
+									<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 										<div className="text-sm my-auto">Human Rights Action</div>
 										<div onClick={() => { }} className="text-center cursor-pointer">
 											<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
@@ -324,7 +329,7 @@ const HomePage = () => {
 									</div>
 								</a> */}
 								<Link href={"/about#career"}>
-									<div className="flex justify-between my-2">
+									<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 										<div className="text-sm my-auto">Become an Ambassador</div>
 										<div className="text-center cursor-pointer">
 											<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
@@ -332,7 +337,7 @@ const HomePage = () => {
 										</div>
 									</div>
 								</Link>
-								{/* <div className="flex justify-between my-2">
+								{/* <div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 									<div className="text-sm my-auto">Event</div>
 									<div onClick={() => handelEventClick()} className="text-center cursor-pointer">
 										<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
@@ -341,20 +346,20 @@ const HomePage = () => {
 								</div> */}
 								{goLive.enabled && (
 									<>
-										<div className="flex justify-between my-2">
+										<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 											<div className="text-sm my-auto">Go Live</div>
-											<div onClick={() => goLive.start()} className="text-center cursor-pointer">
+											<div onClick={() => goLive.start()} className="text-center cursor-pointer sm:min-w-[44px]">
 												<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
 												<span className="text-xs text-center">start</span>
 											</div>
 										</div>
 										<Link href={"/live"}>
-											<div className="flex justify-between my-2">
+											<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 												<div className="text-sm my-auto flex items-center gap-2">
 												Live now
 												{liveList.live.length > 0 && <PulsingLiveBadge count={liveList.live.length} />}
 											</div>
-												<div className="text-center cursor-pointer">
+												<div className="text-center cursor-pointer sm:min-w-[44px]">
 													<div className="bg-gray-100 mx-auto rounded-full w-6 h-6 flex items-center justify-center">
 														<span className="block w-2.5 h-2.5 rounded-full bg-red-600" aria-hidden="true"></span>
 													</div>
@@ -362,10 +367,9 @@ const HomePage = () => {
 												</div>
 											</div>
 										</Link>
-										{goLive.modal}
 									</>
 								)}
-								<div className="flex justify-between my-2">
+								<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 									<div className="text-sm my-auto">Organisation</div>
 									<Link href={"/org/create"}>
 										<div className="text-center cursor-pointer">
@@ -437,14 +441,83 @@ const HomePage = () => {
 						goLiveAuthorId={active?._id || active?.id}
 						goLiveAuthorName={active?.name}
 					/>
-					<LiveNowStrip live={liveList.live} />
+					{/* Phones and tablets: the left menu as a scrollable row of shortcuts (the full menu stays in the drawer). */}
+					<nav aria-label="Shortcuts" className="lg:hidden pp-hscroll gap-2 px-3 py-3 border-b border-gray-200">
+						<button type="button" onClick={() => handelPetition()} className={chip}>
+							<span className="text-warning font-bold" aria-hidden="true">+</span> Start Petition
+						</button>
+						{goLive.enabled && (
+							<button type="button" onClick={() => goLive.start()} className={chip}>
+								<span className="block w-2.5 h-2.5 rounded-full bg-red-600" aria-hidden="true"></span> Go Live
+							</button>
+						)}
+						{goLive.enabled && (
+							<Link href={"/live"}>
+								<a className={chip}>
+									Live now {liveList.live.length > 0 && <PulsingLiveBadge count={liveList.live.length} />}
+								</a>
+							</Link>
+						)}
+						<Link href={"/org/create"}>
+							<a className={chip}>
+								<span className="text-warning font-bold" aria-hidden="true">+</span> Organisation
+							</a>
+						</Link>
+						{orgs.map((org: any, i) => (
+							<button type="button" key={i} onClick={() => singleOrg(org?._id)} className={chip}>
+								{isValidUrl(org?.image) ? (
+									<img className="w-6 h-6 rounded-full object-cover" src={org?.image} alt="" />
+								) : (
+									<img className="w-6 h-6 opacity-20" src="/images/logo.svg" alt="" />
+								)}
+								<span className="max-w-[140px] truncate">{org?.name}</span>
+							</button>
+						))}
+						<Link href={"/about#career"}>
+							<a className={chip}>Become an Ambassador</a>
+						</Link>
+						{author?.interests?.map((interst, i) => (
+							<button
+								type="button"
+								key={"i" + i}
+								onClick={() => filterItemsByInterest(interst)}
+								className={`${chip} capitalize ${hashtag === interst ? "!border-[#18C73E] !bg-green-50" : ""}`}
+								aria-pressed={hashtag === interst}
+							>
+								#{interst}
+							</button>
+						))}
+					</nav>
+					<div className="sm:px-2">
+						<LiveNowStrip live={liveList.live} />
+					</div>
+					{/* Phones and tablets: "Grow your Support" (the right column on desktop) as a swipeable row of follow cards. */}
+					{users.filter((user: any) => user && user?._id !== author?.userId && user?._id !== author?.id).length > 0 && (
+						<section aria-label="Grow your Support" className="lg:hidden mt-3 sm:mx-2 rounded-lg border border-gray-200 bg-white py-3">
+							<div className="px-3 mb-2 flex items-center justify-between gap-2">
+								<h2 className="m-0 text-[15px] font-bold">Grow your Support Base</h2>
+								<Link href="/connection">
+									<a className="text-[14px] text-warning no-underline whitespace-nowrap">See all</a>
+								</Link>
+							</div>
+							<p className="px-3 mb-2 text-[13px] text-gray-600">Follow persons and organizations that interest you</p>
+							<div className="pp-hscroll gap-3 px-3 pb-1 scroll-px-3">
+								{users
+									.filter((user: any) => user && user?._id !== author?.userId && user?._id !== author?.id)
+									.slice(0, 10)
+									.map((user: any) => (
+										<Follow key={user._id} user={user} setUsers={setUsers} getUsers={getUsers} variant="card" />
+									))}
+							</div>
+						</section>
+					)}
 					<LiveToast list={liveList} enabled={!!(author?.id || author?.userId)} />
 					{loading ? (
 						<div className="w-full">
 							<Loader size="md" center />
 						</div>
 					) : null}
-					<div className="mt-3">
+					<div className="mt-3 sm:px-2">
 						{all.map((single: any, index: number) => {
 							// setType(single.__typename)
 							switch (single.__typename) {
@@ -456,58 +529,58 @@ const HomePage = () => {
 								// 	)
 								case "Event":
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<EventsCard event={single} />
-										</div>
+										</Reveal>
 									)
 								case "Petition":
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<PetitionComp petition={single} />
-										</div>
+										</Reveal>
 									)
 								case "Victory":
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<VictoryCard post={single} orgs={orgs} />
-										</div>
+										</Reveal>
 									)
 								case "Post":
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<CampComp open={() => handelOpenFindExpart()} post={single} openPetition={() => handelPetition()} />
-										</div>
+										</Reveal>
 									)
 								case "Update":
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<Updates updates={single} />
-										</div>
+										</Reveal>
 									)
 								case "Follow":
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<FollowSlides />
-										</div>
+										</Reveal>
 									)
 								case undefined:
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<Timeline item={single} />
-										</div>
+										</Reveal>
 									)
 								default:
 									return (
-										<div key={index}>
+										<Reveal key={index}>
 											<Shared shared={single} />
-										</div>
+										</Reveal>
 									)
 							}
 						})}
 						{/* <CampComp /> */}
 					</div>
 				</section>
-				<aside className="w-[20%] sm:hidden p-2 fixed bg-white right-20">
+				<aside className="w-[20%] hidden lg:block p-2 fixed bg-white right-20">
 					<div className="text-sm">Grow your Support Base by following persons and organizations that interest you</div>
 					{users.slice(0, 4).map((user: any, index) =>
 						user?._id !== author?.userId ? (
@@ -529,8 +602,9 @@ const HomePage = () => {
 						<div className="my-3 text-sm">You can reach a larger audience by allowing others to follow your activity and read what you are sharing</div>
 					</div>
 				</aside>
-				{toggle && <div onClick={() => setToggle(false)} className="bg-black opacity-50 lg:hidden block w-full fixed top-0 left-0 h-screen z-10"></div>}
-				<button onClick={() => setToggle(!toggle)} className="p-3 lg:hidden  rounded-full bg-warning z-20 fixed bottom-4 right-10">
+				{goLive.enabled && goLive.modal}
+				{toggle && <div onClick={() => setToggle(false)} className="pp-fade-in bg-black opacity-50 lg:hidden block w-full fixed top-0 left-0 h-screen z-10"></div>}
+				<button onClick={() => setToggle(!toggle)} aria-label={toggle ? "Close menu" : "Open menu"} aria-expanded={toggle} className="pp-press p-3 lg:hidden  rounded-full bg-warning z-20 fixed bottom-4 right-10 shadow-lg sm:right-4 sm:w-12 sm:h-12 sm:flex sm:items-center sm:justify-center">
 					{toggle ? (
 						<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="#fff" className="bi bi-x" viewBox="0 0 16 16">
 							<path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z" />
@@ -554,9 +628,11 @@ const HomePage = () => {
 
 export default HomePage
 
-function Follow({ user, getUsers, setUsers }: { user: any, getUsers: () => void, setUsers: Dispatch<SetStateAction<any>> }) {
+function Follow({ user, getUsers, setUsers, variant = "row" }: { user: any, getUsers: () => void, setUsers: Dispatch<SetStateAction<any>>, variant?: "row" | "card" }) {
 
 	const [loading, setLoading] = useState(false)
+	// Shows the "Following" pop/check for a moment before the person leaves the suggestions.
+	const [followed, setFollowed] = useState(false)
 	const author = useRecoilValue(UserAtom)
 
 	// console.log(user)
@@ -573,14 +649,31 @@ function Follow({ user, getUsers, setUsers }: { user: any, getUsers: () => void,
 			})
 			console.log(data)
 			setLoading(false)
+			setFollowed(true)
 			toast.success("Followed!")
-			setUsers(users => users.filter(userIn => (userIn && userIn._id !== user._id)))
-			getUsers()
+			setTimeout(() => {
+				setUsers(users => users.filter(userIn => (userIn && userIn._id !== user._id)))
+				getUsers()
+			}, 700)
 		} catch (error) {
 			console.log(error, "follow error")
 			setLoading(false)
 			toast.warn("Oops, an error occurred!")
 		}
+	}
+	if (variant === "card") {
+		return (
+			<div className="w-40 rounded-xl border border-gray-200 bg-white p-3 text-center flex flex-col items-center">
+				<Link href={`user?page=${user._id}`}>
+					<a className="block w-full no-underline">
+						<img src={user.image} className="w-16 h-16 mx-auto rounded-full object-cover" alt="" />
+						<div className="mt-2 text-[14px] font-semibold truncate">{user.name}</div>
+						<div className="text-[12px] text-gray-600 line-clamp-2 min-h-[32px]">{user.description?.substring(0, 60)}</div>
+					</a>
+				</Link>
+				<FollowButton className="mt-3 w-full" onClick={() => followUser(user)} loading={loading} followed={followed} />
+			</div>
+		)
 	}
 	return (
 		<div className="flex justify-between my-4">
@@ -594,18 +687,12 @@ function Follow({ user, getUsers, setUsers }: { user: any, getUsers: () => void,
 						<div className="text-xs">{user.description.substring(0, 30)}</div>
 					</div>
 				</Link>
-				{loading ? (
-					<div className="px-4 py-1 text-xs border border-black w-[70%] mt-2 rounded-md">
-						<div className="my-auto text-sm text-warning">Following...</div>
-					</div>
-				) : (
-					<div onClick={() => followUser(user)} className="flex cursor-pointer justify-between px-4 py-1 text-xs border border-black w-[70%] mt-2 rounded-md">
-						<div className="text-lg">+</div>
-						<div className="my-auto text-sm" >
-							Follow
-						</div>
-					</div>
-				)}
+				<FollowButton
+					className="w-[70%] mt-2 !min-h-[38px] !px-4 !py-1 !rounded-md !justify-between"
+					onClick={() => followUser(user)}
+					loading={loading}
+					followed={followed}
+				/>
 			</div>
 		</div>
 	)

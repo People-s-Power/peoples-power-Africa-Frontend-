@@ -85,22 +85,22 @@ const Victory = ({ post, timeLine, orgs }: IProps): JSX.Element => {
 							</div>
 						</Link>
 						{timeLine ? searchForValue(post.author._id) ? null : <div className="w-[15%] ml-auto">
-							{following ? <span>Following</span> : <span onClick={() => follow(post.author._id)} className="cursor-pointer">+ Follow</span>}
+							{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(post.author._id)} className="cursor-pointer inline-block pp-press">+ Follow</span>}
 						</div> : <HideComp id={post._id} />}
 					</div>
 					<div className="text-sm my-1">{post.author.description?.slice(0, 70)} {post.author.description?.length > 100 && '...'}</div>
 				</div>
-				<div className="text-sm p-2 leading-loose">{post.body}</div>
-				<div className="p-2">
+				<div className="text-sm p-2 leading-loose sm:text-base sm:!px-0">{post.body}</div>
+				<div className="p-2 sm:!px-0">
 					<ImageCarousel image={post.asset} />
 					{/* <img src={post?.asset[0].url} className="w-full h-80 rounded-md object-cover" alt="" /> */}
 				</div>
-				<div className="text-sm leading-loose p-2">
+				<div className="text-sm leading-loose p-2 sm:text-base sm:!px-0">
 					Do you think you have a personal or social concern? Find an expert who will help you resolve it or start writing your own petition and share your victory or testimony later
 				</div>
-				<div className="flex justify-center mb-1">
-					<button className="border border-warning p-1 mt-1 mr-4 text-black rounded-md bg-white" onClick={() => handelOpenFindExpart()}>Find Expert</button>
-					<button className="border border-warning p-1 mt-1 text-black rounded-md bg-white" onClick={() => handelPetition()}>Start Petition</button>
+				<div className="flex justify-center mb-1 sm:gap-3">
+					<button className="pp-press border border-warning p-1 mt-1 mr-4 text-black rounded-md bg-white sm:mr-0 sm:flex-1 sm:min-h-[44px] sm:!px-4" onClick={() => handelOpenFindExpart()}>Find Expert</button>
+					<button className="pp-press border border-warning p-1 mt-1 text-black rounded-md bg-white sm:flex-1 sm:min-h-[44px] sm:!px-4" onClick={() => handelPetition()}>Start Petition</button>
 				</div>
 				<Interaction post={post} />
 
