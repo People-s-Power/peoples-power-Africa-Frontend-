@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "src/pages/api/petition-image.ts": { "maxDuration": 60 },
+    "src/pages/api/petition-assistant.ts": { "maxDuration": 30 },
+    "src/pages/api/transcribe.ts": { "maxDuration": 30 }
+  }
+}
