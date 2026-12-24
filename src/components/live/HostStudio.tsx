@@ -5,6 +5,8 @@
 import Link from "next/link"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { SITE_URL } from "utils/siteConfig"
+import { HTTP_URI } from "utils/constants"
+import { rememberOwn } from "utils/live/feedLive"
 import { LiveBadge, LiveRulesList } from "./LiveRules"
 import { liveErrorMessage, signInToken } from "./useLiveStatus"
 
@@ -12,6 +14,27 @@ type Phase = "setup" | "starting" | "live" | "ending" | "ended"
 type Session = { channel: string; ticket: string; appId: string; uid: number; token: string }
 
 const TITLE_MAX = 100
+
+/**
+ * Tells the host's followers that they are live (backend POST /live/notify). Best effort: any
+ * failure, including a 404 before the backend has this endpoint, is ignored and never affects the stream.
+ */
+async function notifyFollowers(title: string, link: string): Promise<number | null> {
+	const token = signInToken()
+	if (!token) return null
+	try {
+		const r = await fetch(`${HTTP_URI}/live/notify`, {
+			method: "POST",
+			headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+			body: JSON.stringify({ title: title.slice(0, TITLE_MAX), link }),
+		})
+		if (!r.ok) return null
+		const d = await r.json().catch(() => null)
+		return typeof d?.notified === "number" ? d.notified : null
+	} catch {
+		return null
+	}
+}
 
 export default function HostStudio({ initialPetition }: { initialPetition?: string }): JSX.Element {
 	const previewRef = useRef<HTMLDivElement>(null)
@@ -36,6 +59,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [endNote, setEndNote] = useState("")
 	const [shareLink, setShareLink] = useState("")
 	const [streamQuery, setStreamQuery] = useState("")
+	const [notified, setNotified] = useState<number | null>(null)
 
 	const closeTracks = useCallback(() => {
 		try {
@@ -107,7 +131,10 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		}
 		sessionRef.current = session
 		setStreamQuery(`channel=${encodeURIComponent(session.channel)}&t=${encodeURIComponent(session.ticket)}`)
-		setShareLink(`${SITE_URL}/live/${session.channel}?t=${encodeURIComponent(session.ticket)}`)
+		const link = `${SITE_URL}/live/${session.channel}?t=${encodeURIComponent(session.ticket)}`
+		setShareLink(link)
+		setNotified(null)
+		rememberOwn(session.channel)
 		try {
 			const AgoraRTC = agoraRef.current
 			const client = AgoraRTC.createClient({ mode: "live", codec: "vp8" })
@@ -122,6 +149,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 			await client.join(session.appId, session.channel, session.token, session.uid)
 			await client.publish([micRef.current, camRef.current])
 			setPhase("live")
+			notifyFollowers(title.trim(), link).then((n) => {
+				if (sessionRef.current?.channel === session.channel) setNotified(n)
+			})
 		} catch {
 			await leaveAgora()
 			sessionRef.current = null
@@ -289,6 +319,11 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						>
 							Copy link
 						</button>
+						{notified !== null && notified > 0 && (
+							<p className="mt-2 text-xs text-gray-600">
+								We let your {notified === 1 ? "follower" : `${notified} followers`} know that you are live.
+							</p>
+						)}
 						<p className="mt-2 text-xs text-gray-600">This stream is not recorded or saved. When you end it, it is gone.</p>
 					</>
 				) : (

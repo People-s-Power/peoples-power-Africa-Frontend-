@@ -11,6 +11,8 @@ import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 // import { io } from "socket.io-client"
 import { socket } from "pages/_app"
+import { PulsingLiveBadge } from "components/live/LiveNow"
+import { liveNoticePath } from "utils/live/feedLive"
 
 const NotificationComp = ({ item }: { item: any }) => {
 	// console.log(item)
@@ -62,10 +64,25 @@ const NotificationComp = ({ item }: { item: any }) => {
 				}
 			</div>
 			<div className="ml-6 my-auto">
-				<div className="text-base w-[100%]">{item.message}</div>
+				{item.event === "Created-Live" ? (
+					<Link href={liveNoticePath(item)}>
+						<a className="flex items-center gap-2 text-base w-[100%] text-gray-900 no-underline">
+							<PulsingLiveBadge />
+							<span>{item.message}</span>
+						</a>
+					</Link>
+				) : (
+					<div className="text-base w-[100%]">{item.message}</div>
+				)}
 				<div>
 					{(() => {
 						switch (item.event) {
+							case "Created-Live":
+								return (
+									<Link href={liveNoticePath(item)}>
+										<button className="btn text-white bg-red-600 border border-red-600 p-2 px-20 my-2">Watch</button>
+									</Link>
+								)
 							case "Created-Advert":
 								return (
 									<Link href={`Advert?page=${item.itemId}`}>

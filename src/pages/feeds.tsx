@@ -10,6 +10,7 @@ import EventsCard from "components/EventsCard"
 import { GET_ALL, CONNECTIONS, FOLLOW } from "apollo/queries/generalQuery"
 import Link from "next/link"
 import { useGoLive } from "components/live/GoLive"
+import { LiveNowStrip, LiveToast, PulsingLiveBadge, useLiveList } from "components/live/LiveNow"
 import { GET_ORGANIZATIONS, GET_ORGANIZATION } from "apollo/queries/orgQuery"
 import router, { useRouter } from "next/router"
 import FollowSlides from "components/camp-slider/FollowSlides"
@@ -38,6 +39,7 @@ import NotificationCard from "components/NotificationCard"
 const HomePage = () => {
 	const author = useRecoilValue(UserAtom)
 	const goLive = useGoLive()
+	const liveList = useLiveList()
 	const [openPost, setOpenPost] = useState(false)
 	const [openAd, setOpenAd] = useState(false)
 	const [openEvent, setOpenEvent] = useState(false)
@@ -348,7 +350,10 @@ const HomePage = () => {
 										</div>
 										<Link href={"/live"}>
 											<div className="flex justify-between my-2">
-												<div className="text-sm my-auto">Live now</div>
+												<div className="text-sm my-auto flex items-center gap-2">
+												Live now
+												{liveList.live.length > 0 && <PulsingLiveBadge count={liveList.live.length} />}
+											</div>
 												<div className="text-center cursor-pointer">
 													<div className="bg-gray-100 mx-auto rounded-full w-6 h-6 flex items-center justify-center">
 														<span className="block w-2.5 h-2.5 rounded-full bg-red-600" aria-hidden="true"></span>
@@ -432,6 +437,8 @@ const HomePage = () => {
 						goLiveAuthorId={active?._id || active?.id}
 						goLiveAuthorName={active?.name}
 					/>
+					<LiveNowStrip live={liveList.live} />
+					<LiveToast list={liveList} enabled={!!(author?.id || author?.userId)} />
 					{loading ? (
 						<div className="w-full">
 							<Loader size="md" center />
