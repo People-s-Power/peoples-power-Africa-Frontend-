@@ -92,16 +92,18 @@ const Header = (): JSX.Element => {
 	}, [])
 
 	useEffect(() => {
-		if (socket.connected) {
+		if (!user?.id) return
+		const load = () =>
 			socket.emit("notifications", {
 				userId: user?.id,
 				page: 1,
 				limit: 80
 			}, (response) => {
-				// console.log(response)
-				setCount(response.unReadCount)
+				setCount(response?.unReadCount || 0)
 			})
-		}
+		if (socket.connected) load()
+		else socket.once("connect", load)
+		return () => { socket.off("connect", load) }
 	}, [user])
 
 	useEffect(() => {

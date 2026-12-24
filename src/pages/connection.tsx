@@ -30,7 +30,7 @@ const connection = () => {
 				},
 			})
 			console.log(data)
-			setUsers(data.data.connections)
+			setUsers((data?.data?.connections || []).filter(Boolean))
 		} catch (e) {
 			console.log(e)
 		}
@@ -44,7 +44,7 @@ const connection = () => {
 				},
 			})
 			// console.log(data)
-			setFollowers(data.data.getUserFollowers)
+			setFollowers((data?.data?.getUserFollowers || []).filter(Boolean))
 		} catch (e) {
 			console.log(e)
 		}
@@ -58,13 +58,14 @@ const connection = () => {
 				},
 			})
 			// console.log(data)
-			setFollowing(data.data.getUserFollowing)
+			setFollowing((data?.data?.getUserFollowing || []).filter(Boolean))
 		} catch (e) {
 			console.log(e)
 		}
 	}
 
 	useEffect(() => {
+		if (!author?.id) return
 		getUsers()
 		getFollowers()
 		getFollowing()
@@ -80,7 +81,7 @@ const connection = () => {
 		}
 		const matchingStrings = []
 		for (const string of active === "connect" ? users : active === "followers" ? followers : active === "following" ? following : null) {
-			if (string.name.toLowerCase().includes(value)) {
+			if (string?.name?.toLowerCase().includes(String(value).toLowerCase())) {
 				matchingStrings.push(string);
 			}
 		}

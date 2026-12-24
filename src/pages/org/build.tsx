@@ -51,6 +51,7 @@ function Buildprofile(): React.ReactElement {
 
 	useQuery(GET_ORGANIZATION, {
 		variables: { ID: query.page },
+		skip: !(query.page),
 		client: apollo,
 		onCompleted: (data) => {
 			console.log(data.getOrganzation)

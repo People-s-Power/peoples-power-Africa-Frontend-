@@ -35,7 +35,7 @@ const ContactPage = () => {
 	const handleFormSubmit = (e: any) => {
 		setLoading(true)
 		e.preventDefault();
-		fetch("https://formsubmit.co/ajax/inof@theplaint.org", {
+		fetch("https://formsubmit.co/ajax/experthubllc@gmail.com", {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
@@ -53,6 +53,8 @@ const ContactPage = () => {
 				console.log(data);
 				if (data.success == "true") {
 					toast.success("Message sent successfully !");
+					setLoading(false)
+					setName(''); setEmail(''); setSubject(''); setMessage('')
 				} else {
 					setLoading(false)
 					toast.warn("Oops, an error occurred!");

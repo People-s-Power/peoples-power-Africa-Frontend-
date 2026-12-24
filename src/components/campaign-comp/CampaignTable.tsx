@@ -81,9 +81,9 @@ const SingleRow = ({ camp }: { camp: ICampaign }) => {
 						}`}
 				></i>
 			</td>
-			<td className="text-center">{camp?.numberOfPaidViewsCount + "  |  " + camp.views.length}</td>
+			<td className="text-center">{(camp?.numberOfPaidViewsCount ?? 0) + "  |  " + (camp?.views?.length ?? 0)}</td>
 			<td> {camp?.views?.length} </td>
-			<td> {camp?.endorsements?.length} </td>
+			<td> {camp?.endorsements?.length ?? 0} </td>
 
 			<td>
 				<Dropdown placement="rightStart" title={<img className="h-6 w-6" src="/images/edit.svg" alt="" />} noCaret>

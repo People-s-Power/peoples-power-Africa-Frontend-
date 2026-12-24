@@ -51,9 +51,14 @@ const UpdateProfileComp = (): JSX.Element => {
 	}
 
 	useEffect(() => {
-		// console.log(user);
-		if (!info) setInfo(user)
-	}, [])
+		// The signed-in user loads after this form mounts: fill the form once it arrives.
+		if (user && (!info || !(info as any).id)) setInfo(user)
+		if (user) {
+			if (!bank && user.bankName) setBank(user.bankName)
+			if (!accountName && user.accountName) setAccountName(user.accountName)
+			if (!accountNumber && user.accountNumber) setAccountNumber(user.accountNumber)
+		}
+	}, [user])
 
 	const verifyBank = async () => {
 		setVerifying("Verifying...")
@@ -166,7 +171,7 @@ const UpdateProfileComp = (): JSX.Element => {
 			<div className=" mb-3 g-md-4 g-2">
 				<div className="col">
 					<label className="form-label">Fullname</label>
-					<input type="text" name="name" className="form-control" value={info?.name} onChange={handleChange} />
+					<input type="text" name="name" className="form-control" value={info?.name || ""} onChange={handleChange} />
 				</div>
 				{/* <div className="col">
 					<label className="form-label">Last Name</label>
@@ -187,7 +192,7 @@ const UpdateProfileComp = (): JSX.Element => {
 
 				<div className="col">
 					<label className="form-label">Phone no</label>
-					<input type="text" name="phone" className="form-control" value={info?.phone} onChange={handleChange} />
+					<input type="text" name="phone" className="form-control" value={info?.phone || ""} onChange={handleChange} />
 				</div>
 			</div>
 			<div className=" mb-3 row-cols-1">
@@ -195,7 +200,7 @@ const UpdateProfileComp = (): JSX.Element => {
 					<label className="form-label fw-bold" htmlFor="bio">
 						Bio/Description
 					</label>
-					<textarea name="description" className="form-control" onChange={handleChange} cols={30} rows={3} value={info?.description}></textarea>
+					<textarea name="description" className="form-control" onChange={handleChange} cols={30} rows={3} value={info?.description || ""}></textarea>
 				</div>
 			</div>
 

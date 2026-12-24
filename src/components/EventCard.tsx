@@ -54,7 +54,6 @@ const EventCard = ({ event }: { event: any }): JSX.Element => {
                     <img className="w-12 h-12 rounded-full" src={event?.author?.image || "/images/logo.svg"} alt="" />
                     <div className="ml-2">
                         <div className="text-base">{event?.author?.name || "People Power member"} <span className="text-xs"> created this event</span></div>
-                        <div className="text-xs">Following</div>
                     </div>
                 </div>
             </div>

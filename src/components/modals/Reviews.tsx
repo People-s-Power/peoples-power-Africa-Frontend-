@@ -18,6 +18,7 @@ const Reviews = ({ open, user, handelClick }: { open: boolean, user: String, han
 
   useQuery(GET_REVIEWS, {
     variables: { userId: user, page: 1, limit: 100 },
+    skip: !(user),
     client: apollo,
     onCompleted: (data) => {
       console.log(data)
