@@ -9,6 +9,7 @@ import StartPetition from "../components/modals/StartPetition"
 import EventsCard from "components/EventsCard"
 import { GET_ALL, CONNECTIONS, FOLLOW } from "apollo/queries/generalQuery"
 import Link from "next/link"
+import { useGoLive } from "components/live/GoLive"
 import { GET_ORGANIZATIONS, GET_ORGANIZATION } from "apollo/queries/orgQuery"
 import router, { useRouter } from "next/router"
 import FollowSlides from "components/camp-slider/FollowSlides"
@@ -36,6 +37,7 @@ import NotificationCard from "components/NotificationCard"
 
 const HomePage = () => {
 	const author = useRecoilValue(UserAtom)
+	const goLive = useGoLive()
 	const [openPost, setOpenPost] = useState(false)
 	const [openAd, setOpenAd] = useState(false)
 	const [openEvent, setOpenEvent] = useState(false)
@@ -335,6 +337,29 @@ const HomePage = () => {
 										<span className="text-xs text-center">create</span>
 									</div>
 								</div> */}
+								{goLive.enabled && (
+									<>
+										<div className="flex justify-between my-2">
+											<div className="text-sm my-auto">Go Live</div>
+											<div onClick={() => goLive.start()} className="text-center cursor-pointer">
+												<div className="bg-gray-100 mx-auto pt-[1px] rounded-full w-6 h-6 text-base font-bold">+</div>
+												<span className="text-xs text-center">start</span>
+											</div>
+										</div>
+										<Link href={"/live"}>
+											<div className="flex justify-between my-2">
+												<div className="text-sm my-auto">Live now</div>
+												<div className="text-center cursor-pointer">
+													<div className="bg-gray-100 mx-auto rounded-full w-6 h-6 flex items-center justify-center">
+														<span className="block w-2.5 h-2.5 rounded-full bg-red-600" aria-hidden="true"></span>
+													</div>
+													<span className="text-xs text-center">watch</span>
+												</div>
+											</div>
+										</Link>
+										{goLive.modal}
+									</>
+								)}
 								<div className="flex justify-between my-2">
 									<div className="text-sm my-auto">Organisation</div>
 									<Link href={"/org/create"}>

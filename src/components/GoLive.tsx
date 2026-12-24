@@ -150,8 +150,36 @@ async function createLivePost(authorId: string, authorName: string, url: string,
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
 
-export default function GoLive({ authorId, authorName, onPosted }: { authorId?: string; authorName?: string; onPosted?: () => void }) {
+export default function GoLive({
+	authorId,
+	authorName,
+	onPosted,
+	onStreamLive,
+}: {
+	authorId?: string
+	authorName?: string
+	onPosted?: () => void
+	/** When set, Go Live opens a small menu: "Record and post" (this component) or "Stream live" (live broadcast). */
+	onStreamLive?: () => void
+}) {
 	const [phase, setPhase] = useState<Phase>("idle")
+	const [menuOpen, setMenuOpen] = useState(false)
+	const menuRef = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (!menuOpen) return
+		const close = (e: MouseEvent) => {
+			if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
+		}
+		const esc = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setMenuOpen(false)
+		}
+		document.addEventListener("mousedown", close)
+		document.addEventListener("keydown", esc)
+		return () => {
+			document.removeEventListener("mousedown", close)
+			document.removeEventListener("keydown", esc)
+		}
+	}, [menuOpen])
 	const [facing, setFacing] = useState<"environment" | "user">("environment")
 	const [count, setCount] = useState(3)
 	const [elapsed, setElapsed] = useState(0)
@@ -408,12 +436,54 @@ export default function GoLive({ authorId, authorName, onPosted }: { authorId?: 
 
 	return (
 		<>
-			<div className="flex cursor-pointer" onClick={() => start()} title="Record an event live and post it">
-				<span className="relative my-auto w-6 h-6 flex items-center justify-center">
-					<span className="absolute inline-flex w-4 h-4 rounded-full bg-red-500 opacity-40 animate-ping" />
-					<span className="relative inline-flex w-3 h-3 rounded-full bg-red-600" />
-				</span>
-				<div className="my-auto text-sm ml-2 text-red-600 font-semibold">Go Live</div>
+			<div className="relative" ref={menuRef}>
+				<div
+					className="flex cursor-pointer"
+					onClick={() => (onStreamLive ? setMenuOpen((o) => !o) : start())}
+					title={onStreamLive ? "Go Live" : "Record an event live and post it"}
+					role="button"
+					aria-haspopup={onStreamLive ? "menu" : undefined}
+					aria-expanded={onStreamLive ? menuOpen : undefined}
+				>
+					<span className="relative my-auto w-6 h-6 flex items-center justify-center">
+						<span className="absolute inline-flex w-4 h-4 rounded-full bg-red-500 opacity-40 animate-ping" />
+						<span className="relative inline-flex w-3 h-3 rounded-full bg-red-600" />
+					</span>
+					<div className="my-auto text-sm ml-2 text-red-600 font-semibold">Go Live</div>
+					{onStreamLive && (
+						<svg className="my-auto ml-1 w-3 h-3 text-red-600" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+							<path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z" />
+						</svg>
+					)}
+				</div>
+				{onStreamLive && menuOpen && (
+					<div role="menu" className="absolute right-0 top-full mt-2 z-[55] w-64 bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-left">
+						<button
+							type="button"
+							role="menuitem"
+							className="w-full text-left px-3 py-2 hover:bg-gray-50"
+							onClick={() => {
+								setMenuOpen(false)
+								start()
+							}}
+						>
+							<div className="text-sm font-semibold">Record and post</div>
+							<div className="text-xs text-gray-500">Record an event. It is posted to your feed when you stop.</div>
+						</button>
+						<button
+							type="button"
+							role="menuitem"
+							className="w-full text-left px-3 py-2 hover:bg-gray-50"
+							onClick={() => {
+								setMenuOpen(false)
+								onStreamLive()
+							}}
+						>
+							<div className="text-sm font-semibold">Stream live</div>
+							<div className="text-xs text-gray-500">Broadcast now. People watch in real time. Not recorded.</div>
+						</button>
+					</div>
+				)}
 			</div>
 
 			{pending && phase === "idle" && (

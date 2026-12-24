@@ -48,3 +48,8 @@ export const ORGANISATIONS_CONTACT_URL = "/contact?subject=organisations"
 export const CREATE_PETITION_ROUTE = "/startcamp"
 export const SIGNUP_ROUTE = "/login?mode=signup"
 export const LOGIN_ROUTE = "/login?mode=login"
+/** Where members enter (or ask again for) their email verification code. */
+export const VERIFY_EMAIL_ROUTE = "/login?mode=verify%20token"
+
+/** Emergency number shown in the go-live notice. */
+export const EMERGENCY_NUMBER = "112"

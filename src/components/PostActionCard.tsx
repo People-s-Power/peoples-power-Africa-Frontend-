@@ -1,6 +1,7 @@
 import React from "react"
 import PropTypes, { InferProps } from "prop-types"
 import GoLive from "./GoLive"
+import { LiveIcon, useGoLive } from "components/live/GoLive"
 
 const PostActionCardProp = {
 	authorImage: PropTypes.string,
@@ -28,6 +29,7 @@ export default function PostActionCard({
 	goLiveAuthorId,
 	goLiveAuthorName,
 }: InferProps<typeof PostActionCardProp>): JSX.Element {
+	const goLive = useGoLive()
 	return (
 		<div className="border-b border-gray-300">
 			{hashtag && <div className="flex gap-3 px-3 py-2 mb-3 border-b border-b-zinc-200">
@@ -66,7 +68,21 @@ export default function PostActionCard({
 					<img className="w-6 h-6 my-auto" src="/images/home/icons/tabler_article.svg" alt="" />
 					<div className="my-auto text-sm ml-3">Make a Post</div>
 				</div>
-				{goLiveAuthorId && <GoLive authorId={goLiveAuthorId} authorName={goLiveAuthorName || ""} onPosted={() => refresh?.()} />}
+				{goLiveAuthorId ? (
+					<GoLive
+						authorId={goLiveAuthorId}
+						authorName={goLiveAuthorName || ""}
+						onPosted={() => refresh?.()}
+						onStreamLive={goLive.enabled ? () => goLive.start() : undefined}
+					/>
+				) : (
+					goLive.enabled && (
+						<div className="flex  cursor-pointer" onClick={() => goLive.start()}>
+							<LiveIcon className="w-6 h-6 my-auto" />
+							<div className="my-auto text-sm ml-3">Go Live</div>
+						</div>
+					)
+				)}
 			</div>
 
 			{count > 0 && (
@@ -78,6 +94,7 @@ export default function PostActionCard({
 					{count} New Post
 				</div>
 			)}
+			{goLive.modal}
 		</div>
 	)
 }
