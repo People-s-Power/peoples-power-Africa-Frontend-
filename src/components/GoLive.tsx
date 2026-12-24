@@ -133,10 +133,17 @@ function playableUrl(secureUrl: string) {
 async function createLivePost(authorId: string, authorName: string, url: string, startedAt: number) {
 	const when = new Date(startedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 	const body = `🔴 Live recording${authorName ? ` by ${authorName}` : ""} · ${when}`
-	const { data } = await axios.post(SERVER_URL + "/graphql", {
-		query: print(CREATE_POST),
-		variables: { authorId, body, assets: [{ url, type: "video" }], categories: ["Human Rights Action"] },
-	})
+	let data: any
+	try {
+		;({ data } = await axios.post(SERVER_URL + "/graphql", {
+			query: print(CREATE_POST),
+			variables: { authorId, body, assets: [{ url, type: "video" }], categories: ["Human Rights Action"] },
+		}))
+	} catch (e: any) {
+		// Show the server's reason instead of "Request failed with status code 400".
+		const msg = e?.response?.data?.errors?.[0]?.message || e?.response?.data?.message
+		throw new Error(msg ? `Could not post: ${msg}` : e?.message || "Could not post")
+	}
 	if (data?.errors?.length) throw new Error(data.errors[0].message)
 	return data?.data?.createPost
 }
