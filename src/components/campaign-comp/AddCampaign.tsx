@@ -197,6 +197,7 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 									<FieldAssist field="title" value={camp.title || ""} onChange={setField("title")} context={fieldContext} />
 								</div>
 
+								<ImageAssist className="mb-4" context={fieldContext} onUse={handleUseAiImage} />
 								<div className="upload-pic flex-column d-flex align-items-center  justify-content-center border-green mb-4">
 									{filePreview?.type === "image" && (
 										<img src={filePreview.file} width="500" height="500" className="h-80" />
@@ -232,7 +233,6 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 										</button>
 									</div>
 								</div>
-								<ImageAssist className="mb-4" context={fieldContext} onUse={handleUseAiImage} />
 
 								<div className="aim mb-4 ">
 									<textarea

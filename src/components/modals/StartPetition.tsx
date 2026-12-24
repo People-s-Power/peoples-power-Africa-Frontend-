@@ -229,6 +229,18 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							</Whisper>
 						</div>
 					) : null}
+					<PetitionAssistant inline className="my-3" onUseDraft={handleUseDraft} categories={PETITION_CATEGORIES} />
+					<div className="my-3 text-sm">
+						<input
+							value={title}
+							type="text"
+							onChange={(e) => setTitle(e.target.value)}
+							className="p-2 border border-gray-700 w-full rounded-sm text-sm"
+							placeholder="Title of petition"
+						/>
+						<FieldAssist field="title" value={title} onChange={setTitle} context={fieldContext} />
+					</div>
+					<ImageAssist className="mb-3" context={fieldContext} onUse={handleUseAiImage} />
 					<div className="bg-gray-200 w-full p-4 text-center relative cursor-pointer" onClick={() => uploadRef.current?.click()}>
 						{/* {image?.type === "image" && <img onClick={() => uploadRef.current?.click()} src={image.file} width="500" className="h-52 left-0 object-cover w-full absolute top-0" />} */}
 						{/* {image?.type === "video" && (
@@ -247,7 +259,6 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 						<div className="text-base my-3">Upload Petition Cover Image</div>
 						<div className="text-sm my-2 text-gray-800">Cover image should be minimum of 500pxl/width</div>
 					</div>
-					<ImageAssist className="mt-2" context={fieldContext} onUse={handleUseAiImage} />
 					{previewImages.length > 0 && (
 						<div className="flex flex-wrap my-4 w-full">
 							{previewImages.map((image, index) => (
@@ -284,17 +295,6 @@ const StartPetition = ({ open, handelClick, data, orgs }: { open: boolean; hande
 							))}
 						</div>
 					)}
-					<PetitionAssistant inline className="my-3" onUseDraft={handleUseDraft} categories={PETITION_CATEGORIES} />
-					<div className="my-3 text-sm">
-						<input
-							value={title}
-							type="text"
-							onChange={(e) => setTitle(e.target.value)}
-							className="p-2 border border-gray-700 w-full rounded-sm text-sm"
-							placeholder="Title of petition"
-						/>
-						<FieldAssist field="title" value={title} onChange={setTitle} context={fieldContext} />
-					</div>
 					<div className="mt-3 text-sm">
 						<textarea
 							value={aim}
