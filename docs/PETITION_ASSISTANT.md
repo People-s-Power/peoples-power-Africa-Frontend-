@@ -53,3 +53,4 @@ Transcribed text is put in the text box for review and is never sent automatical
 
 ## Key names
 The assistant reads `AI_API_KEY`, or falls back to `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`. Set it in the **Expert Hub** Vercel team (project peoples-power-tech-23) for **Production**, then redeploy.
+<!-- redeploy 2026-12-24T07:12:10Z -->
