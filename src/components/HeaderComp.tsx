@@ -137,6 +137,7 @@ const Header = (): JSX.Element => {
 	const navItems = (loggedIn: boolean) => [
 		{ title: "Home", link: loggedIn ? `/feeds` : "auth" },
 		{ title: "My Profile", link: loggedIn ? `/user?page=${user.id}` : "auth" },
+		{ title: "My Network", link: loggedIn ? "/connection" : "auth" },
 		// { title: "Messages", link: "/messages" },
 		// { title: "My Connection", link: "/connection" },
 		// { title: "Explore", link: "campaigns" },
