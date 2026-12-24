@@ -46,6 +46,13 @@ export default class MyDocument extends Document {
 					<link rel="icon" href="/favicon.ico" sizes="any" />
 					<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 					<meta name="theme-color" content="#0B6E4F" />
+					{/* People Power app (installable, with its own notifications) */}
+					<link rel="manifest" href="/manifest.webmanifest" />
+					<meta name="mobile-web-app-capable" content="yes" />
+					<meta name="apple-mobile-web-app-capable" content="yes" />
+					<meta name="apple-mobile-web-app-title" content="People Power" />
+					<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+					<script src="/pp-app.js" data-api="https://people-powapi-v5-5ifxz.ondigitalocean.app/api/v5" defer />
 				</Head>
 				<body>
 					<Main />
