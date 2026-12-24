@@ -17,10 +17,7 @@ import "react-toastify/dist/ReactToastify.css"
 import { socket } from "pages/_app"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
 
-const MESSAGE_TEMPLATE = `Hello,
-I'd like to invite you to take a look at my complaint below and submit a proposal if you're available and interested:
-
-`
+const MESSAGE_TEMPLATE = ""
 
 const FindExpartModalProp = {
 	author: PropTypes.shape({ image: PropTypes.string, name: PropTypes.string }).isRequired,
@@ -103,7 +100,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs }: InferProps<typeof 
 				toast.error("Please select the category of service provider.")
 				return
 			}
-			if (message.trim().length <= MESSAGE_TEMPLATE.trim().length + 10) {
+			if (message.trim().length < 20) {
 				toast.error("Please describe your complaint before continuing.")
 				return
 			}
@@ -251,7 +248,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs }: InferProps<typeof 
 									onChange={(e) => setMessage(e.target.value)}
 									value={message}
 									className="w-full h-40 border border-white bg-gray-100 text-sm p-2"
-									placeholder="Describe your complaint..."
+									placeholder="Describe your complaint: what happened, where and when, and what help you need..."
 									aria-label="Your message to the expert"
 								></textarea>
 								<FieldAssist field="message" value={message} onChange={setMessage} context={{ category: subCategoryValue || categoryValue || "" }} />
