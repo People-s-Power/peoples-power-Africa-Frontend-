@@ -103,7 +103,13 @@ const Header = (): JSX.Element => {
 			})
 		if (socket.connected) load()
 		else socket.once("connect", load)
-		return () => { socket.off("connect", load) }
+		// New notices sent in real time (for example "<Name> is live") raise the count straight away.
+		const onCreated = () => setCount((c) => c + 1)
+		socket.on("notificationCreated", onCreated)
+		return () => {
+			socket.off("connect", load)
+			socket.off("notificationCreated", onCreated)
+		}
 	}, [user])
 
 	useEffect(() => {
@@ -131,7 +137,6 @@ const Header = (): JSX.Element => {
 	const navItems = (loggedIn: boolean) => [
 		{ title: "Home", link: loggedIn ? `/feeds` : "auth" },
 		{ title: "My Profile", link: loggedIn ? `/user?page=${user.id}` : "auth" },
-		{ title: "My Network", link: loggedIn ? "/connection" : "auth" },
 		// { title: "Messages", link: "/messages" },
 		// { title: "My Connection", link: "/connection" },
 		// { title: "Explore", link: "campaigns" },

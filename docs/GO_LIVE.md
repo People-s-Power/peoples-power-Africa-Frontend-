@@ -16,6 +16,23 @@ The feature turns itself off when any of the environment variables below is miss
 - **/live**: "Live now" list (title, host's first name, number of viewers, Watch button). Refreshes every 30 seconds.
 - **/live/[channel]**: the watch page with the live video, viewer count, the petition link (when the host's share link was used) and **Report this stream**.
 - **Moderation**: a moderator can end any stream with `POST /api/live/admin` (see below).
+- **Live badge and notifications** (see the next section): a "Live now" strip on /feeds, a red LIVE badge with the number of streams in the /feeds sidebar, a "<Name> is live" notice for the host's followers, and a small "is live" message on /feeds when a new stream starts.
+
+## Live badge and notifications
+
+- **"Live now" strip on /feeds** (`src/components/live/LiveNow.tsx`): just below the action row (Find Expert, Events, Make a Post, Go Live). One card per stream with a pulsing red LIVE badge, the short title, the host's first name and the number of viewers. The cards scroll sideways and open `/live/<channel>`. It reads `GET /api/live/list` every 30 seconds while the tab is visible (it pauses in a background tab and refreshes when the tab comes back). It is hidden when nobody is live or when the feature is off.
+- **Sidebar badge**: the **Live now** row in the /feeds sidebar shows a red "LIVE 2" badge (the number of streams) when at least one stream is live.
+- **"<Name> is live" message on /feeds** (signed-in members only): when a refresh finds a stream that this browser tab has not seen before, a small message appears at the bottom of the page: "<Name> is live: <title>" with a **Watch** button. It closes after 15 seconds. Streams that are already live when the member first opens /feeds in a tab are shown in the strip but not announced. A host is not told about their own stream (the studio remembers the last 10 channels it started in this browser). No browser push and no service worker are used.
+- **Notice to followers**: when a stream has started, the host studio calls the backend once: `POST {backend}/live/notify` with `{ title, link }` (the share link) and the member's sign-in token (`Authorization: Bearer ...`, the `__ed_KEY` cookie). If this call fails for any reason, including a 404 while the backend does not have the endpoint yet, it is ignored and the stream carries on. When it works, the studio shows "We let your N followers know that you are live."
+  - The backend stores **one** notice (`event: "Created-Live"`, author = the host, `itemId` = the channel, `metadata.liveLink` = the link, message "<Name> is live: <title>"). Followers see it on /notifications because the backend already shows members the notices of the people they follow. No email and no web push is sent.
+  - The backend also sends the notice straight away to each follower's notification socket room as `notificationCreated`. The bell count in the header goes up by one when such a message arrives.
+  - On /notifications the notice has a red LIVE badge and a **Watch** button. Both open the stream. After the stream has ended, the watch page says "This stream is not live at the moment".
+  - Limits: the link must be `https://peoplespower.live/live/<channel>` (or `www.`, or a relative `/live/<channel>`); other links are refused. The title is cut to 100 characters. Each member can notify at most once every 10 minutes (checked in memory and with a fixed notice id per 10-minute period, so a second server cannot store a duplicate). A second call returns 429 and the studio ignores it.
+
+### Deploy order
+
+1. Deploy the backend first (`people-powApi-v5`: `src/live/live-notify.service.ts`, `POST /api/v5/live/notify`).
+2. Then deploy this site. The site works without the backend change: the notify call gets a 404 and is ignored, and the strip, badge and /feeds message work on their own because they only use `/api/live/list`.
 
 ## Environment variables (Vercel > Project > Settings > Environment Variables)
 
@@ -48,7 +65,7 @@ Add the five variables above and redeploy. `vercel.json` sets a 30-second limit 
 
 ## How it works
 
-The site has no database of its own and the backend cannot be changed, so the feature is **stateless**: nothing about a stream is stored by the site.
+The site has no database of its own, so the feature is **stateless**: nothing about a stream is stored by the site. (The only thing stored anywhere is the optional follower notice in the backend, described above.)
 
 1. **Start** (`POST /api/live/start`). The studio sends the member's sign-in token (the `__ed_KEY` cookie, as `Authorization: Bearer ...`). The server asks the backend who the token belongs to (`GET /auth/me`, the call the site already makes on load) and allows the stream only if the account has `emailVerified: true` and is not deactivated (`isActive` is not `false`). Nothing the browser says about the user is trusted. The server then returns:
    - a new **channel name** (see below);
@@ -97,10 +114,13 @@ This uses Agora's kicking rule (`POST /dev/v1/kicking-rule`): everyone in the ch
 | `GET /api/live/stream?channel=&t=` | anyone | | `{ stream: { id, title, hostName, petitionSlug, startedAt, live, viewers } }` |
 | `POST /api/live/report` | anyone | `{ channel, reason, details? }` | `{ ok: true }` |
 | `POST /api/live/admin` | `x-live-admin-secret` header | `{ channel }` | `{ ok: true, bannedMinutes: 60 }` |
+| `POST {backend}/live/notify` (backend, `/api/v5/live/notify`) | logged-in member (Bearer sign-in token) | `{ title, link }` | `{ ok: true, notified, link }`; 400 for a bad title or link, 401 when signed out, 403 for a deactivated account, 429 when already sent in the last 10 minutes |
 
 Errors are short codes such as `login_required`, `email_not_verified`, `account_inactive`, `rate_limited`, `invalid_channel`, `live_unavailable`. Responses and logs never contain the certificate, the Customer Secret, the admin secret or sign-in tokens.
 
 ## Testing
+
+`ppfe/test_badge_unit.js` checks the strip and message logic (`src/utils/live/feedLive.ts`: which streams are new, own streams, notice links) and `ppfe/test_badge_render.js` renders the strip and badge. The backend tests are in `src/live/live-notify.service.spec.ts` (`npx jest src/live`).
 
 `ppfe/test_live_unit.js` checks the token builder against Agora's published AccessToken2 test vectors and against Agora's reference implementation, plus the channel-name and ticket code. `ppfe/test_live.py` runs the built site (`next start`) against a mock backend and a mock Agora REST API (`ppfe/mock_live.py`, using the test-only overrides above).
 
