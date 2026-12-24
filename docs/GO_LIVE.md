@@ -105,3 +105,5 @@ Errors are short codes such as `login_required`, `email_not_verified`, `account_
 `ppfe/test_live_unit.js` checks the token builder against Agora's published AccessToken2 test vectors and against Agora's reference implementation, plus the channel-name and ticket code. `ppfe/test_live.py` runs the built site (`next start`) against a mock backend and a mock Agora REST API (`ppfe/mock_live.py`, using the test-only overrides above).
 
 <!-- redeploy 2026-12-24T19:15:23Z -->
+
+<!-- redeploy 2026-12-24T19:42:14Z -->
