@@ -56,5 +56,7 @@ export function petitionSlugFrom(v: unknown): string | null | undefined {
 			return undefined
 		}
 	} else if (/^(https?:)?\/\//i.test(s) || s.includes("/")) return undefined
-	return /^[A-Za-z0-9_-]{1,200}$/.test(s) ? s : undefined
+	// Real slugs can contain characters such as ":" "(" ")" (e.g. "end-the-darkness-:-demanding-..."),
+	// so allow anything except whitespace, URL separators and characters that could break HTML/JS.
+	return /^[^\s/?#<>"'`\\]{1,200}$/.test(s) ? s : undefined
 }
