@@ -56,8 +56,8 @@ function OrgMenu({ orgs, onOrgClick }: { orgs: any[]; onOrgClick?: (id: string) 
 			</button>
 			{open && (
 				<div role="menu" className="pp-fade-in absolute left-0 top-full mt-1 z-[60] w-64 max-h-80 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-					<p className="px-3 pt-2 pb-1 m-0 text-xs font-semibold uppercase text-gray-500">Your organisations</p>
-					{(orgs || []).length === 0 && <p className="px-3 py-2 m-0 text-sm text-gray-500">You haven't created an organisation yet.</p>}
+					<p className="px-3 pt-2 pb-1 m-0 text-xs font-semibold uppercase text-gray-500">Organisations (NGO &amp; Law)</p>
+					{(orgs || []).length === 0 && <p className="px-3 py-2 m-0 text-sm text-gray-500">No organisations yet.</p>}
 					{(orgs || []).map((org: any, i: number) => (
 						<button
 							key={org?._id || org?.id || i}
@@ -124,7 +124,7 @@ export default function PostActionCard({
 					onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handelPetition()}
 					className="pp-press p-3 pl-8 rounded-full w-[70%] border border-black text-sm cursor-pointer sm:flex-1 sm:w-auto sm:max-w-[85%] sm:min-w-0 sm:!pl-4 sm:!py-2.5 sm:min-h-[44px] sm:text-[14px] sm:leading-snug sm:rounded-3xl"
 				>
-					Start Petition
+					Have any human rights challenge? Start Petition
 				</div>
 			</div>
 			{/* Phones: equal columns, icon above a short label (styles/_motion.scss .pp-action-row). */}
