@@ -85,6 +85,7 @@ const org = () => {
 		}
 	}
 
+	const [notOnPP, setNotOnPP] = useState(false)
 	useQuery(GET_ORGANIZATION, {
 		variables: { ID: query.page },
 		skip: !(query.page),
@@ -101,7 +102,11 @@ const org = () => {
 			})
 			localStorage.setItem("operator", JSON.stringify(data.getOrganzation.operators))
 		},
-		onError: (err) => console.log(err),
+		onError: (err) => {
+			console.log(err)
+			// People Power only shows NGO and law organisations (the API says so in the message).
+			if (/NGO and law/i.test(err?.message || "")) setNotOnPP(true)
+		},
 	})
 
 	useQuery(GET_ORGANIZATIONS, {
@@ -262,6 +267,20 @@ const org = () => {
 				// setLoading(false);
 			}
 		}
+	}
+
+	if (notOnPP) {
+		return (
+			<FrontLayout showFooter={false}>
+				<div className="max-w-[520px] mx-4 sm:mx-auto my-16 p-6 text-center bg-white border border-gray-200 rounded-xl">
+					<h2 className="text-xl font-bold text-[#00401c] mb-2">This organisation isn't on People Power</h2>
+					<p className="text-gray-600 mb-5">People Power is for NGOs and law organisations. You can find this one on ExpertHub.</p>
+					<Link href="/feeds">
+						<a className="inline-block px-5 py-2 rounded-full text-white font-semibold" style={{ background: "#00401c" }}>Back to the feed</a>
+					</Link>
+				</div>
+			</FrontLayout>
+		)
 	}
 
 	return (
