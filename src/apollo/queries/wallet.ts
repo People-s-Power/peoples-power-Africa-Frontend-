@@ -52,3 +52,10 @@ export const WiTHDRAW = gql`
     requestWithdraw(userId: $userId, amount: $amount)
   }
 `
+
+// Withdraw from an organisation's wallet (used while that organisation is the active account).
+export const WITHDRAW_ORG = gql`
+  mutation requestWithdraw($orgId: ID!, $amount: Float! ){
+    requestWithdraw(orgId: $orgId, amount: $amount)
+  }
+`

@@ -9,6 +9,8 @@ import { toast } from "react-toastify";
  *  - Connect / pause / disconnect the member's own social accounts (same API as ExpertHub Social).
  *  - Auto-share switches: new petitions and new posts go out to the connected accounts.
  * The provider sends the member back to /mycamp/profile?tab=social&success=...&platform=...
+ * With `orgId` (an organisation is the active account) it lists, connects and manages the
+ * organisation's accounts instead (the API's ?orgId= scope); auto-share stays a personal setting.
  */
 
 type Platform = { id: string; name: string; note?: string; requiresImage?: boolean };
@@ -40,7 +42,9 @@ const needsReconnect = (c: Connection) => !!c.lastError && /authori[sz]|reconnec
 
 const errText = (e: any, d: string) => e?.response?.data?.message || e?.response?.data?.error || d;
 
-const SocialConnect = (): JSX.Element => {
+const SocialConnect = ({ orgId, orgName }: { orgId?: string; orgName?: string } = {}): JSX.Element => {
+	// Every call is scoped to the organisation while one is active.
+	const scope = orgId ? `?orgId=${encodeURIComponent(orgId)}` : "";
 	const router = useRouter();
 	const [platforms, setPlatforms] = useState<Platform[]>(FALLBACK);
 	const [connections, setConnections] = useState<Connection[]>([]);
@@ -52,8 +56,8 @@ const SocialConnect = (): JSX.Element => {
 		try {
 			const [p, c, s] = await Promise.allSettled([
 				axios.get("/social/platforms"),
-				axios.get("/social/connections"),
-				axios.get("/social-share/settings"),
+				axios.get(`/social/connections${scope}`),
+				orgId ? Promise.reject(new Error("personal only")) : axios.get("/social-share/settings"),
 			]);
 			if (p.status === "fulfilled" && Array.isArray(p.value.data?.data)) {
 				const list = (p.value.data.data as Platform[]).filter((x) => SHOWN.includes(x.id));
@@ -64,7 +68,7 @@ const SocialConnect = (): JSX.Element => {
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [scope]);
 
 	useEffect(() => {
 		load();
@@ -88,7 +92,7 @@ const SocialConnect = (): JSX.Element => {
 	const connect = async (id: string) => {
 		setBusy(id);
 		try {
-			const { data } = await axios.get(`/social/connect/${id}`);
+			const { data } = await axios.get(`/social/connect/${id}${scope}`);
 			if (data?.data) window.location.href = data.data;
 			else toast.error(data?.message || "Could not start the connection");
 		} catch (e) {
@@ -101,7 +105,7 @@ const SocialConnect = (): JSX.Element => {
 	const toggle = async (c: Connection) => {
 		setBusy(c.id);
 		try {
-			await axios.patch(`/social/connections/${c.id}/toggle`);
+			await axios.patch(`/social/connections/${c.id}/toggle${scope}`);
 			setConnections((all) => all.map((x) => (x.id === c.id ? { ...x, isActive: !x.isActive } : x)));
 		} catch (e) {
 			toast.error(errText(e, "Could not update"));
@@ -114,7 +118,7 @@ const SocialConnect = (): JSX.Element => {
 		if (!window.confirm(`Disconnect ${name}? Nothing will be posted there any more.`)) return;
 		setBusy(c.id);
 		try {
-			await axios.delete(`/social/connections/${c.id}`);
+			await axios.delete(`/social/connections/${c.id}${scope}`);
 			setConnections((all) => all.filter((x) => x.id !== c.id));
 			toast.success(`${name} disconnected`);
 		} catch (e) {
@@ -141,6 +145,19 @@ const SocialConnect = (): JSX.Element => {
 
 	return (
 		<Box>
+			{orgId ? (
+				<section className="card-pp">
+					<div className="card-head">
+						<div>
+							<h3>{orgName || "Organisation"}&apos;s social accounts</h3>
+							<p>
+								Accounts connected here belong to the organisation, not to your personal profile. Auto-share of the
+								petitions and posts you start is set on your personal account.
+							</p>
+						</div>
+					</div>
+				</section>
+			) : (
 			<section className="card-pp">
 				<div className="card-head">
 					<div>
@@ -180,12 +197,17 @@ const SocialConnect = (): JSX.Element => {
 				</label>
 				{!loading && !active.length && <p className="hint">Connect at least one account below to switch these on.</p>}
 			</section>
+			)}
 
 			<section className="card-pp">
 				<div className="card-head">
 					<div>
 						<h3>Connected accounts</h3>
-						<p>We only post what you switch on above. You can pause or disconnect any time.</p>
+						<p>
+							{orgId
+								? `Connect ${orgName || "the organisation"}'s pages and profiles. You can pause or disconnect any time.`
+								: "We only post what you switch on above. You can pause or disconnect any time."}
+						</p>
 					</div>
 				</div>
 				<ul className="plat-list">

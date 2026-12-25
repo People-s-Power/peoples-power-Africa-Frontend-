@@ -14,6 +14,7 @@ import FindExpartModal from "./FindExpartModal"
 import CreateEvent from "./CreateEvent"
 import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
+import useActiveAccount from "hooks/useActiveAccount"
 
 const CreatePost = ({
 	open,
@@ -32,7 +33,9 @@ const CreatePost = ({
 	const author = useRecoilValue(UserAtom)
 	const [openEvent, setOpenEvent] = useState(false)
 	const handelEventClick = () => setOpenEvent(!openEvent)
-	const [active, setActive] = useState<any>(author)
+	// New posts start as the account the member has switched to (personal or organisation).
+	const { account: current } = useActiveAccount()
+	const [active, setActive] = useState<any>(current || author)
 	const [loading, setLoading] = useState(false)
 	const [body, setBody] = useState(post?.body || "")
 	const uploadRef = useRef<HTMLInputElement>(null)
@@ -142,8 +145,8 @@ const CreatePost = ({
 	}, [open])
 
 	useEffect(() => {
-		post === null ? setActive(author) : setActive(post.author)
-	}, [author !== null])
+		post === null ? setActive(current || author) : setActive(post.author)
+	}, [author !== null, current?._id || current?.id])
 
 	const speaker = (
 		<Popover>

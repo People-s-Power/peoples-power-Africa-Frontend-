@@ -37,6 +37,7 @@ import { Dropdown, Loader, Popover, Whisper } from "rsuite"
 import NotificationCard from "components/NotificationCard"
 import Reveal from "components/motion/Reveal"
 import FollowButton from "components/motion/FollowButton"
+import useActiveAccount from "hooks/useActiveAccount"
 import { hasCountry, PROFILE_EDIT_PATH } from "utils/country"
 
 const HomePage = () => {
@@ -62,7 +63,10 @@ const HomePage = () => {
 	const handelOpenFindExpart = () => setOpenFindExpart(!openFindExpart)
 	const [count, setCount] = useState(0)
 	const [loading, setLoading] = useState(false)
-	const [active, setActive] = useState<any>(null)
+	// Account the member is acting as (personal or an organisation). Shared with the header picture,
+	// profile menu, Settings and Wallet, and remembered across reloads (hooks/useActiveAccount).
+	const { account: active, switchTo: setActive } = useActiveAccount()
+	const activeKey = active?._id || active?.id || ""
 	const [toggle, setToggle] = useState(true)
 	const [hashtag, setHashtag] = useState("")
 	// Organisation dropdowns (triangle next to Start Petition, and the profile-card caret) list only
@@ -115,9 +119,6 @@ const HomePage = () => {
 			// console.log(err)
 		},
 	})
-	useEffect(() => {
-		setActive(author)
-	}, [author === null])
 
 	const { refetch } = useQuery(GET_ORGANIZATION, {
 		variables: { ID: orgId },
@@ -271,7 +272,7 @@ const HomePage = () => {
 		getSingle()
 		getUsers()
 		getData(hashtag)
-	}, [active, hashtag])
+	}, [activeKey, hashtag])
 
 	const getUsers = async () => {
 		try {

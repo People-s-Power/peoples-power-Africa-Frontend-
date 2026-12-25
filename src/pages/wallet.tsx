@@ -1,11 +1,13 @@
 import { GET_ALL } from "apollo/queries/generalQuery"
-import { GET_TRANSACTIONS, GET_WALLET, WiTHDRAW } from "apollo/queries/wallet"
+import { GET_TRANSACTIONS, GET_WALLET, WiTHDRAW, WITHDRAW_ORG } from "apollo/queries/wallet"
+import { ORG_BANK_DETAILS } from "apollo/queries/orgQuery"
+import useActiveAccount from "hooks/useActiveAccount"
 import axios from "axios"
 import FrontLayout from "layout/FrontLayout"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
-import { useRouter } from "next/router"
+import router, { useRouter } from "next/router"
 import { usePaystackPayment } from "react-paystack"
 import { PaystackProps } from "react-paystack/dist/types"
 import user from "./user"
@@ -23,7 +25,25 @@ const Wallet = () => {
 	const [toggle, setToggle] = useState(false)
 	const [transactions, setTransactions] = useState([])
 	const [filter, setFilter] = useState("All")
-	const user = useRecoilValue(UserAtom)
+	const me = useRecoilValue(UserAtom)
+	// Follows the account switch: while an organisation is active this is the organisation's wallet
+	// (its name, payout account and withdrawals), otherwise the member's own.
+	const { account, isOrg, orgId } = useActiveAccount()
+	const accountId = String(account?.id || account?._id || "")
+	const walletId = String(query.page || accountId || "")
+	const isOrgWallet = isOrg && walletId === orgId
+	const user: any = isOrgWallet ? account : me
+	const [orgBank, setOrgBank] = useState<any>(null)
+	const lastAccount = useRef(accountId)
+	useEffect(() => {
+		// Switched account while on this page: show the newly active account's wallet.
+		const prev = lastAccount.current
+		lastAccount.current = accountId
+		if (accountId && prev && prev !== accountId && (!query.page || query.page === prev)) {
+			router.replace(`/wallet?page=${accountId}`)
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [accountId])
 	const [amount, setAmount] = useState<any>()
 	const [open, setOpen] = useState(false)
 	const [withdraw, setWithdraw] = useState(false)
@@ -33,7 +53,7 @@ const Wallet = () => {
 		try {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(GET_WALLET),
-				variables: { id: query.page },
+				variables: { id: walletId },
 			})
 			setBalance(data.data.wallet.balance)
 		} catch (e) {
@@ -45,7 +65,7 @@ const Wallet = () => {
 		try {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(GET_TRANSACTIONS),
-				variables: { userId: query.page, page: 1, limit: 50 },
+				variables: { userId: walletId, page: 1, limit: 50 },
 			})
 			setTransactions(data.data.walletTx.tx)
 			console.log(data.data.walletTx.tx)
@@ -61,7 +81,7 @@ const Wallet = () => {
 		publicKey: "pk_live_13530a9fee6c7840c5f511e09879cbb22329dc28",
 		metadata: {
 			purpose: "Fund wallet",
-			key: query.page,
+			key: walletId,
 			name: user?.name,
 			custom_fields: [],
 		},
@@ -81,8 +101,8 @@ const Wallet = () => {
 		setLoading(true)
 		try {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(WiTHDRAW),
-				variables: { userId: query.page, amount: parseFloat(amount) },
+				query: print(isOrgWallet ? WITHDRAW_ORG : WiTHDRAW),
+				variables: isOrgWallet ? { orgId: walletId, amount: parseFloat(amount) } : { userId: walletId, amount: parseFloat(amount) },
 			})
 			// console.log()
 			if (data.errors) {
@@ -97,15 +117,29 @@ const Wallet = () => {
 	}
 
 	useEffect(() => {
+		if (!walletId) return
 		getTransactions()
 		getWallet()
-		console.log(user)
-	}, [])
+	}, [walletId])
+
+	useEffect(() => {
+		setOrgBank(null)
+		if (!isOrgWallet) return
+		axios
+			.post(SERVER_URL + "/graphql", { query: print(ORG_BANK_DETAILS), variables: { orgId: walletId } })
+			.then(({ data }) => setOrgBank(data?.data?.getOrganizationBankDetails || null))
+			.catch(() => setOrgBank(null))
+	}, [isOrgWallet, walletId])
+	// Payout account shown below the balance: the organisation's own while it is active.
+	const bank: any = isOrgWallet ? orgBank : me
 
 	return (
 		<FrontLayout showFooter={false}>
 			<div className="lg:px-32 my-10">
-				<h4>Wallet</h4>
+				<h4>
+					Wallet
+					{isOrgWallet && account?.name ? <span className="text-base font-normal text-gray-500"> · {account.name}</span> : null}
+				</h4>
 				<div className="lg:flex mt-6 justify-between">
 					<div className="lg:w-[60%]">
 						<div className="bg-[#15121280] p-6 rounded-md">
@@ -135,12 +169,12 @@ const Wallet = () => {
 							</div>
 						</div>
 						<Link href={"/mycamp/profile"} className="p-3 block cursor">
-							{user?.bankName ? (
+							{bank?.bankName ? (
 								<div className="p-3">
                   <br />
-									<p>{user?.accountName}</p>
-									<p>{user?.accountNumber}</p>
-									<p>{user?.bankName}</p>
+									<p>{bank?.accountName}</p>
+									<p>{bank?.accountNumber}</p>
+									<p>{bank?.bankName}</p>
                   <span className="text-sm text-[#1bc73f]">Click to change</span>
 								</div>
 							) : (
