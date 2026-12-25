@@ -50,6 +50,12 @@ export const SIGNUP_ROUTE = "/login?mode=signup"
 export const LOGIN_ROUTE = "/login?mode=login"
 /** Where members enter (or ask again for) their email verification code. */
 export const VERIFY_EMAIL_ROUTE = "/login?mode=verify%20token"
+/**
+ * Show "Continue with Google" on log-in and sign-up. The backend's /auth/google-facebook
+ * currently answers 410 Gone (retired until it verifies Google tokens), so the button would
+ * always fail. Turn this on again once the backend accepts verified Google sign-ins.
+ */
+export const GOOGLE_SIGN_IN_ENABLED = false
 
 /** Emergency number shown in the go-live notice. */
 export const EMERGENCY_NUMBER = "112"

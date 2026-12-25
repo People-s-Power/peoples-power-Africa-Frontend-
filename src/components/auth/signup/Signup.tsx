@@ -1,198 +1,190 @@
-import axios from "axios";
-import Link from "next/link";
-import React, { useState } from "react";
-import cookie from "js-cookie";
-import { HTTP_URI, TOKEN_NAME } from "utils/constants";
-import { useRouter } from 'next/router'
-import { Loader } from "rsuite";
-import GoogleAuthComp from "../GoogleAuth";
-import Facebook from "../Facebook";
+import axios from "axios"
+import Link from "next/link"
+import { useRouter } from "next/router"
+import React, { useState } from "react"
+import cookie from "js-cookie"
+import { HTTP_URI, TOKEN_NAME } from "utils/constants"
+import { GOOGLE_SIGN_IN_ENABLED } from "utils/siteConfig"
+import { friendlyError, isValidEmail, MIN_PASSWORD, NEXT_KEY, PENDING_EMAIL_KEY, safeNext, writeSession } from "utils/authFlow"
+import GoogleAuthComp from "../GoogleAuth"
+import AuthShell from "../AuthShell"
+import { ConsentLinks, Divider, FormAlert, PasswordField, PrimaryButton, TextField } from "../fields"
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-
+/** /login?mode=signup — step 1 of onboarding (Account). */
 const RegisterComp = (): JSX.Element => {
-	const router = useRouter()
-
+	const { query } = useRouter()
+	const nextParam = query?.next ? `&next=${encodeURIComponent(safeNext(query.next))}` : ""
 	return (
-		<div className="signup-main">
-			<div className="d-flex flex-column justify-content-end">
-				<h2 className="text-secondary fw-bold">Sign Up</h2>
-				<p className="m-0 mb-3 fs-5">
+		<AuthShell
+			step={0}
+			title="Create your free account"
+			subtitle="Start, sign and share petitions, and follow NGOs and law organisations in your country."
+			below={
+				<>
 					Already have an account?{" "}
-					<Link href="/login?mode=login">
-						<a className="text-warning fw-bold c-hand ms-2">Log In </a>
+					<Link href={`/login?mode=login${nextParam}`}>
+						<a className="font-semibold text-[#0d7a2a] underline underline-offset-2">Log in</a>
 					</Link>
-				</p>
-			</div>
-			<p className="fs-5 mb-3">
-				Create your free account. Start petitions, sign them and share them, all in one place. Response tracking is coming soon.
-			</p>
-			<div className="lg:w-1/2 mx-auto">
-				<h4 className="text-center">Sign Up</h4>
-				<div className="flex justify-center center w-[88px] m-auto">
-					{/* <Facebook onSuccess={() => (window.location.href = "/mycamp")} /> */}
-					<GoogleAuthComp onSuccess={() => (window.location.href = "/buildprofile")} />
-				</div>
-				<SignupCom text="Sign up" onSucess={(d) => console.log(d)} />
-			</div>
-			<Link href="/login?mode=login">
-				<a className="text-decoration-none text-center d-block">
-					Login instead
-				</a>
-			</Link>
-		</div>
-	);
-};
+				</>
+			}
+		>
+			<SignupCom text="Create account" onSucess={() => undefined} />
+		</AuthShell>
+	)
+}
 
-export default RegisterComp;
+export default RegisterComp
 
-export const SignupCom = ({
-	onSucess,
-	text
-}: {
-	onSucess(data?: any): void;
-	text: String
-}): JSX.Element => {
-	// const router = useRouter()
-	const [loading, setLoading] = useState(false);
-	const [info, setInfo] = useState({
-		email: "",
-		password: "",
-		// password2: "",
-		name: "",
-	});
-	const [passwordShown, setPasswordShown] = useState(false);
+/**
+ * Sign-up form (also used inside LoginModal). Same contract as before:
+ * POST {HTTP_URI}/auth/register {name, email, password}, then the user_id and token cookies.
+ * Then it continues to the email-code step instead of skipping verification.
+ */
+export const SignupCom = ({ onSucess, text }: { onSucess(data?: any): void; text: string }): JSX.Element => {
+	const { query } = useRouter()
+	const [loading, setLoading] = useState(false)
+	const [info, setInfo] = useState({ name: "", email: "", password: "" })
+	const [agreed, setAgreed] = useState(false)
 	// Optional marketing consent, unticked by default (launch pack Part B).
 	// TODO: send `marketingOptIn` to the backend once /auth/register is confirmed
 	// to accept it; it is deliberately NOT added to the register payload yet so
 	// signup cannot break on an unknown field.
-	const [marketingOptIn, setMarketingOptIn] = useState(false);
-	const togglePassword = () => {
-		setPasswordShown(!passwordShown);
-	};
+	const [marketingOptIn, setMarketingOptIn] = useState(false)
+	const [touched, setTouched] = useState<Record<string, boolean>>({})
+	const [submitted, setSubmitted] = useState(false)
+	const [formError, setFormError] = useState<React.ReactNode>("")
 
-	const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const { name, value } = e.target;
-		setInfo({
-			...info,
-			[name]: value,
-		});
-	};
+	const name = info.name.trim()
+	const errors: Record<string, string> = {
+		name: !name ? "Enter your full name." : name.length < 2 ? "Your name looks too short." : "",
+		email: !info.email.trim() ? "Enter your email address." : !isValidEmail(info.email) ? "Enter a valid email, like name@example.com." : "",
+		password: !info.password ? "Create a password." : info.password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : "",
+		terms: !agreed ? "Please agree to the Terms of Use and Petition Rules to continue." : "",
+	}
+	const show = (k: string) => (touched[k] || submitted ? errors[k] : "")
+	const touch = (k: string) => () => setTouched((t) => ({ ...t, [k]: true }))
 
-	const handleLogin = async (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!info.email || !info.password) return;
-		// if (info.password !== info.password2) return alert("Passwords must match");
-		setLoading(true);
-		try {
-			const { data } = await axios.post(HTTP_URI + "/auth/register", info);
-			cookie.set("user_id", data?.id);
+	const goToVerify = (email: string) => {
+		writeSession(PENDING_EMAIL_KEY, email)
+		if (query?.next) writeSession(NEXT_KEY, safeNext(query.next))
+		// Full page load so every request after this carries the new sign-in token.
+		window.location.href = `/login?mode=verify%20token&onboarding=1&email=${encodeURIComponent(email)}`
+	}
 
-			cookie.set(TOKEN_NAME, data?.token);
-			// router.push("/mycamp/profile");
-			window.location.href = '/buildprofile'
-			onSucess(data);
-			setLoading(false);
-		} catch (error) {
-			const e = error as any;
-			toast.warn(error && e?.response?.data?.message);
-			setLoading(false);
-			console.log({ error });
+	const handleSignup = async (e: React.FormEvent) => {
+		e.preventDefault()
+		setSubmitted(true)
+		setFormError("")
+		const first = ["name", "email", "password", "terms"].find((k) => errors[k])
+		if (first) {
+			document.getElementById(first === "terms" ? "signup-terms" : `signup-${first}`)?.focus()
+			return
 		}
-	};
+		setLoading(true)
+		const email = info.email.trim().toLowerCase()
+		try {
+			const { data } = await axios.post(HTTP_URI + "/auth/register", { name, email, password: info.password })
+			// The register response carries the id as user._id (not id).
+			cookie.set("user_id", data?.id || data?.user?._id || data?.user?.id)
+			cookie.set(TOKEN_NAME, data?.token)
+			onSucess(data)
+			goToVerify(email)
+		} catch (error) {
+			const message = friendlyError(error)
+			setFormError(
+				/already exists/.test(message) ? (
+					<>
+						{message}{" "}
+						<Link href={`/login?mode=login&email=${encodeURIComponent(email)}`}>
+							<a className="font-semibold text-[#8c1d18] underline">Log in</a>
+						</Link>
+					</>
+				) : (
+					message
+				),
+			)
+			setLoading(false)
+		}
+	}
 
 	return (
-		<div className="form">
-			<form className="" onSubmit={handleLogin}>
-				<div className="mb-1">
-					<label className="form-label">Full Name</label>
-					<input
-						type="text"
-						name="name"
-						className="form-control py-2 h-10"
-						value={info.name}
-						onChange={handleChange}
-						required
-						placeholder="Enter your Name"
-					/>
-				</div>
+		<div>
+			{GOOGLE_SIGN_IN_ENABLED && (
+				<>
+					<GoogleAuthComp label="Sign up with Google" onSuccess={() => (window.location.href = "/buildprofile")} onError={(m) => setFormError(m)} />
+					<Divider label="or sign up with email" />
+				</>
+			)}
+			<FormAlert message={formError} />
+			<form onSubmit={handleSignup} noValidate>
+				<TextField
+					id="signup-name"
+					name="name"
+					label="Full name"
+					autoComplete="name"
+					autoCapitalize="words"
+					placeholder="e.g. Amina Bello"
+					value={info.name}
+					onChange={(v) => setInfo({ ...info, name: v })}
+					onBlur={touch("name")}
+					error={show("name")}
+				/>
+				<TextField
+					id="signup-email"
+					name="email"
+					label="Email address"
+					type="email"
+					inputMode="email"
+					autoComplete="email"
+					autoCapitalize="none"
+					spellCheck={false}
+					placeholder="name@example.com"
+					hint="We'll send a 5-digit code to confirm it."
+					value={info.email}
+					onChange={(v) => setInfo({ ...info, email: v })}
+					onBlur={touch("email")}
+					error={show("email")}
+				/>
+				<PasswordField
+					id="signup-password"
+					name="password"
+					label="Password"
+					autoComplete="new-password"
+					showStrength
+					value={info.password}
+					onChange={(v) => setInfo({ ...info, password: v })}
+					onBlur={touch("password")}
+					error={show("password")}
+				/>
 
-				<div className="mb-1">
-					<label htmlFor="exampleInputEmail1" className="form-label">
-						Email address
+				<div className="mb-[12px]">
+					<label htmlFor="signup-terms" className="flex cursor-pointer items-start rounded-xl py-1 text-[14px] leading-snug text-[#1f2d24]" style={{ gap: 12 }}>
+						<input
+							id="signup-terms"
+							type="checkbox"
+							className="pp-auth-check"
+							checked={agreed}
+							onChange={(e) => setAgreed(e.target.checked)}
+							aria-invalid={show("terms") ? true : undefined}
+							aria-describedby={show("terms") ? "signup-terms-error" : undefined}
+							required
+						/>
+						<span className="text-[#1f2d24]">
+							<ConsentLinks />
+						</span>
 					</label>
-					<input
-						type="email"
-						name="email"
-						className="form-control py-2 h-10"
-						value={info.email}
-						onChange={handleChange}
-						required
-						placeholder="Your Email Address"
-					/>
+					{show("terms") && (
+						<p id="signup-terms-error" className="mb-0 ml-[34px] mt-1 text-[13px] font-medium text-[#b3261e]">
+							{show("terms")}
+						</p>
+					)}
 				</div>
-				<div className="mb-1 relative">
-					<label htmlFor="exampleInputPassword1" className="form-label">
-						Password
-					</label>
-					<input
-						type={passwordShown ? "text" : "password"}
-						className="form-control py-2 h-10"
-						name="password"
-						value={info.password}
-						onChange={handleChange}
-						required
-						placeholder="Password"
-					/>
-					<div className="absolute top-10 right-6" onClick={togglePassword}>
-						<i className="fa fa-eye"></i>
-					</div>
-				</div>
-				{/* <div className="mb-3">
-					<label htmlFor="exampleInputPassword1" className="form-label">
-						Confirm Password
-					</label>
-					<input
-						type="password"
-						className="form-control py-2"
-						name="password2"
-						value={info.password2}
-						onChange={handleChange}
-						required
-					/>
-				</div> */}
-				<div className="mb-2 flex items-start">
-					<input id="signup-terms" className="mr-3 mt-2" type="checkbox" required />
-					<label className="p-1" htmlFor="signup-terms">
-						I agree to the{" "}
-						<a href="/terms" target="_blank" rel="noopener noreferrer" className="text-warning fw-bold">Terms of Use</a>{" "}
-						and{" "}
-						<a href="/petition-rules" target="_blank" rel="noopener noreferrer" className="text-warning fw-bold">Petition Rules</a>,
-						and I have read the{" "}
-						<a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-warning fw-bold">Privacy Policy</a>
-					</label>
-				</div>
-				<div className="mb-3 flex items-start">
-					<input
-						id="signup-marketing"
-						className="mr-3 mt-2"
-						type="checkbox"
-						checked={marketingOptIn}
-						onChange={(e) => setMarketingOptIn(e.target.checked)}
-					/>
-					<label className="p-1" htmlFor="signup-marketing">
-						Send me updates about petitions and campaigns by email/SMS
-					</label>
-				</div>
-				<button
-					disabled={loading}
-					className="btn btn-warning d-block w-100 text-white fw-bold py-2"
-				>
-					{loading ? <Loader content="Loading...." /> : text}
-				</button>
+				<label htmlFor="signup-marketing" className="mb-[20px] flex cursor-pointer items-start py-1 text-[14px] leading-snug text-[#1f2d24]" style={{ gap: 12 }}>
+					<input id="signup-marketing" type="checkbox" className="pp-auth-check" checked={marketingOptIn} onChange={(e) => setMarketingOptIn(e.target.checked)} />
+					<span className="text-[#1f2d24]">Send me updates about petitions and campaigns by email/SMS (optional)</span>
+				</label>
+				<PrimaryButton loading={loading}>{loading ? "Creating your account…" : text}</PrimaryButton>
 			</form>
-			<ToastContainer />
 		</div>
-	);
-};
+	)
+}

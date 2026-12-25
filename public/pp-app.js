@@ -19,7 +19,7 @@
   var API = (script && script.getAttribute("data-api")) || "https://people-powapi-v5-5ifxz.ondigitalocean.app/api/v5";
   var SNOOZE_KEY = "pp-app-snooze";
   var SNOOZE_DAYS = 7;
-  var SKIP = /^\/(login|auth|signup|register|startcamp|create|editcamp|promote|wallet|checkout|payment|live\/studio)(\/|$)/i;
+  var SKIP = /^\/(login|auth|signup|register|buildprofile|startcamp|create|editcamp|promote|wallet|checkout|payment|live\/studio)(\/|$)/i;
   var G = "#18C73E", D = "#0B6E4F";
 
   var ua = navigator.userAgent || "";
