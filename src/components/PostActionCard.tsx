@@ -114,16 +114,18 @@ export default function PostActionCard({
 					<button className="pp-press text-white bg-warning p-3 py-2 rounded sm:min-h-[44px]">+ Follow</button>
 				</div>
 			</div>}
-			<div className="flex items-center gap-2 px-4 pt-2 sm:!px-3">
-				<img src={authorImage ? authorImage : ""} className="w-12 h-12 rounded-full shrink-0 object-cover sm:w-10 sm:h-10" alt="" />
+			<div className="flex items-center justify-center gap-2 px-4 pt-2 sm:!justify-start sm:!px-3">
+				<img src={authorImage ? authorImage : ""} className="w-14 h-14 rounded-full shrink-0 object-cover sm:w-10 sm:h-10" alt="" />
 				{orgs && <OrgMenu orgs={orgs as any[]} onOrgClick={onOrgClick as any} />}
-				<button
-					type="button"
+				<div
+					role="button"
+					tabIndex={0}
 					onClick={() => handelPetition()}
-					className="pp-press inline-flex items-center justify-center px-6 py-2 rounded-full border border-black bg-white text-sm font-semibold whitespace-nowrap cursor-pointer sm:min-h-[44px] sm:text-[14px]"
+					onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handelPetition()}
+					className="pp-press p-3 pl-8 rounded-full w-[70%] border border-black text-sm cursor-pointer sm:flex-1 sm:w-auto sm:max-w-[85%] sm:min-w-0 sm:!pl-4 sm:!py-2.5 sm:min-h-[44px] sm:text-[14px] sm:leading-snug sm:rounded-3xl"
 				>
 					Start Petition
-				</button>
+				</div>
 			</div>
 			{/* Phones: equal columns, icon above a short label (styles/_motion.scss .pp-action-row). */}
 			<div className="pp-action-row flex justify-evenly my-4 sm:!my-3">
