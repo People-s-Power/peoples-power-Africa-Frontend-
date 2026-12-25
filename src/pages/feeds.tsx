@@ -257,8 +257,6 @@ const HomePage = () => {
 		}
 	}
 
-	// Shortcut chips on phones/tablets: 44px tall tap targets.
-	const chip = "pp-press inline-flex items-center gap-2 h-11 px-4 rounded-full border border-gray-300 bg-white text-[14px] text-[#000] whitespace-nowrap no-underline cursor-pointer"
 
 	const speaker = (
 		<Popover>
@@ -441,76 +439,9 @@ const HomePage = () => {
 						goLiveAuthorId={active?._id || active?.id}
 						goLiveAuthorName={active?.name}
 					/>
-					{/* Phones and tablets: the left menu as a scrollable row of shortcuts (the full menu stays in the drawer). */}
-					<nav aria-label="Shortcuts" className="lg:hidden pp-hscroll gap-2 px-3 py-3 border-b border-gray-200">
-						<button type="button" onClick={() => handelPetition()} className={chip}>
-							<span className="text-warning font-bold" aria-hidden="true">+</span> Start Petition
-						</button>
-						{goLive.enabled && (
-							<button type="button" onClick={() => goLive.start()} className={chip}>
-								<span className="block w-2.5 h-2.5 rounded-full bg-red-600" aria-hidden="true"></span> Go Live
-							</button>
-						)}
-						{goLive.enabled && (
-							<Link href={"/live"}>
-								<a className={chip}>
-									Live now {liveList.live.length > 0 && <PulsingLiveBadge count={liveList.live.length} />}
-								</a>
-							</Link>
-						)}
-						<Link href={"/org/create"}>
-							<a className={chip}>
-								<span className="text-warning font-bold" aria-hidden="true">+</span> Organisation
-							</a>
-						</Link>
-						{orgs.map((org: any, i) => (
-							<button type="button" key={i} onClick={() => singleOrg(org?._id)} className={chip}>
-								{isValidUrl(org?.image) ? (
-									<img className="w-6 h-6 rounded-full object-cover" src={org?.image} alt="" />
-								) : (
-									<img className="w-6 h-6 opacity-20" src="/images/logo.svg" alt="" />
-								)}
-								<span className="max-w-[140px] truncate">{org?.name}</span>
-							</button>
-						))}
-						<Link href={"/about#career"}>
-							<a className={chip}>Become an Ambassador</a>
-						</Link>
-						{author?.interests?.map((interst, i) => (
-							<button
-								type="button"
-								key={"i" + i}
-								onClick={() => filterItemsByInterest(interst)}
-								className={`${chip} capitalize ${hashtag === interst ? "!border-[#18C73E] !bg-green-50" : ""}`}
-								aria-pressed={hashtag === interst}
-							>
-								#{interst}
-							</button>
-						))}
-					</nav>
 					<div className="sm:px-2">
 						<LiveNowStrip live={liveList.live} />
 					</div>
-					{/* Phones and tablets: "Grow your Support" (the right column on desktop) as a swipeable row of follow cards. */}
-					{users.filter((user: any) => user && user?._id !== author?.userId && user?._id !== author?.id).length > 0 && (
-						<section aria-label="Grow your Support" className="lg:hidden mt-3 sm:mx-2 rounded-lg border border-gray-200 bg-white py-3">
-							<div className="px-3 mb-2 flex items-center justify-between gap-2">
-								<h2 className="m-0 text-[15px] font-bold">Grow your Support Base</h2>
-								<Link href="/connection">
-									<a className="text-[14px] text-warning no-underline whitespace-nowrap">See all</a>
-								</Link>
-							</div>
-							<p className="px-3 mb-2 text-[13px] text-gray-600">Follow persons and organizations that interest you</p>
-							<div className="pp-hscroll gap-3 px-3 pb-1 scroll-px-3">
-								{users
-									.filter((user: any) => user && user?._id !== author?.userId && user?._id !== author?.id)
-									.slice(0, 10)
-									.map((user: any) => (
-										<Follow key={user._id} user={user} setUsers={setUsers} getUsers={getUsers} variant="card" />
-									))}
-							</div>
-						</section>
-					)}
 					<LiveToast list={liveList} enabled={!!(author?.id || author?.userId)} />
 					{loading ? (
 						<div className="w-full">
