@@ -428,6 +428,8 @@ const HomePage = () => {
 
 				<section className="w-full lg:w-[50%] mx-auto">
 					<PostActionCard
+						orgs={orgs}
+						onOrgClick={singleOrg}
 						authorImage={active?.image}
 						handelOpenFindExpart={handelOpenFindExpart}
 						handelClick={handelClick}
