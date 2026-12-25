@@ -13,12 +13,20 @@ import CampaignSlider from "../../components/camp-slider/Slider"
 import { useQuery } from "@apollo/client";
 import { dedupePetitions } from "utils/dedupe";
 import SEO from "components/SEO";
+import jscookie from "js-cookie";
+import { TOKEN_NAME } from "utils/constants";
 
 
 const CampaignPage: () => JSX.Element = () => {
 	const [campaigns, setCamp] = useState<ICampaign[]>([])
 	const [searchTerm, setSearchTerm] = useState("");
 	const [queryCampaigns, setQueryCampaigns] = useState<ICampaign[]>([]);
+	// Campaign lists are only shown to signed-in members (from their country and people they follow).
+	const [signedIn, setSignedIn] = useState(true);
+	useEffect(() => {
+		const t = jscookie.get(TOKEN_NAME);
+		setSignedIn(!!t && t !== "undefined" && t !== "null");
+	}, []);
 
 	useQuery(GET_PETITION, {
 		client: apollo,
@@ -138,6 +146,11 @@ const CampaignPage: () => JSX.Element = () => {
 							</div>
 						</div>
 						{/* <CampaignSlider /> */}
+						{!signedIn && (
+							<p className="text-center text-sm text-gray-600 my-4">
+								<Link href="/login?mode=login"><a className="text-warning font-semibold underline">Log in</a></Link> to see campaigns from your country and from people you follow.
+							</p>
+						)}
 						<div className="flex justify-between flex-wrap">
 							{(queryCampaigns || [])
 								.filter((camp) =>
