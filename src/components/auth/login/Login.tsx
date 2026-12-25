@@ -1,42 +1,62 @@
-/* eslint-disable react/no-unescaped-entities */
-import "animate.css"
+import axios from "axios"
 import Link from "next/link"
-import React from "react"
-import LoginComp from "./LoginComp"
 import { useRouter } from "next/router"
-import { UserAtom } from "atoms/UserAtom"
-import { useRecoilValue } from "recoil"
+import React from "react"
+import { hasCountry, NEXT_KEY, safeNext, writeSession } from "utils/authFlow"
+import AuthShell from "../AuthShell"
+import { FormAlert } from "../fields"
+import LoginComp from "./LoginComp"
 
+/** /login?mode=login — log in, then land on the timeline (or the safe ?next= page). */
 const LoginPage = (): JSX.Element => {
-	const user = useRecoilValue(UserAtom)
-	const router = useRouter()
+	const { query } = useRouter()
+	const next = safeNext(query?.next)
+	const nextParam = query?.next ? `&next=${encodeURIComponent(next)}` : ""
+	const notice =
+		query?.reset === "1"
+			? "Your password has been changed. Log in with your new password."
+			: query?.verified === "1"
+			? "Your email is verified. Log in to continue."
+			: ""
 
-	if (typeof window !== "undefined") {
-		localStorage.clear()
-		// localStorage.setItem('page', user?.id);
+	const onSuccess = async (data?: { id: string; token: string }) => {
+		// Country decides what the timeline shows, so finish the profile first if it's missing.
+		let target = next
+		try {
+			const token = data?.token
+			if (token) {
+				const { data: me } = await axios.get("/auth/me", { headers: { authorization: "Bearer " + token } })
+				if (!hasCountry(me?.country)) {
+					writeSession(NEXT_KEY, next)
+					target = "/buildprofile?step=location"
+				}
+			}
+		} catch (_e) {
+			// If this check fails, go straight on; the timeline still works.
+		}
+		window.location.href = target
 	}
 
 	return (
-		<>
-			<div className="signup-main">
-				<div className="">
-					<div className="d-flex flex-column justify-content-end">
-						<h2 className="text-secondary fw-bold">Sign In</h2>
-						<p className="m-0 mb-3 fs-5">
-							Don't have an account?{" "}
-							<Link href="/login?mode=signup">
-								<a className="text-warning fw-bold c-hand ms-2">create one</a>
-							</Link>
-						</p>
-					</div>
-					<p className="fs-5 mb-3">Welcome back. Log in to manage your petitions.</p>
-					<LoginComp onSuccess={(data) => ((window.location.href = `/feeds`), localStorage.setItem("page", user?.id))} />
-					<Link href="/login?mode=forgot password">
-						<a className="text-decoration-none text-center d-block">Forgot Password</a>
+		<AuthShell
+			title="Welcome back"
+			subtitle="Log in to see your timeline, sign petitions and follow NGOs and law organisations."
+			below={
+				<>
+					New to People Power?{" "}
+					<Link href={`/login?mode=signup${nextParam}`}>
+						<a className="font-semibold text-[#0d7a2a] underline underline-offset-2">Create a free account</a>
 					</Link>
-				</div>
-			</div>
-		</>
+				</>
+			}
+		>
+			<FormAlert tone="success" message={notice} />
+			<LoginComp
+				onSuccess={onSuccess}
+				initialEmail={typeof query?.email === "string" ? query.email : ""}
+				forgotHref={`/login?mode=forgot%20password${nextParam}`}
+			/>
+		</AuthShell>
 	)
 }
 
