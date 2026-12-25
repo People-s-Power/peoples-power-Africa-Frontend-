@@ -1,12 +1,15 @@
 import { UserAtom } from "atoms/UserAtom";
 import axios from "axios";
 import { useRouter } from "next/router";
-import React, { useRef, useState } from "react";
+import Link from "next/link";
+import React, { useEffect, useRef, useState } from "react";
 import { useRecoilState } from "recoil";
 import styled from "styled-components";
 import ChangePasswordComp from "./ChangePasswordComp";
 import UpdateProfileComp from "./UpdateProfileComp";
 import SocialConnect from "./SocialConnect";
+import { OrgPayoutPanel, OrgProfilePanel, PersonalOnlyNote } from "./OrgSettings";
+import useActiveAccount from "hooks/useActiveAccount";
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -14,6 +17,9 @@ import "react-toastify/dist/ReactToastify.css";
 /**
  * Settings page (/mycamp/profile). Sections: Profile, Social connect, Password & security, Account.
  * Side menu on desktop, scrollable tabs on phones; the open section is kept in ?tab=.
+ * Follows the account switch: while an organisation is active every section shows and saves the
+ * organisation's data (logo, profile, payout account, social accounts, team); personal-only
+ * settings say so and offer a switch back instead of editing the personal account.
  */
 const TABS = [
 	{ id: "profile", label: "Profile", icon: "fas fa-user", hint: "Name, photo, bio, location and payout account" },
@@ -21,16 +27,35 @@ const TABS = [
 	{ id: "security", label: "Password & security", icon: "fas fa-lock", hint: "Change your password" },
 	{ id: "account", label: "Account", icon: "fas fa-user-cog", hint: "Disable your account" },
 ];
+const ORG_TABS = [
+	{ id: "profile", label: "Profile", icon: "fas fa-building", hint: "Logo, name, contact details, social links and payout account" },
+	{ id: "social", label: "Social connect", icon: "fas fa-share-alt", hint: "Connect the organisation's social accounts" },
+	{ id: "security", label: "Security", icon: "fas fa-lock", hint: "Who can sign in and act for the organisation" },
+	{ id: "account", label: "Account", icon: "fas fa-user-cog", hint: "Organisation account" },
+];
 
 const ProfileComp = (): JSX.Element => {
 	const router = useRouter();
 	const uploadRef = useRef<HTMLInputElement>(null);
 	const [user, setUser] = useRecoilState(UserAtom);
+	const { account, isOrg, orgId, switchTo, switchToPersonal, updateActiveOrg } = useActiveAccount();
 	const [loading, setLoading] = useState(false);
 	const [img, setImg] = useState("");
+	const tabs = isOrg ? ORG_TABS : TABS;
+
+	// Back from an organisation's social-connect consent screen (?org=<id>): make that organisation active.
+	// The hook checks the member really runs it and falls back to personal otherwise.
+	const orgParam = String(router.query.org || "");
+	useEffect(() => {
+		if (orgParam && orgParam !== orgId) switchTo({ _id: orgParam });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [orgParam]);
+
+	// A picked-but-unsaved photo belongs to the account it was picked for.
+	useEffect(() => setImg(""), [orgId]);
 
 	const q = String(router.query.tab || "profile");
-	const tab = TABS.find((t) => t.id === q) || TABS[0];
+	const tab = tabs.find((t) => t.id === q) || tabs[0];
 	const go = (id: string) => router.replace({ pathname: router.pathname, query: { ...router.query, tab: id } }, undefined, { shallow: true });
 
 	const handleImg = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -47,9 +72,16 @@ const ProfileComp = (): JSX.Element => {
 		if (!img) return uploadRef.current?.click();
 		try {
 			setLoading(true);
-			const { data } = await axios.post("/user/upload", { image: img });
-			toast("Photo updated");
-			setUser({ ...user, image: data });
+			if (isOrg) {
+				// Organisation logo: saved on the organisation, shown in the header right away.
+				const { data } = await axios.post(`/organization/uploadimg/${orgId}`, { image: img });
+				updateActiveOrg({ image: typeof data === "string" ? data : data?.image || img });
+				toast("Logo updated");
+			} else {
+				const { data } = await axios.post("/user/upload", { image: img });
+				toast("Photo updated");
+				setUser({ ...user, image: data });
+			}
 			setImg("");
 		} catch (error) {
 			console.log(error);
@@ -63,20 +95,32 @@ const ProfileComp = (): JSX.Element => {
 		<Page>
 			<div className="set-head">
 				<h1>Settings</h1>
-				<p>Manage your profile, connected accounts and security.</p>
+				{isOrg ? (
+					<p>
+						Manage <b>{account?.name || "the organisation"}</b>&apos;s profile, connected accounts and team.
+						<span className="acting-pill">
+							<i className="fas fa-building" aria-hidden="true"></i> Organisation account
+							<button type="button" onClick={switchToPersonal}>
+								Switch to personal
+							</button>
+						</span>
+					</p>
+				) : (
+					<p>Manage your profile, connected accounts and security.</p>
+				)}
 			</div>
 
 			<div className="set-grid">
 				<aside className="set-side">
 					<div className="side-user">
-						<img src={user?.image} alt="" />
+						<img src={account?.image} alt="" />
 						<div>
-							<b>{user?.name}</b>
-							<small>{user?.email}</small>
+							<b>{account?.name}</b>
+							<small>{isOrg ? account?.email || "Organisation" : account?.email}</small>
 						</div>
 					</div>
 					<nav className="set-nav" role="tablist">
-						{TABS.map((t) => (
+						{tabs.map((t) => (
 							<button
 								key={t.id}
 								role="tab"
@@ -101,15 +145,21 @@ const ProfileComp = (): JSX.Element => {
 						<>
 							<div className="panel photo-row">
 								<div className="photo">
-									<img src={img || user?.image} alt="" />
+									<img src={img || account?.image} alt="" />
 								</div>
 								<div className="photo-text">
-									<b>Profile photo</b>
-									<small>{img ? "Looks good? Save it." : "A clear face photo helps people trust your petitions."}</small>
+									<b>{isOrg ? "Organisation logo" : "Profile photo"}</b>
+									<small>
+										{img
+											? "Looks good? Save it."
+											: isOrg
+											? "Shown on the organisation's page, posts and petitions."
+											: "A clear face photo helps people trust your petitions."}
+									</small>
 									<div className="photo-btns">
 										<input type="file" accept="image/*" ref={uploadRef} onChange={handleImg} hidden />
 										<button type="button" className="btn-pp" disabled={loading} onClick={savePhoto}>
-											{loading ? "Saving…" : img ? "Save photo" : "Change photo"}
+											{loading ? "Saving…" : img ? (isOrg ? "Save logo" : "Save photo") : isOrg ? "Change logo" : "Change photo"}
 										</button>
 										{img && (
 											<button type="button" className="btn-pp ghost" onClick={() => setImg("")}>
@@ -119,15 +169,54 @@ const ProfileComp = (): JSX.Element => {
 									</div>
 								</div>
 							</div>
-							<div className="panel">
-								<UpdateProfileComp />
-							</div>
+							{isOrg ? (
+								<>
+									<div className="panel">
+										<h3>Organisation profile</h3>
+										<OrgProfilePanel org={account} onSaved={updateActiveOrg} />
+									</div>
+									<div className="panel">
+										<h3>Payout account</h3>
+										<p className="muted">Bank account for withdrawals from the organisation&apos;s wallet.</p>
+										<OrgPayoutPanel orgId={orgId} />
+									</div>
+								</>
+							) : (
+								<div className="panel">
+									<UpdateProfileComp />
+								</div>
+							)}
 						</>
 					)}
 
-					{tab.id === "social" && <SocialConnect />}
+					{tab.id === "social" && <SocialConnect key={orgId || "me"} orgId={isOrg ? orgId : undefined} orgName={isOrg ? account?.name : undefined} />}
 
-					{tab.id === "security" && (
+					{tab.id === "security" && isOrg && (
+						<>
+							<div className="panel">
+								<h3>Sign-in and team</h3>
+								<p className="muted">
+									Organisations don&apos;t have a password of their own: each admin signs in with their personal account and then
+									switches to {account?.name || "the organisation"}. Control who can do that here.
+								</p>
+								<div className="photo-btns">
+									<Link href={`/manageadmins?page=${orgId}`}>
+										<a className="btn-pp link-btn">
+											<i className="fas fa-user-shield"></i> Manage admins
+										</a>
+									</Link>
+									<Link href={`/addadmin?page=${orgId}`}>
+										<a className="btn-pp ghost link-btn">
+											<i className="fas fa-user-plus"></i> Add an admin
+										</a>
+									</Link>
+								</div>
+							</div>
+							<PersonalOnlyNote orgName={account?.name} what="Your password belongs to your personal account." onSwitch={switchToPersonal} />
+						</>
+					)}
+
+					{tab.id === "security" && !isOrg && (
 						<div className="panel">
 							<h3>Change password</h3>
 							<p className="muted">
@@ -139,7 +228,22 @@ const ProfileComp = (): JSX.Element => {
 						</div>
 					)}
 
-					{tab.id === "account" && (
+					{tab.id === "account" && isOrg && (
+						<>
+							<div className="panel">
+								<h3>{account?.name || "Organisation"}</h3>
+								<p className="muted">View the organisation&apos;s public page, or edit and delete it from there.</p>
+								<div className="photo-btns">
+									<Link href={`/org?page=${orgId}`}>
+										<a className="btn-pp link-btn">View organisation page</a>
+									</Link>
+								</div>
+							</div>
+							<PersonalOnlyNote orgName={account?.name} what="Disabling an account only applies to your personal account." onSwitch={switchToPersonal} />
+						</>
+					)}
+
+					{tab.id === "account" && !isOrg && (
 						<div className="panel danger-zone">
 							<h3>Disable account</h3>
 							<p>
@@ -361,6 +465,131 @@ const Page = styled.main`
 			color: #00401c;
 		}
 	}
+	.acting-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: 10px;
+		padding: 2px 4px 2px 10px;
+		border-radius: 999px;
+		background: #eef5f0;
+		color: #00401c;
+		font-size: 12px;
+		font-weight: 600;
+		button {
+			border: 0;
+			border-radius: 999px;
+			padding: 2px 10px;
+			background: #00401c;
+			color: #fff;
+			font-size: 12px;
+		}
+	}
+	.link-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		text-decoration: none;
+		line-height: 36px;
+		&:hover {
+			color: #fff;
+		}
+		&.ghost:hover {
+			color: #00401c;
+		}
+	}
+	.org-form {
+		display: grid;
+		gap: 14px;
+		label {
+			display: grid;
+			gap: 4px;
+			margin: 0;
+			span {
+				font-size: 13px;
+				font-weight: 600;
+				color: #374151;
+			}
+			small {
+				color: #6b7280;
+				font-size: 12px;
+			}
+		}
+		.btn-pp {
+			justify-self: start;
+		}
+	}
+	.org-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px 16px;
+		label {
+			display: grid;
+			gap: 4px;
+			margin: 0;
+			span {
+				font-size: 13px;
+				font-weight: 600;
+				color: #374151;
+			}
+		}
+	}
+	.org-actions {
+		display: flex;
+		gap: 8px;
+		align-items: end;
+	}
+	.org-sub {
+		margin: 6px 0 0;
+		font-size: 15px;
+		font-weight: 700;
+		color: #00401c;
+	}
+	.org-bank {
+		display: grid;
+		gap: 10px;
+		margin-top: 10px;
+	}
+	.bank-card {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 12px;
+		padding: 12px 14px;
+		border: 1px solid #e7ebe8;
+		border-radius: 12px;
+		b,
+		small {
+			display: block;
+		}
+		small {
+			color: #6b7280;
+			font-size: 13px;
+		}
+		.ok {
+			color: #15803d;
+		}
+		.warn {
+			color: #c98200;
+		}
+	}
+	.personal-note {
+		display: flex;
+		gap: 14px;
+		align-items: flex-start;
+		background: #fffaf0;
+		border-color: #f3dfb2;
+		> i {
+			margin-top: 3px;
+			color: #c98200;
+			font-size: 18px;
+		}
+		p {
+			margin: 4px 0 10px;
+			color: #4b5563;
+			font-size: 14px;
+		}
+	}
 	.danger-zone {
 		border-color: #f5c2bd;
 		h3 {
@@ -429,6 +658,12 @@ const Page = styled.main`
 		.photo {
 			width: 72px;
 			height: 72px;
+		}
+		.org-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.acting-pill {
+			margin: 6px 0 0;
 		}
 	}
 `;

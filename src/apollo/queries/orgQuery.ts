@@ -16,11 +16,15 @@ export const CREATE_ORG = gql`
 export const UPDATE_ORG = gql`
 	mutation updateOrganization($UpdateInput: UpdateInput!) {
 		updateOrganization(input: $UpdateInput) {
+			_id
+			image
 			name
 			email
 			phone
 			website
 			description
+			country
+			city
 		}
 	}
 `
@@ -139,4 +143,40 @@ export const ACTIVITIES = gql`
 			}
 		}
   }
+`
+
+// Organisation payout account (Settings > Profile and Wallet while the organisation is active).
+export const ORG_BANK_DETAILS = gql`
+	query getOrganizationBankDetails($orgId: ID!) {
+		getOrganizationBankDetails(orgId: $orgId) {
+			country
+			bankName
+			accountNumber
+			accountName
+			bankCode
+			bankDetailsVerified
+		}
+	}
+`
+
+export const ORG_AVAILABLE_BANKS = gql`
+	query getOrganizationAvailableBanks($orgId: ID!, $country: String) {
+		getOrganizationAvailableBanks(orgId: $orgId, country: $country) {
+			name
+			code
+		}
+	}
+`
+
+export const UPDATE_ORG_BANK = gql`
+	mutation updateOrganizationBankDetails($input: UpdateOrganizationBankInput!) {
+		updateOrganizationBankDetails(input: $input) {
+			country
+			bankName
+			accountNumber
+			accountName
+			bankCode
+			bankDetailsVerified
+		}
+	}
 `

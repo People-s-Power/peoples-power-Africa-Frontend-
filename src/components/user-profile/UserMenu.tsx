@@ -1,26 +1,40 @@
 import { UserAtom } from "atoms/UserAtom";
 import Cookies from "js-cookie";
 import Link from "next/link";
-import React, { Fragment } from "react";
+import React, { Fragment, useEffect } from "react";
 import { useRecoilValue } from "recoil";
 import styled from "styled-components";
 import { AccountTypeEnum } from "types/Applicant.types";
 import { TOKEN_NAME } from "utils/constants";
 import router from "next/router";
+import useActiveAccount from "hooks/useActiveAccount";
 
 /**
  * Profile-picture menu: opens right under the picture (Bootstrap/Popper keeps it on screen).
- * Header with the member's photo, name and email, then Settings, Wallet, staff tools and Log out.
+ * Header with the active account's picture, name and email, then Settings, Wallet, Switch account,
+ * staff tools and Log out. Follows the account switch: while an organisation is active the picture,
+ * name, Settings and Wallet are the organisation's (see hooks/useActiveAccount).
  */
 const UserMenu = (): JSX.Element => {
 	const user = useRecoilValue(UserAtom);
+	const { account, isOrg, myOrgs, loadMyOrgs, switchTo, reset } = useActiveAccount();
+	const userId = user?.id || (user as any)?._id;
+	const accountId = account?.id || account?._id || userId;
+	useEffect(() => {
+		if (userId && myOrgs === null) loadMyOrgs();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [userId]);
+	const others = [
+		...(isOrg && user ? [{ ...user, _id: userId, __personal: true }] : []),
+		...(myOrgs || []).filter((o: any) => (o?._id || o?.id) !== accountId),
+	];
 	const logout = async () => {
+		reset();
 		Cookies.remove(TOKEN_NAME);
 		Cookies.remove("user_id");
 		router.push(`/login?mode=login`);
 		localStorage.clear();
 	};
-	const userId = user?.id || (user as any)?._id;
 
 	return (
 		<Wrapper>
@@ -33,18 +47,24 @@ const UserMenu = (): JSX.Element => {
 					aria-expanded="false"
 					aria-label="Open account menu"
 				>
-					<img src={user?.image} alt="" className="pp-avatar" />
+					<img src={account?.image} alt="" className="pp-avatar" />
+					{isOrg && (
+						<span className="pp-org-dot" title="Using People Power as an organisation">
+							<i className="fas fa-building" aria-hidden="true"></i>
+						</span>
+					)}
 					<i className="fas fa-chevron-down pp-caret" aria-hidden="true"></i>
 				</button>
 				<ul className="dropdown-menu dropdown-menu-end pp-menu">
 					<li className="pp-head">
-						<img src={user?.image} alt="" />
+						<img src={account?.image} alt="" />
 						<div className="pp-who">
-							<div className="pp-name">{user?.name}</div>
-							<div className="pp-email">{user?.email}</div>
-							{userId && (
-								<Link href={`/user?page=${userId}`}>
-									<a className="pp-view">View my profile</a>
+							{isOrg && <div className="pp-badge">Organisation account</div>}
+							<div className="pp-name">{account?.name}</div>
+							<div className="pp-email">{isOrg ? account?.email || `Managed by ${user?.name || "you"}` : account?.email}</div>
+							{accountId && (
+								<Link href={isOrg ? `/org?page=${accountId}` : `/user?page=${accountId}`}>
+									<a className="pp-view">{isOrg ? "View organisation page" : "View my profile"}</a>
 								</Link>
 							)}
 						</div>
@@ -55,19 +75,34 @@ const UserMenu = (): JSX.Element => {
 								<span className="pp-ico"><i className="fas fa-cog"></i></span>
 								<span>
 									Settings
-									<small>Profile, social connect, security</small>
+									<small>{isOrg ? "Organisation profile, logo, social connect, team" : "Profile, social connect, security"}</small>
 								</span>
 							</a>
 						</Link>
-						<Link href={`/wallet?page=${userId}`}>
+						<Link href={`/wallet?page=${accountId}`}>
 							<a className="pp-item">
 								<span className="pp-ico"><i className="fas fa-wallet"></i></span>
 								<span>
 									Wallet
-									<small>Balance, donations and payouts</small>
+									<small>{isOrg ? "Organisation balance and payouts" : "Balance, donations and payouts"}</small>
 								</span>
 							</a>
 						</Link>
+						{others.length > 0 && (
+							<Fragment>
+								<hr className="pp-sep" />
+								<div className="pp-label">Switch account</div>
+								{others.map((o: any) => (
+									<a key={o._id || o.id} className="pp-item pp-switch" role="button" onClick={() => switchTo(o)}>
+										<img src={o.image || "/images/logo.svg"} alt="" />
+										<span>
+											{o.name}
+											<small>{o.__personal ? "Personal account" : "Organisation"}</small>
+										</span>
+									</a>
+								))}
+							</Fragment>
+						)}
 						{user?.accountType === AccountTypeEnum.Staff && (
 							<Fragment>
 								<a href="https://teams.peoplespow.com/" className="pp-item">
@@ -116,6 +151,51 @@ const Wrapper = styled.div`
 		border-radius: 50%;
 		object-fit: cover;
 		border: 3px solid #18C73E;
+	}
+	.pp-avatar-btn {
+		position: relative;
+	}
+	.pp-org-dot {
+		position: absolute;
+		left: 22px;
+		bottom: -2px;
+		width: 16px;
+		height: 16px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: #00401c;
+		color: #fff;
+		font-size: 8px;
+		border: 2px solid #fff;
+	}
+	.pp-badge {
+		display: inline-block;
+		margin-bottom: 3px;
+		padding: 1px 8px;
+		border-radius: 999px;
+		background: #f7a815;
+		color: #00401c;
+		font-size: 10px;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
+	.pp-label {
+		padding: 2px 10px 4px;
+		font-size: 11px;
+		font-weight: 700;
+		color: #6b7280;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+	}
+	.pp-switch img {
+		width: 34px;
+		height: 34px;
+		flex: none;
+		border-radius: 50%;
+		object-fit: cover;
+		border: 1px solid #e5e7eb;
 	}
 	.pp-caret {
 		font-size: 10px;
