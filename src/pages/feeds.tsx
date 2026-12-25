@@ -37,7 +37,6 @@ import { Dropdown, Loader, Popover, Whisper } from "rsuite"
 import NotificationCard from "components/NotificationCard"
 import Reveal from "components/motion/Reveal"
 import FollowButton from "components/motion/FollowButton"
-import { loadFeedOrgs, loadOrgFeed } from "utils/orgFeed"
 import { hasCountry, PROFILE_EDIT_PATH } from "utils/country"
 
 const HomePage = () => {
@@ -66,42 +65,36 @@ const HomePage = () => {
 	const [active, setActive] = useState<any>(null)
 	const [toggle, setToggle] = useState(true)
 	const [hashtag, setHashtag] = useState("")
-	// Feed dropdown: NGO / law organisations on the platform, and the one whose feed is being shown (null = my feed).
-	const [feedOrgs, setFeedOrgs] = useState<any[]>([])
-	const [orgFeed, setOrgFeedState] = useState<any>(null)
-	// Ref copy so an in-flight load of my feed can't overwrite an organisation feed the user just opened.
-	const orgFeedRef = React.useRef<any>(null)
-	const setOrgFeed = (o: any) => {
-		orgFeedRef.current = o
-		setOrgFeedState(o)
-	}
-	useEffect(() => {
-		loadFeedOrgs()
-			.then(setFeedOrgs)
-			.catch(() => setFeedOrgs([]))
-	}, [])
-	const showOrgFeed = async (id: string) => {
-		const org = feedOrgs.find((o: any) => o._id === id)
-		if (!org) return
-		setOrgFeed(org)
-		setLoading(true)
-		setAll([])
-		try {
-			const items = await loadOrgFeed(id)
-			if (orgFeedRef.current?._id === id) setAll(items)
-		} finally {
-			setLoading(false)
-		}
+	// Organisation dropdowns (triangle next to Start Petition, and the profile-card caret) list only
+	// the organisations this member created. Picking one switches the feed to that organisation's
+	// timeline (the profile card shows it too); "My timeline" switches back.
+	const uid = String(author?.id || author?.userId || author?._id || "")
+	const myOrgs = React.useMemo(() => {
+		const seen = new Set<string>()
+		return (orgs || []).filter((o: any) => {
+			const id = String(o?._id || o?.id || "")
+			const by = String(o?.author?._id || o?.author || "")
+			if (!id || !uid || by !== uid || seen.has(id)) return false
+			seen.add(id)
+			return true
+		})
+	}, [orgs, uid])
+	const activeId = String(active?._id || active?.id || "")
+	const onOrgTimeline = Boolean(activeId && uid && activeId !== uid)
+	// Latest account picked, so a slower load for the previous account can't overwrite the feed.
+	const activeIdRef = React.useRef("")
+	activeIdRef.current = activeId
+	const switchTo = (who: any) => {
+		if (!who) return
+		setActive(who)
 		if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
 	}
+	const showOrgFeed = (id: string) => switchTo(myOrgs.find((o: any) => String(o?._id || o?.id) === String(id)))
 	// Feeds only show members/organisations from the viewer's registered country plus people they
 	// follow, so a member without a country only sees the people they follow: ask them to set it.
 	const actingAsSelf = !active || (active?._id || active?.id) === (author?._id || author?.id)
 	const needsCountry = !!(author?._id || author?.id) && actingAsSelf && !hasCountry((author as any)?.country)
-	const backToMyFeed = () => {
-		setOrgFeed(null)
-		getData(hashtag)
-	}
+	const backToMyFeed = () => switchTo(author)
 	// console.log(author)
 
 	useEffect(() => {
@@ -169,6 +162,7 @@ const HomePage = () => {
 
 	async function getData(hstag = "") {
 		if (!(active?._id || active?.id)) return // wait until we know who is signed in
+		const forId = String(active?._id || active?.id)
 		try {
 			setLoading(true)
 			setAll([])
@@ -253,7 +247,7 @@ const HomePage = () => {
 				})
 			}
 			console.log(newArray)
-			if (orgFeedRef.current) return // an organisation feed is open; keep it
+			if (activeIdRef.current !== forId) return // another account was picked meanwhile
 			setAll(newArray)
 			setLoading(false)
 		} catch (err) {
@@ -264,7 +258,6 @@ const HomePage = () => {
 	}
 
 	const filterItemsByInterest = (selectedHashtag: string) => {
-		setOrgFeed(null)
 		setHashtag(selectedHashtag)
 	}
 
@@ -302,20 +295,17 @@ const HomePage = () => {
 		<Popover>
 			<div
 				onClick={() => {
-					setActive(author)
-					// getData()
+					switchTo(author)
 				}}
 				className="flex m-1 cursor-pointer"
 			>
 				<img src={author?.image} className="w-10 h-10 rounded-full mr-4" alt="" />
 				<div className="text-sm my-auto">{author?.name}</div>
 			</div>
-			{orgs !== null
-				? orgs?.map((org: any, index: number) => (
+			{myOrgs.map((org: any, index: number) => (
 					<div
 						onClick={() => {
-							setActive(org)
-							// getData()
+							switchTo(org)
 						}}
 						key={index}
 						className="flex m-1 cursor-pointer"
@@ -323,8 +313,14 @@ const HomePage = () => {
 						<img src={org?.image} className="w-8 h-8 rounded-full mr-4" alt="" />
 						<div className="text-sm my-auto">{org?.name}</div>
 					</div>
-				))
-				: null}
+				))}
+			<div className="my-1 border-t border-gray-200" />
+			<Link href="/org/create">
+				<a className="flex items-center m-1 py-1 text-sm font-semibold text-warning no-underline cursor-pointer">
+					<span className="flex w-8 h-8 mr-4 items-center justify-center rounded-full border border-current text-lg leading-none">+</span>
+					Create Organisation
+				</a>
+			</Link>
 		</Popover>
 	)
 
@@ -468,8 +464,11 @@ const HomePage = () => {
 
 				<section className="w-full lg:w-[50%] mx-auto">
 					<PostActionCard
-						orgs={feedOrgs}
+						orgs={myOrgs}
 						onOrgClick={showOrgFeed}
+						me={author ? { name: author?.name, image: author?.image } : null}
+						onMeClick={backToMyFeed}
+						activeOrgId={onOrgTimeline ? activeId : ""}
 						authorImage={active?.image}
 						handelOpenFindExpart={handelOpenFindExpart}
 						handelClick={handelClick}
@@ -482,35 +481,35 @@ const HomePage = () => {
 						goLiveAuthorName={active?.name}
 					/>
 					{needsCountry && (
-						<div role="status" className="pp-fade-in mx-2 mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+						<div role="status" className="pp-fade-in mx-2 mt-3 rounded-lg border border-[#8FE3A2] bg-[#EBFFEB] p-3 text-sm text-[#00401c]">
 							<p className="m-0 font-semibold">Add your country to see posts from your country</p>
 							<p className="m-0 mt-1">
 								Your feed shows posts from people in your country and from people you follow. Your profile has no country yet, so
 								you only see people you follow.{" "}
 								<Link href={PROFILE_EDIT_PATH}>
-									<a className="font-semibold underline text-amber-900">Set your country in your profile</a>
+									<a className="font-semibold underline text-[#00401c]">Set your country in your profile</a>
 								</Link>
 							</p>
 						</div>
 					)}
-					{orgFeed && (
+					{onOrgTimeline && (
 						<div className="pp-fade-in flex items-center gap-3 mx-2 mt-3 rounded-lg border border-gray-200 bg-white p-3">
-							{typeof orgFeed.image === "string" && /^https?:\/\//.test(orgFeed.image) ? (
-								<img src={orgFeed.image} className="w-10 h-10 rounded-full object-cover shrink-0" alt="" />
+							{typeof active?.image === "string" && /^https?:\/\//.test(active.image) ? (
+								<img src={active.image} className="w-10 h-10 rounded-full object-cover shrink-0" alt="" />
 							) : (
 								<img src="/images/logo.svg" className="w-10 h-10 opacity-30 shrink-0" alt="" />
 							)}
 							<div className="min-w-0 flex-1">
-								<p className="m-0 text-xs text-gray-500">Showing the feed of</p>
-								<p className="m-0 text-[15px] font-bold truncate">{orgFeed.name}</p>
+								<p className="m-0 text-xs text-gray-500">You&apos;re on the timeline of</p>
+								<p className="m-0 text-[15px] font-bold truncate">{active?.name}</p>
 							</div>
 							<button type="button" onClick={backToMyFeed} className="pp-press shrink-0 rounded-full border border-gray-300 px-3 py-2 text-sm font-semibold sm:min-h-[44px]">
-								My feed
+								My timeline
 							</button>
 						</div>
 					)}
-					{orgFeed && !loading && all.length === 0 && (
-						<p className="mx-2 mt-4 text-center text-sm text-gray-500">{orgFeed.name} hasn&apos;t posted anything yet.</p>
+					{onOrgTimeline && !loading && all.length === 0 && (
+						<p className="mx-2 mt-4 text-center text-sm text-gray-500">Nothing on {active?.name}&apos;s timeline yet.</p>
 					)}
 					<div className="sm:px-2">
 						<LiveNowStrip live={liveList.live} />

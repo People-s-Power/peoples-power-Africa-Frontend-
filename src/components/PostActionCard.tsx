@@ -18,10 +18,28 @@ const PostActionCardProp = {
 	// Organisations this user created; shown in the dropdown next to the avatar (feed only).
 	orgs: PropTypes.array,
 	onOrgClick: PropTypes.func,
+	me: PropTypes.object,
+	onMeClick: PropTypes.func,
+	activeOrgId: PropTypes.string,
 }
 
-/** Triangle dropdown between the avatar and Start Petition: the user's organisations, then Create Organisation. */
-function OrgMenu({ orgs, onOrgClick }: { orgs: any[]; onOrgClick?: (id: string) => void }): JSX.Element {
+/**
+ * Triangle dropdown between the avatar and Start Petition: my timeline, the organisations I created
+ * (picking one switches to its timeline), then Create Organisation.
+ */
+function OrgMenu({
+	orgs,
+	onOrgClick,
+	me,
+	onMeClick,
+	activeOrgId,
+}: {
+	orgs: any[]
+	onOrgClick?: (id: string) => void
+	me?: { name?: string; image?: string } | null
+	onMeClick?: () => void
+	activeOrgId?: string
+}): JSX.Element {
 	const [open, setOpen] = React.useState(false)
 	const ref = React.useRef<HTMLDivElement>(null)
 	React.useEffect(() => {
@@ -56,8 +74,30 @@ function OrgMenu({ orgs, onOrgClick }: { orgs: any[]; onOrgClick?: (id: string) 
 			</button>
 			{open && (
 				<div role="menu" className="pp-fade-in absolute left-0 top-full mt-1 z-[60] w-64 max-h-80 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-					<p className="px-3 pt-2 pb-1 m-0 text-xs font-semibold uppercase text-gray-500">Organisations (NGO &amp; Law)</p>
-					{(orgs || []).length === 0 && <p className="px-3 py-2 m-0 text-sm text-gray-500">No organisations yet.</p>}
+					{me && (
+						<button
+							type="button"
+							role="menuitem"
+							onClick={() => {
+								setOpen(false)
+								onMeClick && onMeClick()
+							}}
+							className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50 min-h-[44px] ${!activeOrgId ? "font-semibold" : ""}`}
+						>
+							{validImg(me.image) ? (
+								<img src={me.image} className="w-8 h-8 rounded-full object-cover shrink-0" alt="" />
+							) : (
+								<img src="/images/logo.svg" className="w-8 h-8 opacity-30 shrink-0" alt="" />
+							)}
+							<span className="min-w-0 flex-1">
+								<span className="block truncate">{me.name || "Me"}</span>
+								<span className="block text-xs font-normal text-gray-500">My timeline</span>
+							</span>
+							{!activeOrgId && <span className="text-warning" aria-label="current">✓</span>}
+						</button>
+					)}
+					<p className="px-3 pt-2 pb-1 m-0 text-xs font-semibold uppercase text-gray-500">My organisations</p>
+					{(orgs || []).length === 0 && <p className="px-3 py-2 m-0 text-sm text-gray-500">You haven&apos;t created an organisation yet.</p>}
 					{(orgs || []).map((org: any, i: number) => (
 						<button
 							key={org?._id || org?.id || i}
@@ -74,7 +114,8 @@ function OrgMenu({ orgs, onOrgClick }: { orgs: any[]; onOrgClick?: (id: string) 
 							) : (
 								<img src="/images/logo.svg" className="w-8 h-8 opacity-30 shrink-0" alt="" />
 							)}
-							<span className="truncate">{org?.name}</span>
+							<span className={`truncate flex-1 ${activeOrgId && activeOrgId === String(org?._id || org?.id) ? "font-semibold" : ""}`}>{org?.name}</span>
+							{activeOrgId && activeOrgId === String(org?._id || org?.id) && <span className="text-warning" aria-label="current">✓</span>}
 						</button>
 					))}
 					<div className="my-1 border-t border-gray-200" />
@@ -101,6 +142,9 @@ export default function PostActionCard({
 	goLiveAuthorName,
 	orgs,
 	onOrgClick,
+	me,
+	onMeClick,
+	activeOrgId,
 }: InferProps<typeof PostActionCardProp>): JSX.Element {
 	const goLive = useGoLive()
 	return (
@@ -116,7 +160,7 @@ export default function PostActionCard({
 			</div>}
 			<div className="flex items-center justify-center gap-2 px-4 pt-2 sm:!justify-start sm:!px-3">
 				<img src={authorImage ? authorImage : ""} className="w-14 h-14 rounded-full shrink-0 object-cover sm:w-10 sm:h-10" alt="" />
-				{orgs && <OrgMenu orgs={orgs as any[]} onOrgClick={onOrgClick as any} />}
+				{orgs && <OrgMenu orgs={orgs as any[]} onOrgClick={onOrgClick as any} me={me as any} onMeClick={onMeClick as any} activeOrgId={(activeOrgId as any) || ""} />}
 				<div
 					role="button"
 					tabIndex={0}
