@@ -15,6 +15,77 @@ const PostActionCardProp = {
 	// When set, shows the Go Live button (record an event and post it as this account).
 	goLiveAuthorId: PropTypes.string,
 	goLiveAuthorName: PropTypes.string,
+	// Organisations this user created; shown in the dropdown next to the avatar (feed only).
+	orgs: PropTypes.array,
+	onOrgClick: PropTypes.func,
+}
+
+/** Triangle dropdown between the avatar and Start Petition: the user's organisations, then Create Organisation. */
+function OrgMenu({ orgs, onOrgClick }: { orgs: any[]; onOrgClick?: (id: string) => void }): JSX.Element {
+	const [open, setOpen] = React.useState(false)
+	const ref = React.useRef<HTMLDivElement>(null)
+	React.useEffect(() => {
+		if (!open) return
+		const onDoc = (e: MouseEvent | TouchEvent) => {
+			if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+		}
+		const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+		document.addEventListener("mousedown", onDoc)
+		document.addEventListener("touchstart", onDoc)
+		document.addEventListener("keydown", onKey)
+		return () => {
+			document.removeEventListener("mousedown", onDoc)
+			document.removeEventListener("touchstart", onDoc)
+			document.removeEventListener("keydown", onKey)
+		}
+	}, [open])
+	const validImg = (s: any) => typeof s === "string" && /^https?:\/\//.test(s)
+	return (
+		<div ref={ref} className="relative shrink-0">
+			<button
+				type="button"
+				aria-label="Your organisations"
+				aria-haspopup="menu"
+				aria-expanded={open}
+				onClick={() => setOpen((o) => !o)}
+				className="pp-press flex items-center justify-center w-9 h-9 rounded-full hover:bg-gray-100 sm:w-11 sm:h-11"
+			>
+				<svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true" className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
+					<path d="M1 1h12L7 9z" fill="currentColor" />
+				</svg>
+			</button>
+			{open && (
+				<div role="menu" className="pp-fade-in absolute left-0 top-full mt-1 z-[60] w-64 max-h-80 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+					<p className="px-3 pt-2 pb-1 m-0 text-xs font-semibold uppercase text-gray-500">Your organisations</p>
+					{(orgs || []).length === 0 && <p className="px-3 py-2 m-0 text-sm text-gray-500">You haven't created an organisation yet.</p>}
+					{(orgs || []).map((org: any, i: number) => (
+						<button
+							key={org?._id || org?.id || i}
+							type="button"
+							role="menuitem"
+							onClick={() => {
+								setOpen(false)
+								onOrgClick && onOrgClick(org?._id || org?.id)
+							}}
+							className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50 min-h-[44px]"
+						>
+							{validImg(org?.image) ? (
+								<img src={org.image} className="w-8 h-8 rounded-full object-cover shrink-0" alt="" />
+							) : (
+								<img src="/images/logo.svg" className="w-8 h-8 opacity-30 shrink-0" alt="" />
+							)}
+							<span className="truncate">{org?.name}</span>
+						</button>
+					))}
+					<div className="my-1 border-t border-gray-200" />
+					<a href="/org/create" role="menuitem" className="flex items-center gap-3 px-3 py-2 text-sm font-semibold text-warning no-underline hover:bg-gray-50 min-h-[44px]">
+						<span className="flex w-8 h-8 items-center justify-center rounded-full border border-current text-lg leading-none">+</span>
+						Create Organisation
+					</a>
+				</div>
+			)}
+		</div>
+	)
 }
 
 export default function PostActionCard({
@@ -28,6 +99,8 @@ export default function PostActionCard({
 	hashtag,
 	goLiveAuthorId,
 	goLiveAuthorName,
+	orgs,
+	onOrgClick,
 }: InferProps<typeof PostActionCardProp>): JSX.Element {
 	const goLive = useGoLive()
 	return (
@@ -41,8 +114,9 @@ export default function PostActionCard({
 					<button className="pp-press text-white bg-warning p-3 py-2 rounded sm:min-h-[44px]">+ Follow</button>
 				</div>
 			</div>}
-			<div className="flex items-center gap-3 px-4 pt-2 sm:!px-3">
+			<div className="flex items-center gap-2 px-4 pt-2 sm:!px-3">
 				<img src={authorImage ? authorImage : ""} className="w-12 h-12 rounded-full shrink-0 object-cover sm:w-10 sm:h-10" alt="" />
+				{orgs && <OrgMenu orgs={orgs as any[]} onOrgClick={onOrgClick as any} />}
 				<button
 					type="button"
 					onClick={() => handelPetition()}
