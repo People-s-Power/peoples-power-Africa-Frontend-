@@ -352,7 +352,7 @@ const Wrapper = styled.div`
 	.orange {
 		width: 100%;
 		.btn {
-			border: 3px solid orange;
+			border: 3px solid #18C73E;
 		}
 	}
 `

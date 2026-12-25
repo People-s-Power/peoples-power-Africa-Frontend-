@@ -22,8 +22,8 @@ export const LegalLayout = ({ title, description, path, draftNote, children }: L
 			<SiteNav />
 			<main id="main" className="mx-auto max-w-3xl px-4 py-12">
 				{LEGAL_DRAFT ? (
-					<div role="note" className="mb-8 flex items-start gap-3 rounded-lg border border-[#F4A300] bg-[#FFF8E6] p-4 text-base text-gray-900">
-						<AlertTriangle className="mt-0.5 shrink-0 text-[#a86f00]" size={20} aria-hidden="true" />
+					<div role="note" className="mb-8 flex items-start gap-3 rounded-lg border border-[#18C73E] bg-[#EBFFEB] p-4 text-base text-gray-900">
+						<AlertTriangle className="mt-0.5 shrink-0 text-[#0B6E4F]" size={20} aria-hidden="true" />
 						<div>
 							<p className="m-0 font-bold">Draft – under legal review</p>
 							{draftNote ? <p className="mb-0 mt-1 text-sm text-gray-700">{draftNote}</p> : null}

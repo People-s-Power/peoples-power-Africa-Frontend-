@@ -314,7 +314,7 @@ const Box = styled.div`
 			transform: translateX(20px);
 		}
 		input:focus-visible + .knob {
-			outline: 2px solid #f7a815;
+			outline: 2px solid #18C73E;
 			outline-offset: 2px;
 		}
 		input:disabled {
@@ -333,7 +333,7 @@ const Box = styled.div`
 		place-items: center;
 		border-radius: 10px;
 		background: #fff6e5;
-		color: #c98200;
+		color: #0B6E4F;
 	}
 	.sw-text {
 		flex: 1;
@@ -351,7 +351,7 @@ const Box = styled.div`
 	.hint {
 		margin: 6px 0 0;
 		font-size: 12px;
-		color: #b45309;
+		color: #b91c1c;
 	}
 	.plat-list {
 		list-style: none;
@@ -402,7 +402,7 @@ const Box = styled.div`
 			font-weight: 600;
 		}
 		.paused {
-			color: #b45309;
+			color: #b91c1c;
 			font-weight: 600;
 		}
 		.err {

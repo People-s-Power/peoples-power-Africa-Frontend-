@@ -115,7 +115,7 @@ const Wrapper = styled.div`
 		height: 2.1rem;
 		border-radius: 50%;
 		object-fit: cover;
-		border: 3px solid #f7a815;
+		border: 3px solid #18C73E;
 	}
 	.pp-caret {
 		font-size: 10px;
@@ -149,7 +149,7 @@ const Wrapper = styled.div`
 			flex: none;
 			border-radius: 50%;
 			object-fit: cover;
-			border: 2px solid #f7a815;
+			border: 2px solid #18C73E;
 			background: #fff;
 		}
 	}
@@ -178,7 +178,7 @@ const Wrapper = styled.div`
 		margin-top: 4px;
 		font-size: 12px;
 		font-weight: 600;
-		color: #f7a815;
+		color: #18C73E;
 		text-decoration: none;
 	}
 	.pp-body {

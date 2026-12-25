@@ -124,8 +124,8 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 					<div className="p-2 sm:!px-0">
 						<ImageCarousel image={post.asset} />
 						{isMine && post.isPetition !== true ? (
-							<div className="mt-2 flex gap-2 rounded-md border border-warning bg-yellow-50 p-3 text-sm text-gray-800" role="note">
-								<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#F7A607" className="shrink-0 mt-0.5" viewBox="0 0 16 16" aria-hidden="true">
+							<div className="mt-2 flex gap-2 rounded-md border border-warning bg-[#EBFFEB] p-3 text-sm text-gray-800" role="note">
+								<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#18C73E" className="shrink-0 mt-0.5" viewBox="0 0 16 16" aria-hidden="true">
 									<path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zM8 1.918l-.797.161A4.002 4.002 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4.002 4.002 0 0 0-3.203-3.92L8 1.917z" />
 								</svg>
 								<div>

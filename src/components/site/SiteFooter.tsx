@@ -26,7 +26,7 @@ const SiteFooter = (): JSX.Element => {
 						{footerLinks.map((l) => (
 							<li key={l.href}>
 								<Link href={l.href}>
-									<a className="text-base text-white/90 no-underline hover:text-[#F4A300] hover:underline">{l.label}</a>
+									<a className="text-base text-white/90 no-underline hover:text-[#18C73E] hover:underline">{l.label}</a>
 								</Link>
 							</li>
 						))}

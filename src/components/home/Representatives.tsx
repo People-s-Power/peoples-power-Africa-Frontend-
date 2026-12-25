@@ -105,7 +105,7 @@ const Wrapper = styled.div`
 						align-items: center;
 						transition-duration: 0.5s;
 						&:hover {
-							background: #f5a60e;
+							background: #18C73E;
 							color: #ffffff;
 						}
 					}
