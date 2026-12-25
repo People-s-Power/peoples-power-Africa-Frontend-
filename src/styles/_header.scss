@@ -71,3 +71,57 @@ a {
     text-decoration: none !important;
   }
 }
+
+// Phone top bar: Messages, Notifications, profile picture and menu (only shown below 768px)
+@media screen and (max-width: 767px) {
+  header .pp-top-icons {
+    flex-shrink: 0;
+    .notify-bell {
+      padding: 6px 6px 0 !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      height: 40px;
+      > div.absolute {
+        top: 2px !important;
+        right: 0 !important;
+      }
+    }
+    .notify-bell img {
+      width: 1.8rem !important;
+      height: 1.8rem !important;
+    }
+    .pp-avatar {
+      width: 1.9rem;
+      height: 1.9rem;
+    }
+    .menu.btn {
+      padding: 4px 2px 4px 6px;
+      margin: 0;
+      .bars {
+        width: 24px !important;
+      }
+    }
+  }
+  header .navbar-brand.min {
+    min-width: 0;
+    > a {
+      min-width: 0;
+      img {
+        max-width: 2.6rem;
+      }
+      h5 {
+        font-size: 1.05rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+}
+@media screen and (max-width: 374px) {
+  header .pp-top-icons .pp-caret {
+    display: none;
+  }
+}

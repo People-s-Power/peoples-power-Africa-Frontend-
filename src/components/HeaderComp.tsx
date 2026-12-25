@@ -12,7 +12,6 @@ import Cookies from "js-cookie"
 import { socket } from "pages/_app"
 import { TOKEN_NAME } from "utils/constants"
 import cookie from "js-cookie"
-import Select from "react-select"
 import axios from "axios";
 import update from "pages/org/update";
 
@@ -22,8 +21,6 @@ const Header = (): JSX.Element => {
 	const [menu, setMenu] = useState(false);
 	const [count, setCount] = useState(0);
 	const [messageCount, setMessageCount] = useState(0)
-	const [countries, setCountries] = useState([])
-	const [country, setCountry] = useState("")
 
 	// const socket = io(SERVER_URL, {
 	// 	query: {
@@ -32,28 +29,6 @@ const Header = (): JSX.Element => {
 	// })
 
 	const token = cookie.get(TOKEN_NAME)
-
-	useEffect(() => {
-		// Get countries
-		axios
-			.get(window.location.origin + "/api/getCountries")
-			.then((res) => {
-				const calculated = res.data.map((country: any) => ({ label: country, value: country }))
-				setCountries(calculated)
-			})
-			.catch((err) => console.log(err))
-	}, [])
-
-	const updateCountry = async (value) => {
-		try {
-			const { data } = await axios.put("/user/update", { country: value })
-			console.log(data)
-			getUser()
-			window.location.reload()
-		} catch (error) {
-			console.log(error)
-		}
-	}
 
 	const getUser = () => {
 		axios
@@ -64,7 +39,6 @@ const Header = (): JSX.Element => {
 			})
 	}
 
-	const isLargeNumber = (element) => element.value === user?.country;
 
 
 	// useEffect(() => {
@@ -155,7 +129,7 @@ const Header = (): JSX.Element => {
 						</a>
 						{/* </Link> */}
 
-						<div className="flex d-md-none">
+						<div className="flex d-md-none items-center pp-top-icons" style={{ gap: "0.35rem" }}>
 							{
 								user &&
 								<Link href={'/messages'}>
@@ -168,6 +142,33 @@ const Header = (): JSX.Element => {
 									</div>
 								</Link>
 							}
+							{user && (
+								/* Notifications and profile picture next to Messages (phone top bar) */
+								<>
+									<Link href="/notifications">
+														<div
+															className='notify-bell pt-3 group cursor-pointer relative'
+				
+														>
+															{/* <img src="/images/ci_notification-outline-dot.svg" alt="" /> */}
+															{count > 0 && (
+																<div className="text-white text-[8px] absolute text-center px-1 bg-red-500 h-[15px] font-semibold top-3 right-2 rounded-full">{count > 100 ? "99+" : count}</div>
+															)}
+															<svg
+																width="19"
+																height="25"
+																xmlns="http://www.w3.org/2000/svg"
+																viewBox="0 0 448 512"
+															>
+																<path d="M256 32V51.2C329 66.03 384 130.6 384 208V226.8C384 273.9 401.3 319.2 432.5 354.4L439.9 362.7C448.3 372.2 450.4 385.6 445.2 397.1C440 408.6 428.6 416 416 416H32C19.4 416 7.971 408.6 2.809 397.1C-2.353 385.6-.2883 372.2 8.084 362.7L15.5 354.4C46.74 319.2 64 273.9 64 226.8V208C64 130.6 118.1 66.03 192 51.2V32C192 14.33 206.3 0 224 0C241.7 0 256 14.33 256 32H256zM224 512C207 512 190.7 505.3 178.7 493.3C166.7 481.3 160 464.1 160 448H288C288 464.1 281.3 481.3 269.3 493.3C257.3 505.3 240.1 512 224 512z" /></svg>
+				
+														</div>
+													</Link>
+									<div className="pp-top-avatar my-auto">
+										<UserMenu />
+									</div>
+								</>
+							)}
 							<menu
 								className="menu btn d-flex d-md-none flex-column"
 								onClick={() => setMenu(!menu)}
@@ -291,9 +292,6 @@ const Header = (): JSX.Element => {
 									</Link>
 									{/* <div className='p-1'></div> */}
 
-									<div className="mr-6 my-auto">
-										{countries.length !== 0 && user !== undefined ? <Select defaultValue={countries[countries?.findIndex(isLargeNumber)]} options={countries} onChange={(e: any) => { setCountry(e?.value), updateCountry(e?.value) }} /> : null}
-									</div>
 									<UserMenu />
 								</div>
 							)}
@@ -318,9 +316,6 @@ const Header = (): JSX.Element => {
 							</Link>
 						</div>
 					))}
-					<div className="mr-6 my-auto">
-						{countries.length !== 0 && user !== undefined ? <Select defaultValue={countries[countries?.findIndex(isLargeNumber)]} options={countries} onChange={(e: any) => { setCountry(e?.value), updateCountry(e?.value) }} /> : null}
-					</div>
 					{user?.country === "Nigeria" && <li>
 						<div
 							// href={"/org/create"}
@@ -360,43 +355,7 @@ const Header = (): JSX.Element => {
 								Join
 							</button>
 						</Link>
-					) : (
-						<div className="flex justify-between">
-							<UserMenu />
-							<Link href="/notifications">
-								<div
-									className='notify-bell pt-3 group cursor-pointer relative'
-
-								>
-									{/* <img src="/images/ci_notification-outline-dot.svg" alt="" /> */}
-									{count > 0 && (
-										<div className="text-white text-[8px] absolute text-center px-1 bg-red-500 h-[15px] font-semibold top-3 right-2 rounded-full">{count > 100 ? "99+" : count}</div>
-									)}
-									<svg
-										width="19"
-										height="25"
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 448 512"
-									>
-										<path d="M256 32V51.2C329 66.03 384 130.6 384 208V226.8C384 273.9 401.3 319.2 432.5 354.4L439.9 362.7C448.3 372.2 450.4 385.6 445.2 397.1C440 408.6 428.6 416 416 416H32C19.4 416 7.971 408.6 2.809 397.1C-2.353 385.6-.2883 372.2 8.084 362.7L15.5 354.4C46.74 319.2 64 273.9 64 226.8V208C64 130.6 118.1 66.03 192 51.2V32C192 14.33 206.3 0 224 0C241.7 0 256 14.33 256 32H256zM224 512C207 512 190.7 505.3 178.7 493.3C166.7 481.3 160 464.1 160 448H288C288 464.1 281.3 481.3 269.3 493.3C257.3 505.3 240.1 512 224 512z" /></svg>
-								</div>
-							</Link>
-
-							{/* <Link href="/messages">
-								<div
-									className='notify-bell pt-3 group cursor-pointer relative'
-
-								>
-									{messageCount > 0 && (
-										<div className="text-white text-[8px] absolute text-center px-1 bg-red-500 h-[15px] font-semibold top-3 right-2 rounded-full">{messageCount > 100 ? "99+" : messageCount}</div>
-									)}
-									<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" fill="currentColor" className="bi bi-chat-dots-fill" viewBox="0 0 16 16">
-										<path d="M16 8c0 3.866-3.582 7-8 7a9.06 9.06 0 0 1-2.347-.306c-.584.296-1.925.864-4.181 1.234-.2.032-.352-.176-.273-.362.354-.836.674-1.95.77-2.966C.744 11.37 0 9.76 0 8c0-3.866 3.582-7 8-7s8 3.134 8 7zM5 8a1 1 0 1 0-2 0 1 1 0 0 0 2 0zm4 0a1 1 0 1 0-2 0 1 1 0 0 0 2 0zm3 1a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" />
-									</svg>
-								</div>
-							</Link> */}
-						</div>
-					)}
+					) : null}
 				</menu>
 			)}
 		</header>
