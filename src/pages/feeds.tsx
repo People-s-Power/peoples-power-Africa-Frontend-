@@ -37,6 +37,7 @@ import { Dropdown, Loader, Popover, Whisper } from "rsuite"
 import NotificationCard from "components/NotificationCard"
 import Reveal from "components/motion/Reveal"
 import FollowButton from "components/motion/FollowButton"
+import { loadFeedOrgs, loadOrgFeed } from "utils/orgFeed"
 
 const HomePage = () => {
 	const author = useRecoilValue(UserAtom)
@@ -64,6 +65,38 @@ const HomePage = () => {
 	const [active, setActive] = useState<any>(null)
 	const [toggle, setToggle] = useState(true)
 	const [hashtag, setHashtag] = useState("")
+	// Feed dropdown: NGO / law organisations on the platform, and the one whose feed is being shown (null = my feed).
+	const [feedOrgs, setFeedOrgs] = useState<any[]>([])
+	const [orgFeed, setOrgFeedState] = useState<any>(null)
+	// Ref copy so an in-flight load of my feed can't overwrite an organisation feed the user just opened.
+	const orgFeedRef = React.useRef<any>(null)
+	const setOrgFeed = (o: any) => {
+		orgFeedRef.current = o
+		setOrgFeedState(o)
+	}
+	useEffect(() => {
+		loadFeedOrgs()
+			.then(setFeedOrgs)
+			.catch(() => setFeedOrgs([]))
+	}, [])
+	const showOrgFeed = async (id: string) => {
+		const org = feedOrgs.find((o: any) => o._id === id)
+		if (!org) return
+		setOrgFeed(org)
+		setLoading(true)
+		setAll([])
+		try {
+			const items = await loadOrgFeed(id)
+			if (orgFeedRef.current?._id === id) setAll(items)
+		} finally {
+			setLoading(false)
+		}
+		if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
+	}
+	const backToMyFeed = () => {
+		setOrgFeed(null)
+		getData(hashtag)
+	}
 	// console.log(author)
 
 	useEffect(() => {
@@ -215,6 +248,7 @@ const HomePage = () => {
 				})
 			}
 			console.log(newArray)
+			if (orgFeedRef.current) return // an organisation feed is open; keep it
 			setAll(newArray)
 			setLoading(false)
 		} catch (err) {
@@ -225,6 +259,7 @@ const HomePage = () => {
 	}
 
 	const filterItemsByInterest = (selectedHashtag: string) => {
+		setOrgFeed(null)
 		setHashtag(selectedHashtag)
 	}
 
@@ -428,8 +463,8 @@ const HomePage = () => {
 
 				<section className="w-full lg:w-[50%] mx-auto">
 					<PostActionCard
-						orgs={orgs}
-						onOrgClick={singleOrg}
+						orgs={feedOrgs}
+						onOrgClick={showOrgFeed}
 						authorImage={active?.image}
 						handelOpenFindExpart={handelOpenFindExpart}
 						handelClick={handelClick}
@@ -441,6 +476,25 @@ const HomePage = () => {
 						goLiveAuthorId={active?._id || active?.id}
 						goLiveAuthorName={active?.name}
 					/>
+					{orgFeed && (
+						<div className="pp-fade-in flex items-center gap-3 mx-2 mt-3 rounded-lg border border-gray-200 bg-white p-3">
+							{typeof orgFeed.image === "string" && /^https?:\/\//.test(orgFeed.image) ? (
+								<img src={orgFeed.image} className="w-10 h-10 rounded-full object-cover shrink-0" alt="" />
+							) : (
+								<img src="/images/logo.svg" className="w-10 h-10 opacity-30 shrink-0" alt="" />
+							)}
+							<div className="min-w-0 flex-1">
+								<p className="m-0 text-xs text-gray-500">Showing the feed of</p>
+								<p className="m-0 text-[15px] font-bold truncate">{orgFeed.name}</p>
+							</div>
+							<button type="button" onClick={backToMyFeed} className="pp-press shrink-0 rounded-full border border-gray-300 px-3 py-2 text-sm font-semibold sm:min-h-[44px]">
+								My feed
+							</button>
+						</div>
+					)}
+					{orgFeed && !loading && all.length === 0 && (
+						<p className="mx-2 mt-4 text-center text-sm text-gray-500">{orgFeed.name} hasn&apos;t posted anything yet.</p>
+					)}
 					<div className="sm:px-2">
 						<LiveNowStrip live={liveList.live} />
 					</div>
