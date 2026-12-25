@@ -42,7 +42,7 @@ const SiteNav = (): JSX.Element => {
 						</Link>
 					)}
 					<Link href={fileHref}>
-						<a className="rounded-full bg-[#F4A300] px-5 py-2 text-base font-bold text-gray-900 no-underline shadow-sm hover:bg-[#dc9300] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#F4A300]/40">
+						<a className="rounded-full bg-[#18C73E] px-5 py-2 text-base font-bold text-gray-900 no-underline shadow-sm hover:bg-[#12A833] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#18C73E]/40">
 							File a Complaint
 						</a>
 					</Link>
@@ -79,7 +79,7 @@ const SiteNav = (): JSX.Element => {
 						</li>
 						<li className="pt-2">
 							<Link href={fileHref}>
-								<a className="block rounded-full bg-[#F4A300] px-5 py-3 text-center text-lg font-bold text-gray-900 no-underline">
+								<a className="block rounded-full bg-[#18C73E] px-5 py-3 text-center text-lg font-bold text-gray-900 no-underline">
 									File a Complaint
 								</a>
 							</Link>

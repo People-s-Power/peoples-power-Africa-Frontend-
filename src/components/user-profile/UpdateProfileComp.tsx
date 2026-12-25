@@ -211,7 +211,7 @@ const UpdateProfileComp = (): JSX.Element => {
 				<div className="flex flex-wrap gap-2">
 					{INTERESTS.map((interest) => (
 						<label key={interest} className="inline-flex items-center gap-2 px-3 py-1.5 border border-gray-200 rounded-full text-sm cursor-pointer bg-white hover:border-[#00401c]">
-							<input name="interests" className="rounded text-[#f7a815] ring-0 outline-none" type="checkbox" defaultChecked={user?.interests.includes(interest)} />
+							<input name="interests" className="rounded text-[#18C73E] ring-0 outline-none" type="checkbox" defaultChecked={user?.interests.includes(interest)} />
 							{interest}
 						</label>
 					))}

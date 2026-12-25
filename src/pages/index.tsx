@@ -93,7 +93,7 @@ const LandingPage = (): JSX.Element => {
 								</p>
 								<div className="mt-8 flex flex-col gap-3 md:flex-row">
 									<Link href={fileHref}>
-										<a className="inline-flex items-center justify-center gap-2 rounded-full bg-[#F4A300] px-7 py-4 text-lg font-bold text-gray-900 no-underline shadow-lg hover:bg-[#ffb31a] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
+										<a className="inline-flex items-center justify-center gap-2 rounded-full bg-[#18C73E] px-7 py-4 text-lg font-bold text-gray-900 no-underline shadow-lg hover:bg-[#12A833] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
 											File a Complaint – it&apos;s free <ArrowRight size={20} aria-hidden="true" />
 										</a>
 									</Link>
@@ -105,9 +105,9 @@ const LandingPage = (): JSX.Element => {
 								</div>
 								<p className="mb-0 mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-white/90">
 									<span className="text-white">Free to file</span>
-									<span className="text-[#F4A300]" aria-hidden="true">·</span>
+									<span className="text-[#18C73E]" aria-hidden="true">·</span>
 									<span className="text-white">Easy to share</span>
-									<span className="text-[#F4A300]" aria-hidden="true">·</span>
+									<span className="text-[#18C73E]" aria-hidden="true">·</span>
 									<span className="text-white">Tracking: coming soon</span>
 								</p>
 							</div>
@@ -161,8 +161,8 @@ const LandingPage = (): JSX.Element => {
 									confidential filing, so your name is never shown publicly.
 								</p>
 							</div>
-							<div className="rounded-2xl border-l-4 border-[#F4A300] bg-[#FFF8E6] p-8">
-								<Users className="text-[#a86f00]" size={32} aria-hidden="true" />
+							<div className="rounded-2xl border-l-4 border-[#18C73E] bg-[#EBFFEB] p-8">
+								<Users className="text-[#0B6E4F]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-2xl font-extrabold text-gray-900 md:text-3xl">Stronger together</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-gray-700 md:text-lg">
 									One voice can be ignored. A thousand signatures are hard to ignore. Start a community petition, gather signatures, and put
@@ -181,14 +181,14 @@ const LandingPage = (): JSX.Element => {
 					<section id="premium" className="scroll-mt-20 bg-[#0B6E4F] py-16 text-white">
 						<div className="mx-auto max-w-6xl px-4 md:flex md:items-center md:justify-between md:gap-10">
 							<div className="max-w-3xl">
-								<Star className="text-[#F4A300]" size={32} aria-hidden="true" />
+								<Star className="text-[#18C73E]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-white md:text-4xl">Need more help? Go Premium.</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-white/90 md:text-lg">
 									Connect with professionals who can help with your issue. Coming soon: professional petition review, follow-up letters sent on your behalf, and SMS updates.
 								</p>
 							</div>
 							<Link href={user ? "/wallet" : SIGNUP_ROUTE}>
-								<a className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#F4A300] px-7 py-4 text-lg font-bold text-gray-900 no-underline hover:bg-[#ffb31a] md:mt-0">
+								<a className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#18C73E] px-7 py-4 text-lg font-bold text-gray-900 no-underline hover:bg-[#12A833] md:mt-0">
 									See plans <ArrowRight size={20} aria-hidden="true" />
 								</a>
 							</Link>
@@ -215,7 +215,7 @@ const LandingPage = (): JSX.Element => {
 					</section>
 
 					{/* Closing banner */}
-					<section className="bg-[#F4A300] py-14">
+					<section className="bg-[#18C73E] py-14">
 						<div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 md:flex-row md:items-center md:justify-between">
 							<p className="m-0 text-2xl font-extrabold text-gray-900 md:text-3xl">
 								Don&apos;t suffer in silence. Justice starts with a record.

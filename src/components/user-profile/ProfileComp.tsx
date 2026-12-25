@@ -207,7 +207,7 @@ const Page = styled.main`
 			flex: none;
 			border-radius: 50%;
 			object-fit: cover;
-			border: 2px solid #f7a815;
+			border: 2px solid #18C73E;
 			background: #fff;
 		}
 		div {
@@ -259,7 +259,7 @@ const Page = styled.main`
 		&.on {
 			background: #eef5f0;
 			color: #00401c;
-			box-shadow: inset 3px 0 0 #f7a815;
+			box-shadow: inset 3px 0 0 #18C73E;
 			i {
 				color: #00401c;
 			}
@@ -302,7 +302,7 @@ const Page = styled.main`
 			font-size: 13px;
 		}
 		.warn {
-			color: #c98200;
+			color: #0B6E4F;
 			font-weight: 700;
 		}
 		.narrow {
@@ -320,7 +320,7 @@ const Page = styled.main`
 		flex: none;
 		border-radius: 50%;
 		overflow: hidden;
-		border: 3px solid #f7a815;
+		border: 3px solid #18C73E;
 		background: #f3f4f6;
 		img {
 			width: 100%;
@@ -419,7 +419,7 @@ const Page = styled.main`
 					color: #fff;
 				}
 				i {
-					color: #f7a815;
+					color: #18C73E;
 				}
 			}
 		}

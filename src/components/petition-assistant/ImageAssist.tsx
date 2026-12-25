@@ -208,7 +208,7 @@ export default function ImageAssist({
 	}
 
 	const btn =
-		"inline-flex items-center justify-center gap-1 rounded-md border px-3 py-2 text-sm font-medium leading-none min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 disabled:opacity-50"
+		"inline-flex items-center justify-center gap-1 rounded-md border px-3 py-2 text-sm font-medium leading-none min-h-[40px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18C73E] disabled:opacity-50"
 
 	return (
 		<div className={`pp-image-assist w-full ${className}`} onClick={(e) => e.stopPropagation()}>
@@ -218,7 +218,7 @@ export default function ImageAssist({
 				onClick={() => (open ? close() : (setOpen(true), setDone("")))}
 				aria-expanded={open}
 				aria-controls={`${id}-panel`}
-				className={`${btn} border-warning text-warning bg-white hover:bg-yellow-50`}
+				className={`${btn} border-warning text-warning bg-white hover:bg-[#EBFFEB]`}
 			>
 				<span aria-hidden="true">🎨</span>
 				<span>Generate image with AI</span>
@@ -247,7 +247,7 @@ export default function ImageAssist({
 										<label
 											key={s.value}
 											className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 min-h-[40px] ${
-												style === s.value ? "border-warning bg-yellow-50" : "border-gray-300 bg-white"
+												style === s.value ? "border-warning bg-[#EBFFEB]" : "border-gray-300 bg-white"
 											}`}
 										>
 											<input
@@ -256,7 +256,7 @@ export default function ImageAssist({
 												value={s.value}
 												checked={style === s.value}
 												onChange={() => setStyle(s.value)}
-												className="accent-yellow-500"
+												className="accent-[#18C73E]"
 											/>
 											<span>
 												<span className="block text-sm text-gray-900">{s.label}</span>

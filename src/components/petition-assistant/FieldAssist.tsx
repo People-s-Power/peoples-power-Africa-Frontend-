@@ -358,7 +358,7 @@ export default function FieldAssist({
 	if (!status.enabled) return null
 
 	const btn =
-		"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium leading-none min-h-[30px] focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 disabled:opacity-50"
+		"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium leading-none min-h-[30px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18C73E] disabled:opacity-50"
 
 	return (
 		<div ref={rootRef} className={`pp-field-assist relative mt-1 ${className}`}>
@@ -402,7 +402,7 @@ export default function FieldAssist({
 					aria-expanded={menuOpen}
 					aria-controls={menuOpen ? `${id}-menu` : undefined}
 					aria-label={`AI help for ${label}`}
-					className={`${btn} border-warning text-warning bg-white hover:bg-yellow-50`}
+					className={`${btn} border-warning text-warning bg-white hover:bg-[#EBFFEB]`}
 				>
 					{loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <span aria-hidden="true">✨</span>}
 					<span>AI</span>
@@ -435,7 +435,7 @@ export default function FieldAssist({
 							role="menuitem"
 							tabIndex={-1}
 							onClick={() => run(a)}
-							className="block w-full px-3 py-2 text-left text-sm text-gray-800 hover:bg-yellow-50 focus:bg-yellow-50 focus:outline-none"
+							className="block w-full px-3 py-2 text-left text-sm text-gray-800 hover:bg-[#EBFFEB] focus:bg-[#EBFFEB] focus:outline-none"
 						>
 							{ACTION_LABELS[a]}
 						</button>
@@ -468,7 +468,7 @@ export default function FieldAssist({
 							discard()
 						}
 					}}
-					className="mt-1 rounded-md border border-warning bg-yellow-50 p-2 text-sm focus:outline-none"
+					className="mt-1 rounded-md border border-warning bg-[#EBFFEB] p-2 text-sm focus:outline-none"
 				>
 					<div className="mb-1 text-[11px] uppercase tracking-wide text-gray-500">Suggestion</div>
 					<div className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-gray-900">{suggestion}</div>

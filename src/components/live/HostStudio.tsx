@@ -413,7 +413,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 								placeholder={`${SITE_URL}/campaigns/...`}
 							/>
 						</label>
-						<div className="mb-3 rounded border border-amber-300 bg-amber-50 p-3">
+						<div className="mb-3 rounded border border-[#8FE3A2] bg-[#EBFFEB] p-3">
 							<p className="mb-2 text-sm font-bold">Before you go live</p>
 							<LiveRulesList />
 							<label className="mt-3 flex items-start gap-2 text-sm">

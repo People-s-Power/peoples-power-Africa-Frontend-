@@ -187,7 +187,7 @@ export function buildImagePrompt(description: string, style: ImageStyle): string
 		`Scene: ${description.replace(/\s+/g, " ").trim()}`,
 		STYLE_TEXT[style] || STYLE_TEXT.illustration,
 		"Setting: a Nigerian / West African community where relevant.",
-		"Colour palette: hopeful and warm, with deep civic green (#0B6E4F) and warm amber (#F4A300) as accent colours on a light, calm background.",
+		"Colour palette: hopeful and warm, with deep civic green (#0B6E4F) and bright leaf green (#18C73E) as accent colours on a light, calm background.",
 		"Strict rules:",
 		"- This is an illustration, NOT a photograph: never photorealistic, no photographic lighting, no documentary or news-photo look. It must not look like evidence of a real event.",
 		"- No real, identifiable or famous people, no public figures or politicians, no recognisable faces, no police officers' faces. People, if any, are generic, diverse African community members, stylised, seen from behind or at a distance.",

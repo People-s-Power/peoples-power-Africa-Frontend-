@@ -293,7 +293,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 										<div className="text-sm my-auto">{active?.name}</div>
 									</div>
 									<div className="my-auto">
-										<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#F7A607" className="bi bi-caret-down-fill" viewBox="0 0 16 16">
+										<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="#18C73E" className="bi bi-caret-down-fill" viewBox="0 0 16 16">
 											<path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z" />
 										</svg>
 									</div>
@@ -309,7 +309,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 						<div>
 							<div className="min-h-[24rem]">
 								{fromPost ? (
-									<div className="mb-4 p-3 rounded-md bg-yellow-50 border border-warning text-sm text-gray-800">
+									<div className="mb-4 p-3 rounded-md bg-[#EBFFEB] border border-warning text-sm text-gray-800">
 										{preparing ? (
 											"Reading your post and preparing your request…"
 										) : (

@@ -377,7 +377,7 @@ export default function PetitionAssistant({
 					</div>
 				)}
 				{draft && (
-					<section aria-label="Draft petition" className="rounded-lg border border-warning bg-yellow-50 p-3 text-sm">
+					<section aria-label="Draft petition" className="rounded-lg border border-warning bg-[#EBFFEB] p-3 text-sm">
 						<div className="text-xs uppercase tracking-wide text-gray-500 mb-1">Draft petition</div>
 						<div className="font-semibold mb-1">{draft.title}</div>
 						{draft.aim && (
@@ -497,7 +497,7 @@ export default function PetitionAssistant({
 				onClick={() => (open ? close() : setOpen(true))}
 				aria-expanded={open}
 				aria-haspopup="dialog"
-				className="inline-flex items-center gap-2 rounded-md border border-warning px-3 py-2 text-sm font-semibold text-warning hover:bg-yellow-50"
+				className="inline-flex items-center gap-2 rounded-md border border-warning px-3 py-2 text-sm font-semibold text-warning hover:bg-[#EBFFEB]"
 			>
 				<Sparkles className="w-4 h-4" aria-hidden="true" /> Help me write my petition (AI)
 			</button>
