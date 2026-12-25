@@ -1,10 +1,7 @@
 import { gql } from "@apollo/client"
+import { print } from "graphql"
 import { apollo } from "apollo"
-import { MY_ADVERTS } from "apollo/queries/advertsQuery"
-import { MY_EVENT } from "apollo/queries/eventQuery"
-import { MY_PETITION } from "apollo/queries/petitionQuery"
-import { GET_USER_POSTS } from "apollo/queries/postQuery"
-import { MY_VICTORIES } from "apollo/queries/victories"
+import { GET_ALL } from "apollo/queries/generalQuery"
 
 /** Every organisation on the platform (public query), only the fields the feed dropdown needs. */
 export const ALL_ORGS_FOR_FEED = gql`
@@ -35,22 +32,40 @@ export async function loadFeedOrgs(): Promise<any[]> {
 		.sort((a: any, b: any) => String(a.name || "").localeCompare(String(b.name || "")))
 }
 
-/** An organisation's own posts, petitions, events, victories and adverts (same queries as its page), newest first. */
-export async function loadOrgFeed(orgId: string): Promise<any[]> {
-	const run = (query: any, key: string) =>
-		apollo
-			.query({ query, variables: { authorId: orgId }, fetchPolicy: "network-only" })
-			.then(({ data }) => (data?.[key] || []) as any[])
-			.catch(() => [] as any[])
-	const parts = await Promise.all([
-		run(GET_USER_POSTS, "myPosts"),
-		run(MY_PETITION, "myPetition"),
-		run(MY_EVENT, "authorEvents"),
-		run(MY_VICTORIES, "myVictories"),
-		run(MY_ADVERTS, "myAdverts"),
-	])
-	return parts
-		.flat()
+/**
+ * One profile's posts, petitions, events, victories and adverts (`profileContents`), with the same
+ * fields as the timeline. The server applies the visibility rules: the organisation must be an
+ * NGO / law organisation and be in the viewer's country or followed by the viewer; otherwise
+ * every list comes back empty. (The per-author "my*" queries only work for the profile's own
+ * operators, so they are not used here.)
+ */
+export const PROFILE_CONTENTS = gql(
+	print(GET_ALL).replace(
+		/mutation timeline\([^)]*\)\s*\{\s*timeline\([^)]*\)/,
+		"query profileContents($profileId: ID!) {\n  profileContents(profileId: $profileId)",
+	),
+)
+
+const FEED_KEYS = ["posts", "petitions", "events", "victories", "adverts", "updates"]
+
+/** Flatten a General payload into one newest-first list. */
+export function flattenGeneral(general: any): any[] {
+	if (!general) return []
+	return FEED_KEYS.flatMap((k) => (Array.isArray(general[k]) ? general[k] : []))
 		.filter(Boolean)
 		.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+}
+
+/** An organisation's own content as visible to the signed-in viewer, newest first. */
+export async function loadOrgFeed(orgId: string): Promise<any[]> {
+	try {
+		const { data } = await apollo.query({
+			query: PROFILE_CONTENTS,
+			variables: { profileId: orgId },
+			fetchPolicy: "network-only",
+		})
+		return flattenGeneral(data?.profileContents)
+	} catch {
+		return []
+	}
 }

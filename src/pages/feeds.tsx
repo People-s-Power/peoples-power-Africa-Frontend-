@@ -38,6 +38,7 @@ import NotificationCard from "components/NotificationCard"
 import Reveal from "components/motion/Reveal"
 import FollowButton from "components/motion/FollowButton"
 import { loadFeedOrgs, loadOrgFeed } from "utils/orgFeed"
+import { hasCountry, PROFILE_EDIT_PATH } from "utils/country"
 
 const HomePage = () => {
 	const author = useRecoilValue(UserAtom)
@@ -93,6 +94,10 @@ const HomePage = () => {
 		}
 		if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" })
 	}
+	// Feeds only show members/organisations from the viewer's registered country plus people they
+	// follow, so a member without a country only sees the people they follow: ask them to set it.
+	const actingAsSelf = !active || (active?._id || active?.id) === (author?._id || author?.id)
+	const needsCountry = !!(author?._id || author?.id) && actingAsSelf && !hasCountry((author as any)?.country)
 	const backToMyFeed = () => {
 		setOrgFeed(null)
 		getData(hashtag)
@@ -476,6 +481,18 @@ const HomePage = () => {
 						goLiveAuthorId={active?._id || active?.id}
 						goLiveAuthorName={active?.name}
 					/>
+					{needsCountry && (
+						<div role="status" className="pp-fade-in mx-2 mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+							<p className="m-0 font-semibold">Add your country to see posts from your country</p>
+							<p className="m-0 mt-1">
+								Your feed shows posts from people in your country and from people you follow. Your profile has no country yet, so
+								you only see people you follow.{" "}
+								<Link href={PROFILE_EDIT_PATH}>
+									<a className="font-semibold underline text-amber-900">Set your country in your profile</a>
+								</Link>
+							</p>
+						</div>
+					)}
 					{orgFeed && (
 						<div className="pp-fade-in flex items-center gap-3 mx-2 mt-3 rounded-lg border border-gray-200 bg-white p-3">
 							{typeof orgFeed.image === "string" && /^https?:\/\//.test(orgFeed.image) ? (
