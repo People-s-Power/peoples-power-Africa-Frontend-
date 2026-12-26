@@ -51,6 +51,8 @@ import {
 	locationLine,
 	languageNote,
 } from "utils/petitionAssistantPrompt"
+import { handlePostEventAssist, isPostEventMode } from "utils/postEventAssist"
+import { handleReplyAssist, isReplyMode } from "utils/replyAssist"
 
 const MAX_MESSAGES = 20
 const MAX_MESSAGE_CHARS = 4000
@@ -317,6 +319,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	}
 	if (!key) return res.status(503).json({ error: "assistant_unavailable" })
 	if (!(await keyAccepted(key))) return res.status(503).json({ error: "assistant_unavailable" })
+	// Make a Post / Create Event writing help (modes "post" and "event"): utils/postEventAssist.ts
+	if (isPostEventMode(req.body)) return handlePostEventAssist(req, res, key)
+	// Feed comments/replies and inbox messages (modes "comment" and "message"): utils/replyAssist.ts
+	if (isReplyMode(req.body)) return handleReplyAssist(req, res, key)
 
 	// ---- Go Live modes (live_title, live_comment): own module utils/liveAssist.ts; same key check, rate limit and cap.
 	if (isLiveMode(req.body)) return handleLiveAssist(req, res, key, upstreamFailure)

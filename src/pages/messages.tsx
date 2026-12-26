@@ -19,6 +19,8 @@ import { socket } from "pages/_app"
 import CreateVictories from "components/modals/CreateVictories"
 import Online from "components/Online"
 import { IUser } from "types/Applicant.types"
+import CompactAssist, { lastLines } from "components/petition-assistant/CompactAssist"
+import { useAssistantStatus } from "components/petition-assistant/useAssistantStatus"
 
 const messages = () => {
 	const user = useRecoilValue(UserAtom)
@@ -39,6 +41,7 @@ const messages = () => {
 	const makeTestimony = () => setVictory(!victory)
 	const [sigUser, setUser] = useState<IUser>()
 	const [typing, setTypingData] = useState("")
+	const ai = useAssistantStatus()
 
 	const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (filesPreview.length < 1) {
@@ -513,13 +516,27 @@ const messages = () => {
 						</div> :
 							show?.blocked !== true ? (show !== null || query.page !== undefined ? (
 								<div className="fixed bottom-0 lg:w-[45%] sm:left-0 w-full bg-white ">
+									{/* AI/voice status line (e.g. "Added to the box… Undo"): sits above the composer, never over the text. */}
+									<div id="pp-inbox-assist-notice" aria-live="polite" />
 									<div className="flex relative">
 										<textarea
 											onChange={(e) => { setMessage(e.target.value), sendTyping(show?.users[1]._id === active.id || active._id ? show.users[0]?._id : show?.users[1]?._id) }}
-											className="w-full h-32 text-sm p-2 border bg-gray-200 border-white"
+											className={`w-full h-32 text-sm ${ai.enabled ? "py-2 pl-2 pr-11" : "p-2"} border bg-gray-200 border-white`}
 											placeholder="Write a message"
 											value={message}
 										></textarea>
+										{/* Voice + AI help: only the last few text messages go to the AI; nothing is sent until you tap Send.
+										    Icons are stacked in the box's right padding so they never sit over the text. */}
+										<CompactAssist
+											className="absolute bottom-2 right-[3.25rem] flex-col"
+											mode="message"
+											placement="top"
+											noticeSlotId="pp-inbox-assist-notice"
+											value={message}
+											onChange={setMessage}
+											context={{ messages: lastLines(show?.messages, active?.id || active?._id) }}
+											profile={{ country: user?.country, city: (user as any)?.city }}
+										/>
 										<Dropdown placement="topEnd" title={<img className="h-6 w-6 text-sm" src="/images/edit.svg" alt="" />} noCaret>
 											{show?.type === "customer-org" && (
 												<Dropdown.Item>

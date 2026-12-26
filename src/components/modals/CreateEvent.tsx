@@ -11,6 +11,7 @@ import NotificationCard from "components/NotificationCard"
 import Select from "react-select"
 import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
+import FieldAssist, { AiNotice, AssistContext } from "components/petition-assistant/FieldAssist"
 
 const CreateEvent = ({ open, handelClick, event, orgs }: { open: boolean; handelClick(): void; event: any, orgs: any }): JSX.Element => {
 	const author = useRecoilValue(UserAtom)
@@ -180,6 +181,9 @@ const CreateEvent = ({ open, handelClick, event, orgs }: { open: boolean; handel
 				: null}
 		</Popover>
 	)
+	// Voice + AI help for the title and "About event" boxes (same helpers as the Start Petition form).
+	const assistContext: AssistContext = { title: name, description: des, type, startDate, endDate, time }
+	const assistProfile = { country: (author as any)?.country, city: (author as any)?.city }
 	const handleDelSelected = (index) => {
 		setFilePreview((prev) => {
 			const newPreviewImages = [...prev];
@@ -282,10 +286,12 @@ const CreateEvent = ({ open, handelClick, event, orgs }: { open: boolean; handel
 					<div className="mt-2">
 						<div className="text-sm my-1">Title of Event</div>
 						<input value={name} onChange={(e) => setName(e.target.value)} type="text" className="p-1 border border-gray-700 w-full rounded-sm" />
+						<FieldAssist field="title" mode="event" value={name} onChange={setName} context={assistContext} profile={assistProfile} />
 					</div>
 					<div className="mt-2">
 						<div className="text-sm my-1">About event</div>
 						<textarea value={des} onChange={(e) => setDes(e.target.value)} className="p-1 border border-gray-700 w-full h-20 rounded-sm" />
+						<FieldAssist field="description" mode="event" value={des} onChange={setDes} context={assistContext} profile={assistProfile} />
 					</div>
 					<div className="flex justify-between mt-2">
 						<div className="w-[45%]">
@@ -317,6 +323,7 @@ const CreateEvent = ({ open, handelClick, event, orgs }: { open: boolean; handel
 							<input type="date" onChange={(e) => setEndDate(e.target.value)} className="w-full border border-gray-700 text-sm" />
 						</div>
 					</div>
+					<AiNotice className="mt-3" />
 				</Modal.Body>
 				<Modal.Footer>
 					{event === null ? (

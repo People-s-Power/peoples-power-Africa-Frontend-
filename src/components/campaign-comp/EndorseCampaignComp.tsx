@@ -12,6 +12,7 @@ import axios from "axios"
 import { COMMENT, LIKE } from "apollo/queries/generalQuery"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
+import CompactAssist, { plainText } from "components/petition-assistant/CompactAssist"
 
 // const CREATE_ENDORSEMENT = gql`
 // 	mutation CreateEndorsement($input: EndorsementInput) {
@@ -115,7 +116,18 @@ const EndorseCampaignComp = ({ camp }: { camp: ICampaign }): JSX.Element => {
 					)}
 					<hr />
 
-					<small>Why do you endorse? (Optional)</small>
+					<div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+						<small>Why do you endorse? (Optional)</small>
+						{/* Voice + AI help: suggests a reason from the petition; the person edits it before endorsing. */}
+						<CompactAssist
+							mode="comment"
+							label="reason"
+							value={body}
+							onChange={setBody}
+							context={{ post: plainText(camp?.title, (camp as any)?.aim, camp?.excerpt, camp?.body), postType: "petition" }}
+							profile={{ country: user?.country, city: (user as any)?.city }}
+						/>
+					</div>
 					<ReactMde
 						toolbarCommands={[]}
 						value={body}
