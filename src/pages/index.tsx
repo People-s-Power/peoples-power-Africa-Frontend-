@@ -21,6 +21,9 @@ import {
 	Users,
 } from "lucide-react"
 import { GetServerSideProps } from "next"
+import Indexsvg from "components/icon/Indexsvg"
+import { Zoom } from "react-reveal"
+import styled from "styled-components"
 import Link from "next/link"
 import React from "react"
 import { useRecoilValue } from "recoil"
@@ -80,39 +83,52 @@ const LandingPage = (): JSX.Element => {
 				<SiteNav />
 
 				<main id="main">
-					{/* Hero */}
-					<section className="bg-gradient-to-b from-[#0B6E4F] to-[#095a41] text-white">
-						<div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
-							<div className="max-w-3xl">
-								<h1 className="m-0 text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
-									Speak. File. Be Heard.
-								</h1>
-								<p className="mb-0 mt-5 text-lg leading-relaxed text-white/90 md:text-xl">
-									Your rights were violated, so put it on record. People Power helps you write your petition in minutes, share it widely,
-									and gather the support you need to be heard by those in power.
-								</p>
-								<div className="mt-8 flex flex-col gap-3 md:flex-row">
-									<Link href={fileHref}>
-										<a className="inline-flex items-center justify-center gap-2 rounded-full bg-[#18C73E] px-7 py-4 text-lg font-bold text-gray-900 no-underline shadow-lg hover:bg-[#12A833] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
-											File a Complaint – it&apos;s free <ArrowRight size={20} aria-hidden="true" />
-										</a>
-									</Link>
-									<Link href="/campaigns">
-										<a className="inline-flex items-center justify-center rounded-full border-2 border-white px-7 py-4 text-lg font-bold text-white no-underline hover:bg-white hover:text-[#0B6E4F] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60">
-											Sign a Petition
-										</a>
-									</Link>
-								</div>
-								<p className="mb-0 mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-white/90">
-									<span className="text-white">Free to file</span>
-									<span className="text-[#18C73E]" aria-hidden="true">·</span>
-									<span className="text-white">Easy to share</span>
-									<span className="text-[#18C73E]" aria-hidden="true">·</span>
-									<span className="text-white">Tracking: coming soon</span>
-								</p>
+					{/* Hero (from the former /home page) */}
+					<HeroWrapper>
+					<section className="index">
+					<div className="container m-c _index d-flex py-3 flex-column-reverse flex-md-row align-items-md-center">
+						<div className="_index-txt">
+							<h1 className="  mb-3">
+								The <span className=" fw-700 fs-48">World’s Technology</span>{" "}
+								For <span className="fw-700 fs-48">Social</span> Change.{" "}
+								{/* <span className="fw-700 fs-48">Criminal</span> &{" "}
+								<span className="fw-700 fs-48">Social Injustice</span> */}
+							</h1>
+							<p className="mb-5 fs-16">
+								There are so much to talk about: Social policy, Government
+								decisions, Politics, Environment, Empowerment, Development, Crime, Human Rights etc.
+							</p>
+							<div
+								className="btn-holder d-flex flex-wrap"
+								style={{ gap: "1rem" }}
+							>
+								<Link href={fileHref}>
+									<a className="btn btn-warning btn-lg rounded-pill px-4 py-2 text-light font-weight-bolder fs-20 ">
+										Start a Petition
+									</a>
+								</Link>
+								<Link href="/about">
+									<button className="btn btn-lg border-warning font-weight-bold text-warning py-2 px-4 rounded-pill fs-20">
+										Learn More
+									</button>
+								</Link>
 							</div>
 						</div>
-					</section>
+						<div className="lg:block hidden">
+							<Zoom>
+								<div className="_index-img">
+									<Indexsvg />
+								</div>
+							</Zoom>
+						</div>
+					</div>
+					<div className="second-row  d-flex align-items justify-content-evenly">
+						{secondRowContent?.map((e, i) => (
+							<SecondRowComp {...e} key={i} />
+						))}
+					</div>
+				</section>
+					</HeroWrapper>
 
 					{/* How it works */}
 					<section id="how-it-works" className="scroll-mt-20 bg-white py-16">
@@ -236,6 +252,61 @@ const LandingPage = (): JSX.Element => {
 }
 
 export default LandingPage
+
+const SecondRowComp = ({
+	img,
+	text1,
+	text2,
+	link,
+}: {
+	img: string;
+	text1: string;
+	text2: string;
+	link?: string;
+}): JSX.Element => {
+	return (
+		<div className="arrow second-row-cards">
+			<div className="container _second-row-cards d-flex flex-column flex-md-row align-items-center">
+				<div>
+					<img src={`/images/${img}`} alt="" />
+				</div>
+				<Link href={link || "/"}>
+					<div className="c-pointer d-flex flex-column align-items-md-start align-items-center">
+						<span className="text-white">{text1}</span>
+						<b className="fs-5 text-white">{text2}</b>
+					</div>
+				</Link>
+			</div>
+		</div>
+	);
+};
+
+const secondRowContent = [
+	// {
+	// 	img: "hands.svg",
+	// 	text1: "Download",
+	// 	text2: "Our Mobile App",
+	// 	link: "https://play.google.com/store/apps/details?id=com.gappsy.dashboard.www.android606daa4127835&hl=en",
+	// },
+	{
+		img: "donor.svg",
+		text1: "Subscribe",
+		text2: "Human Rights Application",
+		link: "",
+	},
+	{
+		img: "Bulls eye.svg",
+		text1: "Become",
+		text2: "A Staff",
+		link: "",
+	},
+];
+
+const HeroWrapper = styled.div`
+	.c-pointer {
+		cursor: pointer;
+	}
+`
 
 /**
  * Backward compatibility: "/" used to be the auth page. Old emailed links such
