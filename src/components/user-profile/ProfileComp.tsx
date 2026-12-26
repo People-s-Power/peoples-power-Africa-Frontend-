@@ -1,15 +1,17 @@
 import { UserAtom } from "atoms/UserAtom";
-import axios from "axios";
 import { useRouter } from "next/router";
 import Link from "next/link";
-import React, { useEffect, useRef, useState } from "react";
-import { useRecoilState } from "recoil";
+import React, { useEffect } from "react";
+import { useRecoilValue } from "recoil";
 import styled from "styled-components";
 import ChangePasswordComp from "./ChangePasswordComp";
 import UpdateProfileComp from "./UpdateProfileComp";
 import SocialConnect from "./SocialConnect";
 import { OrgPayoutPanel, OrgProfilePanel, PersonalOnlyNote } from "./OrgSettings";
 import useActiveAccount from "hooks/useActiveAccount";
+import CoverEditor from "components/profile-media/CoverEditor";
+import useImageEditor from "components/profile-media/useImageEditor";
+import { MediaOwner, avatarSrc } from "utils/profileImages";
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -36,11 +38,8 @@ const ORG_TABS = [
 
 const ProfileComp = (): JSX.Element => {
 	const router = useRouter();
-	const uploadRef = useRef<HTMLInputElement>(null);
-	const [user, setUser] = useRecoilState(UserAtom);
+	const user = useRecoilValue(UserAtom);
 	const { account, isOrg, orgId, switchTo, switchToPersonal, updateActiveOrg } = useActiveAccount();
-	const [loading, setLoading] = useState(false);
-	const [img, setImg] = useState("");
 	const tabs = isOrg ? ORG_TABS : TABS;
 
 	// Back from an organisation's social-connect consent screen (?org=<id>): make that organisation active.
@@ -51,45 +50,14 @@ const ProfileComp = (): JSX.Element => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [orgParam]);
 
-	// A picked-but-unsaved photo belongs to the account it was picked for.
-	useEffect(() => setImg(""), [orgId]);
-
 	const q = String(router.query.tab || "profile");
 	const tab = tabs.find((t) => t.id === q) || tabs[0];
 	const go = (id: string) => router.replace({ pathname: router.pathname, query: { ...router.query, tab: id } }, undefined, { shallow: true });
 
-	const handleImg = (e: React.ChangeEvent<HTMLInputElement>) => {
-		const files = e.target.files;
-		if (!files || !files.length) return;
-		const reader = new FileReader();
-		reader.readAsDataURL(files[0]);
-		reader.onloadend = () => {
-			if (reader.result) setImg(reader.result as string);
-		};
-	};
-
-	const savePhoto = async () => {
-		if (!img) return uploadRef.current?.click();
-		try {
-			setLoading(true);
-			if (isOrg) {
-				// Organisation logo: saved on the organisation, shown in the header right away.
-				const { data } = await axios.post(`/organization/uploadimg/${orgId}`, { image: img });
-				updateActiveOrg({ image: typeof data === "string" ? data : data?.image || img });
-				toast("Logo updated");
-			} else {
-				const { data } = await axios.post("/user/upload", { image: img });
-				toast("Photo updated");
-				setUser({ ...user, image: data });
-			}
-			setImg("");
-		} catch (error) {
-			console.log(error);
-			toast.warn("Could not upload the photo");
-		} finally {
-			setLoading(false);
-		}
-	};
+	// Picture and cover: pick → Adjust (crop/zoom, resized in the browser) → upload → header/menu refresh.
+	// Shared with the profile pages (components/profile-media).
+	const mediaOwner: MediaOwner | null = isOrg ? (orgId ? { kind: "org", id: orgId } : null) : user?.id ? { kind: "user", id: String(user.id) } : null
+	const photo = useImageEditor({ owner: mediaOwner, target: "avatar" })
 
 	return (
 		<Page>
@@ -113,7 +81,7 @@ const ProfileComp = (): JSX.Element => {
 			<div className="set-grid">
 				<aside className="set-side">
 					<div className="side-user">
-						<img src={account?.image} alt="" />
+						<img src={avatarSrc(account?.image, isOrg ? "org" : "user")} alt="" />
 						<div>
 							<b>{account?.name}</b>
 							<small>{isOrg ? account?.email || "Organisation" : account?.email}</small>
@@ -145,29 +113,35 @@ const ProfileComp = (): JSX.Element => {
 						<>
 							<div className="panel photo-row">
 								<div className="photo">
-									<img src={img || account?.image} alt="" />
+									<img src={avatarSrc(account?.image, isOrg ? "org" : "user")} alt="" />
 								</div>
 								<div className="photo-text">
 									<b>{isOrg ? "Organisation logo" : "Profile photo"}</b>
 									<small>
-										{img
-											? "Looks good? Save it."
-											: isOrg
+										{isOrg
 											? "Shown on the organisation's page, posts and petitions."
 											: "A clear face photo helps people trust your petitions."}
 									</small>
 									<div className="photo-btns">
-										<input type="file" accept="image/*" ref={uploadRef} onChange={handleImg} hidden />
-										<button type="button" className="btn-pp" disabled={loading} onClick={savePhoto}>
-											{loading ? "Saving…" : img ? (isOrg ? "Save logo" : "Save photo") : isOrg ? "Change logo" : "Change photo"}
+										{photo.input}
+										<button type="button" className="btn-pp" disabled={photo.saving || !mediaOwner} onClick={photo.pick}>
+											{photo.saving ? "Saving…" : isOrg ? "Change logo" : "Change photo"}
 										</button>
-										{img && (
-											<button type="button" className="btn-pp ghost" onClick={() => setImg("")}>
-												Cancel
-											</button>
-										)}
 									</div>
+									{photo.error && (
+										<p className="photo-err" role="alert">
+											{photo.error}
+										</p>
+									)}
 								</div>
+								{photo.modal}
+							</div>
+							<div className="panel">
+								<h3>Cover photo</h3>
+								<p className="muted">
+									{isOrg ? "The wide picture across the top of the organisation's page." : "The wide picture across the top of your profile."}
+								</p>
+								<CoverEditor key={mediaOwner ? mediaOwner.kind + mediaOwner.id : "none"} variant="panel" owner={mediaOwner} src={(account as any)?.coverImage} canEdit={!!mediaOwner} />
 							</div>
 							{isOrg ? (
 								<>
@@ -447,6 +421,14 @@ const Page = styled.main`
 		display: flex;
 		gap: 8px;
 		margin-top: 10px;
+	}
+	.photo-err {
+		margin: 8px 0 0;
+		padding: 8px 10px;
+		border-radius: 8px;
+		background: #fef2f2;
+		color: #b91c1c;
+		font-size: 13px;
 	}
 	.btn-pp {
 		height: 36px;
