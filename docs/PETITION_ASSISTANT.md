@@ -14,7 +14,10 @@ and the button is not rendered.
 - `src/components/petition-assistant/PetitionAssistant.tsx` – the chat UI ("Help me write my petition").
 - `src/components/petition-assistant/FieldAssist.tsx` – per-field toolbar (mic + "✨ AI") under the title, aim,
   target and body boxes of every petition form (`/startcamp`, `/editcamp`, the Create/Edit petition modal), plus
-  the one-line `AiNotice`.
+  the one-line `AiNotice`. Also used (mic only, `ai={false}`, `maxLength`, `compact`) under the Go Live title and in
+  the live comment box.
+- `src/utils/liveAssist.ts` – Go Live modes of the route (`live_title`, `live_comment`): prompts, checks, parsing.
+- `src/components/live/LiveTitleAssist.tsx`, `src/components/live/CommentAssist.tsx` – their UI (see below).
 - `src/components/petition-assistant/useAssistantStatus.ts` – shared, cached `GET /api/petition-assistant`
   (one request per page, however many helpers are rendered).
 - `src/pages/api/petition-image.ts` – AI image generator for the petition banner (OpenAI Images).
@@ -58,6 +61,32 @@ with Replace / Insert below (body) / Discard; nothing is written into the form w
 
 Chat mode accepts an optional `categories` list (the categories the form offers); `draft.category` is only
 returned when it matches one of them exactly, and omitted when no list is sent. Drafts now include `aim`.
+
+## Go Live modes ("Suggest a title", live comment help)
+
+The Go Live studio and the live chat use the same route with their own modes, kept in a separate module
+(`src/utils/liveAssist.ts`; the route only hands `mode: "live_title" | "live_comment"` over to it). Same key check,
+`assistant` rate limit (20 per IP per 10 minutes, shared with the other modes) and `AI_DAILY_CAP`. Both prompts follow
+the People Power rule: work out what the person needs and add the useful angle, but never invent places, dates,
+numbers, names or events. Tests: `node tests/live/liveAssist.test.js`.
+
+- **`live_title`**: `{ "mode": "live_title", "text"?: string, "petition"?: string, "lang"?: "en"|"pcm" }` returns
+  `{ "suggestions": string[] }` (up to 4 distinct titles, each ≤ 100 characters, the live title limit; no ALL CAPS,
+  quotes, trailing full stop, hashtags or emoji). `text` is the host's draft title or what they said into the mic
+  (≤ 6,000 characters); `petition` is the optional petition link (≤ 300 characters; only the words of its slug are
+  sent to the model, nothing is fetched). One of them is required (`400 context_required`). The prompt first works
+  out what the stream is for (reporting something as it happens, town hall, Q&A, petition update, call to action,
+  know-your-rights). In the studio the suggestions are tappable chips that fill the title (still editable); the mic is
+  the petition form's own (`FieldAssist` with `ai={false}`).
+- **`live_comment`**: `{ "mode": "live_comment", "action": "suggest"|"improve", "text"?: string, "title"?: string,
+  "replyTo"?: string, "lang"? }` returns `{ "suggestion": string }` (one comment, ≤ 500 characters, the live comment
+  limit). `improve` needs `text` (the draft, ≤ 1,000 characters); `suggest` needs the draft, the stream `title`
+  (≤ 200) or the comment being replied to (`replyTo`, ≤ 500). In the comment box (watch page and host studio, phones
+  and desktop) a small mic (`FieldAssist` in `compact` mode: icon only, errors in a small card) and a small AI button
+  ("Suggest a comment" when empty, "Improve my comment" with text) sit next to the input; the result is put in the
+  box to edit and is never sent automatically. Signed-out viewers see the same buttons, which open the log-in popover.
+
+All of these are hidden when `GET /api/petition-assistant` says `enabled: false`.
 
 ## Image generation ("🎨 Generate image with AI")
 

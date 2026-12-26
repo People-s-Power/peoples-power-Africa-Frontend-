@@ -76,6 +76,9 @@ export default function FieldAssist({
 	context = {},
 	lang = "en",
 	className = "",
+	ai = true,
+	maxLength,
+	compact = false,
 }: {
 	field: AssistField
 	value: string
@@ -85,6 +88,12 @@ export default function FieldAssist({
 	context?: AssistContext
 	lang?: "en" | "pcm"
 	className?: string
+	/** false: only the mic (the Go Live title has its own "Suggest a title"). Default true. */
+	ai?: boolean
+	/** Cap for dictated text (e.g. 100 for the Go Live title). */
+	maxLength?: number
+	/** Icon-only mic for tight rows (the live comment box); status in the tooltip, errors in a small card above. */
+	compact?: boolean
 }): JSX.Element | null {
 	const status = useAssistantStatus()
 	const [micMode, setMicMode] = useState<MicMode>(null)
@@ -127,11 +136,11 @@ export default function FieldAssist({
 			const t = (text || "").trim()
 			if (!t) return
 			const prev = valueRef.current || ""
-			const next = (prev.trim() ? `${prev.replace(/\s+$/, "")} ${t}` : t).slice(0, field === "body" || field === "message" ? 20000 : MAX_CHARS)
+			const next = (prev.trim() ? `${prev.replace(/\s+$/, "")} ${t}` : t).slice(0, maxLength || (field === "body" || field === "message" ? 20000 : MAX_CHARS))
 			valueRef.current = next
 			onChange(next)
 		},
-		[onChange, field],
+		[onChange, field, maxLength],
 	)
 
 	const stopRecording = useCallback(() => {
@@ -361,8 +370,8 @@ export default function FieldAssist({
 		"inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium leading-none min-h-[30px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18C73E] disabled:opacity-50"
 
 	return (
-		<div ref={rootRef} className={`pp-field-assist relative mt-1 ${className}`}>
-			<div className="flex flex-wrap items-center gap-1" role="group" aria-label={`Helpers for ${label}`}>
+		<div ref={rootRef} className={compact ? `pp-field-assist relative inline-flex ${className}` : `pp-field-assist relative mt-1 ${className}`}>
+			<div className={compact ? "flex items-center" : "flex flex-wrap items-center gap-1"} role="group" aria-label={`Helpers for ${label}`}>
 				{micMode && (
 					<button
 						type="button"
@@ -370,8 +379,12 @@ export default function FieldAssist({
 						disabled={transcribing}
 						aria-pressed={recording}
 						aria-label={recording ? `Stop dictating ${label}` : `Dictate ${label}`}
-						title={recording ? "Stop recording" : "Speak instead of typing"}
-						className={`${btn} ${recording ? "border-red-500 text-red-600 animate-pulse" : "border-gray-300 text-gray-700 bg-white hover:bg-gray-50"}`}
+						title={transcribing ? "Transcribing…" : recording ? "Listening… tap to stop" : "Speak instead of typing"}
+						className={
+							compact
+								? `flex h-8 w-8 items-center justify-center rounded-full border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#18C73E] disabled:opacity-50 ${recording ? "text-red-600 animate-pulse" : "text-gray-600 hover:bg-gray-100 hover:text-[#0B6E4F]"}`
+								: `${btn} ${recording ? "border-red-500 text-red-600 animate-pulse" : "border-gray-300 text-gray-700 bg-white hover:bg-gray-50"}`
+						}
 					>
 						{transcribing ? (
 							<Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -380,10 +393,10 @@ export default function FieldAssist({
 						) : (
 							<Mic className="w-3.5 h-3.5" aria-hidden="true" />
 						)}
-						<span>{transcribing ? "Typing…" : recording ? "Stop" : "Speak"}</span>
+						{!compact && <span>{transcribing ? "Typing…" : recording ? "Stop" : "Speak"}</span>}
 					</button>
 				)}
-				<button
+				{ai && <button
 					ref={triggerRef}
 					type="button"
 					onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
@@ -406,13 +419,13 @@ export default function FieldAssist({
 				>
 					{loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <span aria-hidden="true">✨</span>}
 					<span>AI</span>
-				</button>
+				</button>}
 				{loading && (
 					<span role="status" className="text-xs text-gray-500">
 						{ACTION_LABELS[loading]}…
 					</span>
 				)}
-				{(recording || transcribing) && !loading && (
+				{(recording || transcribing) && !loading && !compact && (
 					<span role="status" className="text-xs text-gray-500">
 						{transcribing ? "Transcribing… check the text." : "Listening… tap Stop when done."}
 					</span>
@@ -447,7 +460,14 @@ export default function FieldAssist({
 			)}
 
 			{error && (
-				<div role="alert" className="mt-1 flex items-start gap-2 rounded bg-red-50 px-2 py-1 text-xs text-red-700">
+				<div
+					role="alert"
+					className={
+						compact
+							? "absolute bottom-full right-0 z-20 mb-1 flex w-64 max-w-[80vw] items-start gap-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-xs text-red-700 shadow"
+							: "mt-1 flex items-start gap-2 rounded bg-red-50 px-2 py-1 text-xs text-red-700"
+					}
+				>
 					<span className="flex-1">{error}</span>
 					<button type="button" onClick={() => setError("")} aria-label="Dismiss message" className="p-0.5">
 						<X className="w-3 h-3" aria-hidden="true" />

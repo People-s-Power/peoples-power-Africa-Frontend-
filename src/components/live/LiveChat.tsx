@@ -4,7 +4,8 @@
  * Connects to the backend's socket.io namespace /live (people-powApi-v5 src/live/live-chat.gateway.ts) with its
  * own connection. Watching does not need an account: signed-out viewers can read comments and see reaction counts.
  * Signing in (the __ed_KEY token is sent at connect time) allows commenting, replying and reacting.
- * Comments are kept by the backend in memory only while the stream is live; they are not saved after it ends.
+ * Comments are kept by the backend in memory only while the stream is live; they are not saved after it ends,
+ * except that the host studio keeps a copy for the replay when replays are on (utils/live/replayChat.ts).
  */
 import Link from "next/link"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -23,7 +24,9 @@ import {
 	shortCount,
 	threads,
 } from "utils/live/chatShared"
-import { signInToken } from "./useLiveStatus"
+import { CommentAI, CommentMic, iconBtn, MicIcon, SparkleIcon, useCommentAssistOn } from "./CommentAssist"
+import LiveLoginPopup, { useLoginPopover } from "./LiveLoginPopup"
+import { signInToken, useLiveStatus } from "./useLiveStatus"
 
 type Me = { id: string; name: string }
 type Float = { id: number; emoji: string; left: number; delay: number }
@@ -44,8 +47,18 @@ export type LiveChat = {
 	remove: (id: string) => Promise<string | null>
 }
 
-export function useLiveChat(channel: string, hostProof?: string): LiveChat {
+/** Optional event listener (the host studio uses it to build the replay chat transcript). */
+export type LiveChatListener = {
+	comment?: (c: LiveComment) => void
+	deleted?: (ids: string[]) => void
+	reactions?: (counts: ReactionCounts, burst: Record<string, number>) => void
+	host?: (hostUserId: string) => void
+}
+
+export function useLiveChat(channel: string, hostProof?: string, listener?: LiveChatListener): LiveChat {
 	const sockRef = useRef<Socket | null>(null)
+	const listenerRef = useRef<LiveChatListener | undefined>(listener)
+	listenerRef.current = listener
 	const floatId = useRef(0)
 	const [state, setState] = useState<ConnState>("connecting")
 	const [me, setMe] = useState<Me | null>(null)
@@ -88,6 +101,8 @@ export function useLiveChat(channel: string, hostProof?: string): LiveChat {
 				setMe(res.me || null)
 				setIsHost(res.isHost === true)
 				setHostUserId(res.hostUserId || null)
+				if (res.hostUserId) listenerRef.current?.host?.(res.hostUserId)
+				for (const c of Array.isArray(res.comments) ? res.comments : []) listenerRef.current?.comment?.(c)
 				setState("ready")
 			})
 		})
@@ -97,20 +112,26 @@ export function useLiveChat(channel: string, hostProof?: string): LiveChat {
 		})
 		s.on("live:comment", (c: LiveComment & { channel: string }) => {
 			if (c?.channel !== channel) return
+			listenerRef.current?.comment?.(c)
 			setComments((list) => (list.some((x) => x.id === c.id) ? list : [...list, c].slice(-300)))
 		})
 		s.on("live:deleted", (d: { channel: string; ids: string[] }) => {
 			if (d?.channel !== channel || !Array.isArray(d.ids)) return
+			listenerRef.current?.deleted?.(d.ids)
 			const gone = new Set(d.ids)
 			setComments((list) => list.filter((x) => !gone.has(x.id)))
 		})
 		s.on("live:reactions", (d: { channel: string; counts: ReactionCounts; burst: Record<string, number> }) => {
 			if (d?.channel !== channel) return
+			listenerRef.current?.reactions?.({ ...emptyCounts(), ...(d.counts || {}) }, d.burst || {})
 			setCounts({ ...emptyCounts(), ...(d.counts || {}) })
 			addFloats(d.burst)
 		})
 		s.on("live:host", (d: { channel: string; hostUserId: string }) => {
-			if (d?.channel === channel) setHostUserId(d.hostUserId)
+			if (d?.channel === channel) {
+				setHostUserId(d.hostUserId)
+				listenerRef.current?.host?.(d.hostUserId)
+			}
 		})
 		return () => {
 			s.emit("live:leave", { channel })
@@ -166,12 +187,20 @@ export function ReactionFloats({ floats }: { floats: Float[] }): JSX.Element {
 	)
 }
 
-/** onLogin: watch page only. Signed-out viewers can tap a reaction to open the log-in pop-up. */
-export function ReactionBar({ chat, compact, onLogin }: { chat: LiveChat; compact?: boolean; onLogin?: () => void }): JSX.Element {
+/** Watch page, signed-out viewer: the log-in popover's links (opened from the comment box or a reaction). */
+export type LoginPopover = { loginHref: string; signupHref: string }
+
+/** popover: watch page only. Signed-out viewers' reactions look normal; a tap opens the log-in popover on the bar. */
+export function ReactionBar({ chat, compact, popover, placeAbove }: { chat: LiveChat; compact?: boolean; popover?: LoginPopover; placeAbove?: boolean }): JSX.Element {
 	const canReact = !!chat.me && chat.state === "ready"
-	const loginOnTap = !canReact && chat.state === "ready" && !!onLogin
+	const loginOnTap = !canReact && chat.state === "ready" && !!popover
+	const login = useLoginPopover()
+	const barRef = useRef<HTMLDivElement>(null)
 	return (
-		<div className={`flex flex-wrap gap-1 ${compact ? "" : "mb-2"}`}>
+		<div ref={barRef} className={`relative flex flex-wrap gap-1 ${compact ? "" : "mb-2"}`} data-testid="reaction-bar">
+			{loginOnTap && login.open && popover && (
+				<LiveLoginPopup loginHref={popover.loginHref} signupHref={popover.signupHref} onClose={login.close} anchorRef={barRef} prefer={placeAbove ? "above" : "below"} flip={!!placeAbove} testId="reactions-login-popover" />
+			)}
 			{REACTIONS.map((r) => {
 				const c = chat.counts[r.key]
 				return (
@@ -179,7 +208,7 @@ export function ReactionBar({ chat, compact, onLogin }: { chat: LiveChat; compac
 						key={r.key}
 						type="button"
 						disabled={!canReact && !loginOnTap}
-						onClick={() => (canReact ? chat.react(r.key) : onLogin?.())}
+						onClick={() => (canReact ? chat.react(r.key) : loginOnTap ? login.show() : undefined)}
 						title={`${r.label}: ${c.people} ${c.people === 1 ? "person" : "people"}`}
 						aria-label={`${r.label}, ${c.people} ${c.people === 1 ? "person" : "people"}`}
 						className="flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-1 text-sm text-gray-800 enabled:hover:bg-gray-50 enabled:active:scale-95 disabled:cursor-default"
@@ -249,7 +278,7 @@ function CommentRow({
 	)
 }
 
-function CommentBox({ chat, replyTo, onDone }: { chat: LiveChat; replyTo: LiveComment | null; onDone: () => void }) {
+function CommentBox({ chat, replyTo, onDone, title }: { chat: LiveChat; replyTo: LiveComment | null; onDone: () => void; title?: string }) {
 	const [text, setText] = useState("")
 	const [picker, setPicker] = useState(false)
 	const [err, setErr] = useState("")
@@ -334,6 +363,24 @@ function CommentBox({ chat, replyTo, onDone }: { chat: LiveChat; replyTo: LiveCo
 					aria-label={replyTo ? "Write a reply" : "Write a comment"}
 					maxLength={COMMENT_MAX * 2}
 				/>
+				{/* Voice and AI help: the result goes into the box to edit; never sent automatically. */}
+				<CommentMic
+					text={text}
+					onChange={(t) => {
+						setText(t)
+						if (err) setErr("")
+					}}
+				/>
+				<CommentAI
+					text={text}
+					title={title}
+					replyTo={replyTo?.text}
+					onResult={(t) => {
+						setText(t)
+						if (err) setErr("")
+						requestAnimationFrame(() => inputRef.current?.focus())
+					}}
+				/>
 				<button
 					type="submit"
 					disabled={!text.trim() || busy || length > COMMENT_MAX}
@@ -353,7 +400,28 @@ function CommentBox({ chat, replyTo, onDone }: { chat: LiveChat; replyTo: LiveCo
 }
 
 /** The comments list, reply threads, comment box and reactions. */
-export function LiveChatBody({ chat, loginHref, onLogin }: { chat: LiveChat; loginHref: string; onLogin?: () => void }): JSX.Element {
+/**
+ * reactions: where the reactions row goes. "top" (desktop side panel, above the comments) or "bottom" (phones:
+ * owner decision, the one row sits under the comment box; there is none under the video).
+ */
+export function LiveChatBody({
+	chat,
+	loginHref,
+	popover,
+	reactions = "top",
+	title,
+}: {
+	chat: LiveChat
+	loginHref: string
+	popover?: LoginPopover
+	reactions?: "top" | "bottom"
+	/** Stream title: context for the comment box's AI help. */
+	title?: string
+}): JSX.Element {
+	const assistOn = useCommentAssistOn()
+	const { replays } = useLiveStatus()
+	const login = useLoginPopover()
+	const boxRef = useRef<HTMLDivElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
 	const [replyTo, setReplyTo] = useState<LiveComment | null>(null)
 	const grouped = useMemo(() => threads(chat.comments), [chat.comments])
@@ -370,7 +438,7 @@ export function LiveChatBody({ chat, loginHref, onLogin }: { chat: LiveChat; log
 
 	return (
 		<div className="flex flex-col">
-			<ReactionBar chat={chat} onLogin={onLogin} />
+			{reactions === "top" && <ReactionBar chat={chat} popover={popover} />}
 			<div
 				ref={listRef}
 				// Starts small and grows as comments arrive, up to a cap; then it scrolls.
@@ -394,18 +462,42 @@ export function LiveChatBody({ chat, loginHref, onLogin }: { chat: LiveChat; log
 				))}
 			</div>
 			{chat.state === "ready" && chat.me ? (
-				<CommentBox chat={chat} replyTo={replyTo} onDone={() => setReplyTo(null)} />
-			) : chat.state === "ready" && onLogin ? (
-				// Watch page: looks like the comment box; tapping it opens the log-in pop-up over the video.
-				<div className="border-t border-gray-200 pt-2">
-					<button
-						type="button"
-						onClick={onLogin}
-						className="w-full rounded-full border border-gray-300 bg-white px-4 py-2 text-left text-sm text-gray-600 hover:border-[#18C73E]"
-						data-testid="chat-login"
-					>
-						Log in to comment and react
-					</button>
+				<CommentBox chat={chat} replyTo={replyTo} onDone={() => setReplyTo(null)} title={title} />
+			) : chat.state === "ready" && popover ? (
+				// Watch page, signed out: the normal comment box; tapping it (it does not type) opens the log-in
+				// popover right on the box. The video is never covered.
+				<div ref={boxRef} className="relative border-t border-gray-200 pt-2">
+					{login.open && <LiveLoginPopup loginHref={popover.loginHref} signupHref={popover.signupHref} onClose={login.close} anchorRef={boxRef} prefer="above" testId="comment-login-popover" />}
+					<div className="flex items-center gap-1">
+						<input
+							type="text"
+							readOnly
+							inputMode="none"
+							value=""
+							placeholder="Write a comment…"
+							aria-label="Write a comment (log in to comment)"
+							aria-haspopup="dialog"
+							aria-expanded={login.open}
+							onFocus={(e) => {
+								e.currentTarget.blur()
+								login.show()
+							}}
+							onClick={() => login.show()}
+							className="min-w-0 flex-1 cursor-text rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-[#18C73E] focus:outline-none"
+							data-testid="chat-login"
+						/>
+						{/* Same look as for members; signed out they open the log-in popover too. */}
+						{assistOn && (
+							<>
+								<button type="button" onClick={login.show} aria-label="Speak your comment (log in first)" title="Speak instead of typing" className={iconBtn} data-testid="chat-login-mic">
+									<MicIcon />
+								</button>
+								<button type="button" onClick={login.show} aria-label="AI help with your comment (log in first)" title="AI help" className={iconBtn} data-testid="chat-login-ai">
+									<SparkleIcon />
+								</button>
+							</>
+						)}
+					</div>
 				</div>
 			) : chat.state === "ready" ? (
 				<p className="border-t border-gray-200 pt-2 text-sm">
@@ -414,49 +506,51 @@ export function LiveChatBody({ chat, loginHref, onLogin }: { chat: LiveChat; log
 					</Link>
 				</p>
 			) : null}
-			<p className="mt-1 text-[11px] text-gray-500">Comments are not saved after the stream ends.</p>
+			{reactions === "bottom" && (
+				<div className="mt-2" data-testid="reactions-under-comment">
+					<ReactionBar chat={chat} compact popover={popover} placeAbove />
+				</div>
+			)}
+			<p className="mt-1 text-[11px] text-gray-500">{replays ? "Comments and reactions may be shown with the stream's replay." : "Comments are not saved after the stream ends."}</p>
 		</div>
 	)
 }
 
 /** Side panel for desktop (shown from the md breakpoint up). */
-export function LiveChatSidePanel({ chat, loginHref, onLogin }: { chat: LiveChat; loginHref: string; onLogin?: () => void }): JSX.Element {
+export function LiveChatSidePanel({ chat, loginHref, popover, title }: { chat: LiveChat; loginHref: string; popover?: LoginPopover; title?: string }): JSX.Element {
 	return (
 		<div className="hidden flex-col rounded-lg border border-gray-200 bg-white p-3 md:flex">
 			<h2 className="mb-2 text-base font-bold">Live comments</h2>
 			<div>
-				<LiveChatBody chat={chat} loginHref={loginHref} onLogin={onLogin} />
+				<LiveChatBody chat={chat} loginHref={loginHref} popover={popover} title={title} />
 			</div>
 		</div>
 	)
 }
 
-/** Phones (below md): the reactions bar and the live comments shown open under the video (can be hidden). */
-export function LiveChatMobile({ chat, loginHref, onLogin }: { chat: LiveChat; loginHref: string; onLogin?: () => void }): JSX.Element {
+/**
+ * Phones (below md): the live comments under the video (can be hidden) with ONE reactions row, under the comment
+ * box (owner decision; no row under the video). When the comments are hidden the row stays visible in the bar.
+ */
+export function LiveChatMobile({ chat, loginHref, popover, title }: { chat: LiveChat; loginHref: string; popover?: LoginPopover; title?: string }): JSX.Element {
 	const [open, setOpen] = useState(true)
 	const count = chat.comments.length
 	return (
 		<div className="mt-2 md:hidden">
-			<div className="flex flex-wrap items-center gap-2">
-				<ReactionBar chat={chat} compact onLogin={onLogin} />
-			</div>
-			<div className="mt-2 rounded-lg border border-gray-200 bg-white p-3">
+			<div className="rounded-lg border border-gray-200 bg-white p-3">
 				<div className="mb-2 flex items-center justify-between">
 					<h2 className="text-base font-bold">💬 Live comments{count ? ` (${count})` : ""}</h2>
-					<button
-						type="button"
-						className="rounded-full px-3 py-1 text-sm font-semibold text-gray-600"
-						onClick={() => {
-							// Signed-out viewer opening the comments: also show the log-in pop-up (watch page only).
-							if (!open && onLogin && chat.state === "ready" && !chat.me) onLogin()
-							setOpen((o) => !o)
-						}}
-						aria-expanded={open}
-					>
+					<button type="button" className="rounded-full px-3 py-1 text-sm font-semibold text-gray-600" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
 						{open ? "Hide" : "Show"}
 					</button>
 				</div>
-				{open && <LiveChatBody chat={chat} loginHref={loginHref} onLogin={onLogin} />}
+				{open ? (
+					<LiveChatBody chat={chat} loginHref={loginHref} popover={popover} reactions="bottom" title={title} />
+				) : (
+					<div data-testid="reactions-under-comment">
+						<ReactionBar chat={chat} compact popover={popover} placeAbove />
+					</div>
+				)}
 			</div>
 		</div>
 	)

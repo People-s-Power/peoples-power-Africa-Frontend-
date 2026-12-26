@@ -11,6 +11,8 @@
     "src/pages/api/live/admin.ts": { "maxDuration": 30 },
     "src/pages/api/live/record.ts": { "maxDuration": 30 },
     "src/pages/api/live/replays.ts": { "maxDuration": 30 },
-    "src/pages/api/live/replay.ts": { "maxDuration": 30 }
+    "src/pages/api/live/replay.ts": { "maxDuration": 30 },
+    "src/pages/api/live/replay-chat.ts": { "maxDuration": 30 },
+    "src/pages/api/live/poster.ts": { "maxDuration": 15 }
   }
 }

@@ -24,7 +24,10 @@ export function replayHeaders(token: string): Record<string, string> {
 	return token ? { accept: "application/json", authorization: `Bearer ${token}` } : { accept: "application/json" }
 }
 
-export type ReplayItem = { id: string; title: string; hostName: string; startedAt: string; durationSec: number | null; petitionSlug: string | null }
+export type ReplayItem = { id: string; title: string; hostName: string; startedAt: string; durationSec: number | null; petitionSlug: string | null; posterUrl: string | null }
+
+/** A poster link from our API (presigned S3 / CDN), or null. Only http(s) URLs are used. */
+export const cleanPosterUrl = (v: unknown): string | null => (typeof v === "string" && /^https?:\/\/[^\s"'<>]+$/.test(v) && v.length < 4000 ? v : null)
 
 export const REPLAY_ID_RE = /^r[0-9]{10}[a-z0-9]{8}$/
 const REC_KEY = "pp_live_recs"
@@ -42,6 +45,7 @@ export function cleanReplayList(d: any): ReplayItem[] {
 			startedAt: r.startedAt,
 			durationSec: Number.isFinite(Number(r.durationSec)) && Number(r.durationSec) > 0 ? Math.round(Number(r.durationSec)) : null,
 			petitionSlug: typeof r.petitionSlug === "string" ? r.petitionSlug : null,
+			posterUrl: cleanPosterUrl(r.posterUrl),
 		}))
 }
 

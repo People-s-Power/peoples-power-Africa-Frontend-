@@ -24,3 +24,17 @@ export function viewerSignedOut(state: "connecting" | "ready" | "unavailable", h
 	if (state === "unavailable") return !hasToken
 	return null
 }
+
+/**
+ * Where the watch page's log-in popover goes relative to its anchor (comment box or reactions bar): the
+ * preferred side, unless there is no room for the card there and there is room on the other side.
+ * `flip: false` keeps the preferred side always (the reactions bar: above it is the video, never covered).
+ */
+export function popoverPlacement(anchorTop: number, anchorBottom: number, cardHeight: number, viewportHeight: number, prefer: "above" | "below" = "above", flip = true): "above" | "below" {
+	const need = cardHeight + 16
+	const roomAbove = anchorTop >= need
+	const roomBelow = viewportHeight - anchorBottom >= need
+	if (!flip) return prefer
+	if (prefer === "above") return roomAbove || !roomBelow ? "above" : "below"
+	return roomBelow || !roomAbove ? "below" : "above"
+}

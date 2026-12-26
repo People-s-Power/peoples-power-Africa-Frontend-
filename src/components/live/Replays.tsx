@@ -15,12 +15,26 @@ import { signInToken } from "./useLiveStatus"
 
 export function ReplayCard({ r }: { r: ReplayItem }): JSX.Element {
 	const length = formatLength(r.durationSec)
+	// Poster picture from the recording when there is one; the light-grey box otherwise (or if it fails to load).
+	const [posterFailed, setPosterFailed] = useState(false)
+	const poster = r.posterUrl && !posterFailed ? r.posterUrl : null
 	return (
 		<li className="min-w-0 overflow-hidden rounded-lg border border-[#8FE3A2] bg-white">
 			<Link href={`/live/replay/${r.id}`}>
 				<a className="block text-gray-900 no-underline" aria-label={`Watch the replay: ${r.title}`}>
-					<div className="relative flex items-center justify-center" style={{ aspectRatio: "16 / 9", background: "linear-gradient(135deg, #F3F4F6 0%, #E5E7EB 55%, #D1D5DB 100%)" }}>
-						<span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl" style={{ color: "#4B5563", boxShadow: "0 2px 8px rgba(0,0,0,0.15)" }} aria-hidden="true">
+					<div className="relative flex items-center justify-center overflow-hidden" style={{ aspectRatio: "16 / 9", background: "linear-gradient(135deg, #F3F4F6 0%, #E5E7EB 55%, #D1D5DB 100%)" }}>
+						{poster && (
+							<img
+								src={poster}
+								alt=""
+								loading="lazy"
+								decoding="async"
+								onError={() => setPosterFailed(true)}
+								className="absolute inset-0 block h-full w-full object-cover"
+								data-testid="replay-poster"
+							/>
+						)}
+						<span className="relative flex h-12 w-12 items-center justify-center rounded-full bg-white text-xl" style={{ color: "#4B5563", boxShadow: "0 2px 8px rgba(0,0,0,0.15)" }} aria-hidden="true">
 							▶
 						</span>
 						<span className="absolute left-2 top-2 rounded bg-black/50 px-2 py-0.5 text-[11px] font-bold uppercase" style={{ color: "#ffffff" }}>

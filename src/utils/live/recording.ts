@@ -22,7 +22,7 @@ import type { NextApiRequest, NextApiResponse } from "next"
 import { fetchWithTimeout } from "./agoraRest"
 import { backendToken, verifyBackendUser } from "./auth"
 import { buildRtcToken } from "./agoraToken"
-import { S3Config, s3GetJson, s3ListV2, s3PresignGet, s3PutJson } from "./awsSigV4"
+import { S3Config, s3GetJson, s3ListV2, s3PresignGet, s3PutJson, s3PutObject } from "./awsSigV4"
 import { HOST_UID, LiveConfig, liveConfig, TOKEN_TTL_SEC } from "./config"
 
 /**
@@ -290,6 +290,14 @@ export type ReplayMeta = {
 	sid: string
 	files: ReplayFile[]
 	uploadingStatus?: string | null
+	/** A poster picture (a frame from the host's camera) is at poster/<id>.jpg. */
+	poster?: boolean
+	/** Poster version, +1 on every upload (the host may change the cover); busts caches in posterUrl. */
+	posterV?: number
+	/** The live comments/reactions transcript is at chat/<id>.json (replay chat). */
+	chat?: boolean
+	/** The host's timeline post for this replay (People Power feed post id), created once by the studio. */
+	postId?: string
 	removed: boolean
 	removedBy?: "host" | "moderator"
 	removedAt?: string
@@ -524,3 +532,78 @@ export async function writeDiag(rc: RecConfig | null, d: RecordDiag): Promise<bo
 		return false
 	}
 }
+
+// ---------------------------------------------------------------- poster pictures (poster/<id>.jpg)
+
+/** S3 key of a replay's poster picture (a JPEG frame from the host's camera, or backfilled with ffmpeg). */
+export const posterKey = (id: string) => `poster/${id}.jpg`
+/** Largest poster accepted (decoded bytes). The studio aims for < 120 KB. */
+export const POSTER_MAX_BYTES = 200 * 1024
+const POSTER_PREFIX = "data:image/jpeg;base64,"
+
+export type PosterCheck = { ok: true; bytes: Buffer } | { ok: false; error: "invalid_image" | "not_jpeg" | "too_large" }
+
+/** Checks a "data:image/jpeg;base64,..." upload: real base64, JPEG magic bytes FF D8 FF, at most POSTER_MAX_BYTES. */
+export function decodePoster(v: unknown): PosterCheck {
+	if (typeof v !== "string" || !v.startsWith(POSTER_PREFIX)) return { ok: false, error: "invalid_image" }
+	const b64 = v.slice(POSTER_PREFIX.length)
+	if (b64.length > Math.ceil((POSTER_MAX_BYTES * 4) / 3) + 4) return { ok: false, error: "too_large" }
+	if (b64.length < 16 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return { ok: false, error: "invalid_image" }
+	const bytes = Buffer.from(b64, "base64")
+	if (bytes.length > POSTER_MAX_BYTES) return { ok: false, error: "too_large" }
+	if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return { ok: false, error: "not_jpeg" }
+	return { ok: true, bytes }
+}
+
+export const writePoster = (rc: RecConfig, id: string, bytes: Buffer): Promise<void> =>
+	s3PutObject(rc, posterKey(id), bytes, "image/jpeg", s3Fetch, "public, max-age=86400")
+
+/**
+ * Poster link. CDN (REPLAY_CDN_DOMAIN): https://<cdn>/poster/<id>.jpg?v=<posterV>. Otherwise a presigned GET
+ * signed at the start of the hour minus <posterV> seconds: the link stays the same for an hour (browsers can
+ * cache the picture) but changes whenever the host picks another cover; valid for about 5-6 hours.
+ */
+export function posterUrlFor(rc: RecConfig, id: string, version = 0, now = new Date()): string {
+	const v = Math.max(0, Math.floor(Number(version) || 0))
+	if (rc.cdnDomain) return `${replayUrl(rc, posterKey(id))}${v ? `?v=${v}` : ""}`
+	const signAt = new Date(Math.floor(now.getTime() / 3600000) * 3600000 - (v % 600) * 1000)
+	return replayUrl(rc, posterKey(id), signAt)
+}
+
+/** Most poster uploads per replay per hour (the host may change the cover a few times). */
+export const POSTER_UPLOADS_PER_HOUR = 20
+
+/** Replay ids that have a poster/<id>.jpg (one ListObjectsV2 page; keys sort newest first like the ids). */
+export async function listPosterIds(rc: RecConfig): Promise<Set<string>> {
+	const page = await s3ListV2(rc, { prefix: "poster/", maxKeys: 1000 }, s3Fetch)
+	const ids = new Set<string>()
+	for (const o of page.objects) {
+		const m = /^poster\/([a-z0-9]+)\.jpg$/.exec(o.key)
+		if (m && o.size > 0) ids.add(m[1])
+	}
+	return ids
+}
+
+/** Does this one replay have a poster? Trusts meta.poster; otherwise one ListObjectsV2 call for its key. */
+export async function hasPoster(rc: RecConfig, m: Pick<ReplayMeta, "id" | "poster">): Promise<boolean> {
+	if (m.poster) return true
+	try {
+		const page = await s3ListV2(rc, { prefix: posterKey(m.id), maxKeys: 1 }, s3Fetch)
+		return page.objects.some((o) => o.key === posterKey(m.id) && o.size > 0)
+	} catch {
+		return false
+	}
+}
+
+// ---------------------------------------------------------------- replay chat (chat/<id>.json) and the timeline post
+
+export const chatKey = (id: string) => `chat/${id}.json`
+/** Most chat uploads per replay per hour (the studio sends one about every 30 s while live). */
+export const CHAT_UPLOADS_PER_HOUR = 150
+
+export const readChat = (rc: RecConfig, id: string): Promise<unknown | null> => s3GetJson(rc, chatKey(id), s3Fetch)
+export const writeChat = (rc: RecConfig, id: string, chat: unknown): Promise<void> => s3PutJson(rc, chatKey(id), chat, s3Fetch)
+
+/** A People Power feed post id (MongoDB ObjectId: 24 hex characters). */
+export const POST_ID_RE = /^[a-f0-9]{24}$/i
+

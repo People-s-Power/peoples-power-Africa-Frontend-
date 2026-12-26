@@ -125,19 +125,23 @@ export function s3PresignGet(c: S3Config, key: string, expiresSec: number, now?:
 	return presignUrl({ host: s3Host(c), path: keyPath(key), creds: c, expiresSec, now })
 }
 
-/** PUT a small JSON object. Throws Error("s3_put_<status>") on failure. */
-export async function s3PutJson(c: S3Config, key: string, value: unknown, fetchFn: FetchFn): Promise<void> {
-	const body = JSON.stringify(value)
+/** PUT a small object (bytes or text) with its Content-Type. Throws Error("s3_put_<status>") on failure. */
+export async function s3PutObject(c: S3Config, key: string, body: Buffer | string, contentType: string, fetchFn: FetchFn, cacheControl = "no-store"): Promise<void> {
 	const headers = signHeaders({
 		method: "PUT",
 		host: s3Host(c),
 		path: keyPath(key),
-		headers: { "content-type": "application/json", "cache-control": "no-store" },
+		headers: { "content-type": contentType, "cache-control": cacheControl },
 		payloadHash: sha256Hex(body),
 		creds: c,
 	})
 	const r = await fetchFn(`https://${s3Host(c)}${keyPath(key)}`, { method: "PUT", headers: stripHost(headers), body })
 	if (!r.ok) throw new Error(`s3_put_${r.status}`)
+}
+
+/** PUT a small JSON object. Throws Error("s3_put_<status>") on failure. */
+export async function s3PutJson(c: S3Config, key: string, value: unknown, fetchFn: FetchFn): Promise<void> {
+	return s3PutObject(c, key, JSON.stringify(value), "application/json", fetchFn)
 }
 
 /** GET a JSON object. Returns null when it does not exist (404/403 NoSuchKey without ListBucket). */
