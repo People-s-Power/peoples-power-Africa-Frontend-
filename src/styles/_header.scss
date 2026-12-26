@@ -121,7 +121,223 @@ a {
   }
 }
 @media screen and (max-width: 374px) {
-  header .pp-top-icons .pp-caret {
+  header .pp-top-icons .pp-caret,
+  header .pp-nav-icons .pp-caret {
     display: none;
+  }
+}
+
+// Signed-in top bar (phones and desktop): Home, Messages, Notifications, Apps, profile picture.
+// One icon style (owner: "all nav bar icons should be black"): 22px black (#111111) stroke glyphs in 40px round
+// tap targets, light grey tint (#F3F4F6) on hover/active, a short black underline marks the current page.
+header .container.header.pp-signed-in {
+  flex-wrap: nowrap;
+  align-items: center;
+  .navbar-brand.min {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 0.5rem;
+  }
+}
+header .pp-nav-icons {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+  .pp-nav-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: #111111;
+    line-height: 0;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+    // The site's global `* { color: #000 }` would turn currentColor black inside the SVG.
+    svg,
+    svg * {
+      display: block;
+      color: inherit;
+    }
+    &:hover,
+    &:focus-visible,
+    &.is-active {
+      background: #f3f4f6;
+      color: #111111;
+    }
+    &:focus {
+      color: #111111;
+      text-decoration: none;
+    }
+    &:focus-visible {
+      outline: 2px solid #111111;
+      outline-offset: 1px;
+    }
+    &.is-active::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: 3px;
+      width: 14px;
+      height: 2px;
+      margin-left: -7px;
+      border-radius: 2px;
+      background: #111111;
+    }
+  }
+  .pp-nav-badge {
+    position: absolute;
+    top: 3px;
+    right: 1px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border: 2px solid #f5f6fa;
+    border-radius: 9999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 13px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .pp-nav-avatar {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    margin-left: 4px;
+    .pp-avatar-btn {
+      margin-top: 0;
+    }
+  }
+}
+
+// App launcher card (opens under the Apps icon, right-aligned to the icon row so it stays on screen).
+header .pp-apps {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1070;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgba(0, 64, 28, 0.18);
+  .pp-apps-arrow {
+    position: absolute;
+    top: -7px;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-left: 1px solid #e5e7eb;
+    border-top: 1px solid #e5e7eb;
+    transform: rotate(45deg);
+  }
+  .pp-apps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pp-app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 4px;
+    border-radius: 12px;
+    color: #1f2937;
+    text-decoration: none;
+    cursor: pointer;
+    &:hover,
+    &:focus-visible,
+    &.is-active {
+      background: #f3f4f6;
+      color: #111111;
+    }
+    &:focus {
+      text-decoration: none;
+      color: #111111;
+    }
+    &:focus-visible {
+      outline: 2px solid #111111;
+      outline-offset: 1px;
+    }
+  }
+  .pp-app-ico {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: #f3f4f6;
+    color: #111111;
+    svg {
+      width: 24px;
+      height: 24px;
+    }
+    svg,
+    svg * {
+      color: inherit;
+    }
+  }
+  .pp-app.is-active .pp-app-ico,
+  .pp-app:hover .pp-app-ico {
+    background: #e5e7eb;
+    color: #111111;
+  }
+  .pp-app-label {
+    max-width: 100%;
+    color: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  header .container.header.pp-signed-in .navbar-brand.min > a {
+    gap: 0.5rem !important;
+    h5 {
+      margin-left: 0 !important;
+    }
+  }
+}
+// Narrow phones: slightly smaller tap targets so the whole row fits on one line next to the logo.
+@media screen and (max-width: 400px) {
+  header .pp-nav-icons {
+    gap: 2px;
+    .pp-nav-btn {
+      width: 36px;
+      height: 36px;
+    }
+    .pp-nav-avatar {
+      height: 36px;
+      margin-left: 2px;
+    }
+  }
+}
+@media screen and (max-width: 374px) {
+  header .pp-nav-icons .pp-nav-btn {
+    width: 34px;
+    height: 34px;
+  }
+  header .container.header.pp-signed-in .navbar-brand.min > a h5 {
+    font-size: 0.98rem;
   }
 }

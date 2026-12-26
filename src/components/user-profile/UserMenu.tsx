@@ -70,6 +70,17 @@ const UserMenu = (): JSX.Element => {
 						</div>
 					</li>
 					<li className="pp-body">
+						{userId && (
+							<Link href={`/user?page=${userId}`}>
+								<a className="pp-item">
+									<span className="pp-ico"><i className="fas fa-user"></i></span>
+									<span>
+										Profile
+										<small>Your posts, petitions and followers</small>
+									</span>
+								</a>
+							</Link>
+						)}
 						<Link href="/mycamp/profile">
 							<a className="pp-item">
 								<span className="pp-ico"><i className="fas fa-cog"></i></span>
@@ -174,7 +185,7 @@ const Wrapper = styled.div`
 		margin-bottom: 3px;
 		padding: 1px 8px;
 		border-radius: 999px;
-		background: #f7a815;
+		background: #18C73E;
 		color: #00401c;
 		font-size: 10px;
 		font-weight: 700;
@@ -299,14 +310,17 @@ const Wrapper = styled.div`
 		display: grid;
 		place-items: center;
 		border-radius: 10px;
-		background: #eef5f0;
-		color: #00401c;
+		background: #f3f4f6;
+		color: #111111;
+		i {
+			color: #111111;
+		}
 	}
 	.pp-logout {
 		color: #b42318;
 		.pp-ico {
-			background: #fdecea;
-			color: #b42318;
+			background: #f3f4f6;
+			color: #111111;
 		}
 		&:hover {
 			background: #fdf1f0;
