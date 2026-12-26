@@ -280,7 +280,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 			<Modal open={open} onClose={handelClose}>
 				<Modal.Header>
 					<div className="border-b border-gray-200 p-3 w-full">
-						<Modal.Title>Find an Expert</Modal.Title>
+						<Modal.Title>Find NGO/Lawyer</Modal.Title>
 					</div>
 				</Modal.Header>
 				<Modal.Body>

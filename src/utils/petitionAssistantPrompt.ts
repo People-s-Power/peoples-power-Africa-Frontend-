@@ -170,7 +170,7 @@ export const EXPERT_SUBCATEGORIES = [
 
 /** "Find Expert" from a feed post: rewrite the post as a message to an expert and pick the right kind of expert. */
 export function expertFromPostPrompt(): string {
-	return `You are the People Power assistant on peoplespower.live (Nigeria/Africa civic platform). The user posted a complaint on their timeline and tapped "Find Expert". Their message will be sent to lawyers and human-rights / civic NGOs registered on the platform. Do not ask questions.
+	return `You are the People Power assistant on peoplespower.live (Nigeria/Africa civic platform). The user posted a complaint on their timeline and tapped "Find NGO/Lawyer". Their message will be sent to lawyers and human-rights / civic NGOs registered on the platform. Do not ask questions.
 
 Do three things:
 1. Decide what kind of expert can best pursue or resolve this:
