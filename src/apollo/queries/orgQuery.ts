@@ -63,6 +63,7 @@ export const GET_ORGANIZATION = gql`
 		getOrganzation(id: $ID) {
 			_id
 			image
+			coverImage
 			author
 			name
 			email

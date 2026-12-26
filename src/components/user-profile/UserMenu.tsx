@@ -8,6 +8,7 @@ import { AccountTypeEnum } from "types/Applicant.types";
 import { TOKEN_NAME } from "utils/constants";
 import router from "next/router";
 import useActiveAccount from "hooks/useActiveAccount";
+import { avatarSrc } from "utils/profileImages";
 
 /**
  * Profile-picture menu: opens right under the picture (Bootstrap/Popper keeps it on screen).
@@ -47,7 +48,7 @@ const UserMenu = (): JSX.Element => {
 					aria-expanded="false"
 					aria-label="Open account menu"
 				>
-					<img src={account?.image} alt="" className="pp-avatar" />
+					<img src={avatarSrc(account?.image, isOrg ? "org" : "user")} alt="" className="pp-avatar" />
 					{isOrg && (
 						<span className="pp-org-dot" title="Using People Power as an organisation">
 							<i className="fas fa-building" aria-hidden="true"></i>
@@ -57,7 +58,7 @@ const UserMenu = (): JSX.Element => {
 				</button>
 				<ul className="dropdown-menu dropdown-menu-end pp-menu">
 					<li className="pp-head">
-						<img src={account?.image} alt="" />
+						<img src={avatarSrc(account?.image, isOrg ? "org" : "user")} alt="" />
 						<div className="pp-who">
 							{isOrg && <div className="pp-badge">Organisation account</div>}
 							<div className="pp-name">{account?.name}</div>
@@ -106,7 +107,7 @@ const UserMenu = (): JSX.Element => {
 								<div className="pp-label">Switch account</div>
 								{others.map((o: any) => (
 									<a key={o._id || o.id} className="pp-item pp-switch" role="button" onClick={() => switchTo(o)}>
-										<img src={o.image || "/images/logo.svg"} alt="" />
+										<img src={avatarSrc(o.image, o.__personal ? "user" : "org")} alt="" />
 										<span>
 											{o.name}
 											<small>{o.__personal ? "Personal account" : "Organisation"}</small>

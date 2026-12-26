@@ -41,6 +41,9 @@ import VictoryCard from "components/VictoryCard"
 import Updates from "components/updates"
 import { MY_PETITION } from "apollo/queries/petitionQuery"
 import FindExpartModal from "components/modals/FindExpartModal"
+import CoverEditor from "components/profile-media/CoverEditor"
+import AvatarEditor from "components/profile-media/AvatarEditor"
+import { operatesOrg } from "hooks/useActiveAccount"
 
 const org = () => {
 	const [campaigns, setCampaigns] = useState<ICampaign[]>([])
@@ -50,8 +53,6 @@ const org = () => {
 	const author = useRecoilValue(UserAtom)
 	const [product, setProduct] = useState(false)
 	const [organization, setOrganization] = useState(false)
-	const [img, setImg] = useState("")
-	const uploadRef = useRef<HTMLInputElement>(null)
 	const [following, setFollow] = useState(false)
 	const [adverts, setAdverts] = useState<any>([])
 	const [posts, setPosts] = useState<any>([])
@@ -239,36 +240,6 @@ const org = () => {
 		localStorage.setItem("page", `${id}`)
 	}
 
-	const handleImg = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const files = e.target.files
-		const reader = new FileReader()
-		if (files && files.length > 0) {
-			reader.readAsDataURL(files[0])
-			reader.onloadend = () => {
-				if (reader.result) {
-					setImg(reader.result as any)
-				}
-			}
-		}
-	}
-
-	const uploadFileToServer = async () => {
-		if (!img) {
-			uploadRef.current?.click()
-		} else {
-			try {
-				// setLoading(true);
-				const { data } = await axios.post(`/organization/uploadimg/${query.page}`, { image: img })
-				toast("Image uploaded successfully")
-				setImg("")
-			} catch (error) {
-				console.log(error)
-			} finally {
-				// setLoading(false);
-			}
-		}
-	}
-
 	if (notOnPP) {
 		return (
 			<FrontLayout showFooter={false}>
@@ -294,24 +265,21 @@ const org = () => {
 				<div className="lg:mx-32">
 					<div className="rounded-md bg-gray-100">
 						<div className="relative ">
-							<div>
-								<img className="w-full h-52" src="https://source.unsplash.com/random/800x400?nature" alt="" />
-							</div>
+							{/* Cover + logo: self-contained editors (components/profile-media); controls only for the organisation's admins. */}
+							<CoverEditor
+								owner={query.page ? { kind: "org", id: String(query.page) } : null}
+								src={user?.coverImage}
+								canEdit={!!user && operatesOrg(author, user)}
+								onChange={(url) => setUser((u: any) => ({ ...u, coverImage: url }))}
+							/>
 							<div className="edit-sec relative sm:w-[90%] lg:left-10 left-2 -top-20">
 								<div className="py-3 mb-4 d-flex">
-									<div className="pro-img-wrap rounded-circle position-relative">
-										<input type="file" ref={uploadRef} onChange={handleImg} />
-										<button className="btn p-0 z-50" onClick={uploadFileToServer}>
-											<i
-												className={`fas fs-5 d-flex align-items-center justify-content-center  rounded-circle  text-secondary ${img ? "fa-save" : "fa-pencil-alt"
-													}`}
-											></i>
-										</button>
-
-										<div className="pro-img position-relative rounded-circle">
-											<img src={img || user?.image || "/images/user.png"} alt="" className="position-absolute" />
-										</div>
-									</div>
+									<AvatarEditor
+										owner={query.page ? { kind: "org", id: String(query.page) } : null}
+										src={user?.image}
+										canEdit={!!user && operatesOrg(author, user)}
+										onChange={(url) => setUser((u: any) => ({ ...u, image: url }))}
+									/>
 								</div>
 								<div className="">
 									<div className="lg:flex justify-between">

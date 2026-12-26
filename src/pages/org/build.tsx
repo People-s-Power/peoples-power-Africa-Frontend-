@@ -18,6 +18,7 @@ import { UPDATE_ORG, GET_ORGANIZATION } from "apollo/queries/orgQuery"
 import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import FollowCard from "components/FollowCard"
+import { saveAvatar, shrinkImageFile, uploadErrorMessage } from "utils/profileImages"
 
 function Buildprofile(): React.ReactElement {
 	const user = useRecoilValue(UserAtom)
@@ -90,17 +91,13 @@ function Buildprofile(): React.ReactElement {
 	const onPrevious = () => onChange(step - 1)
 
 	const handleImg = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		// const { files } = e.target;
-		// setImg(URL.createObjectURL(files?.[0] as any));
-		const files = e.target.files
-		const reader = new FileReader()
-		if (files && files.length > 0) {
-			reader.readAsDataURL(files[0])
-			reader.onloadend = () => {
-				if (reader.result) {
-					setImg(reader.result as any)
-				}
-			}
+		// Resized in the browser: a full-size phone photo is over the API's 5 MB request limit.
+		const file = e.target.files?.[0]
+		if (!file) return
+		try {
+			setImg(await shrinkImageFile(file, 800))
+		} catch (err: any) {
+			toast.error(err?.ppMessage || "This photo can't be used. Please choose a JPG or PNG picture.")
 		}
 	}
 	const follow = async (user) => {
@@ -126,12 +123,13 @@ function Buildprofile(): React.ReactElement {
 		} else {
 			try {
 				// setLoading(true);
-				const { data } = await axios.post(`/organization/uploadimg/${query.page}`, { image: img })
+				await saveAvatar({ kind: "org", id: String(query.page) }, img)
 				toast("Image uploaded successfully")
 				setImg("")
 				onNext()
 			} catch (error) {
 				console.log(error)
+				toast.error(uploadErrorMessage(error, "logo"))
 			} finally {
 				// setLoading(false);
 			}
