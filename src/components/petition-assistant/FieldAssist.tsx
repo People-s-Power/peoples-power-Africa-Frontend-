@@ -10,15 +10,38 @@
  *   The result is shown in a preview with Replace / Insert below (body) / Discard; nothing is overwritten
  *   without a click.
  * Renders nothing unless GET /api/petition-assistant reports enabled (fetched once per page, shared cache).
+ * mode="post" (Make a Post, field="post") and mode="event" (Create Event, field="title" | "description") send the
+ * same request to the post/event modes of /api/petition-assistant (utils/postEventAssist.ts), with the profile
+ * location so the AI can name the right office; petition forms keep the default mode="field" unchanged.
  * Uses fetch with relative URLs on purpose: axios.defaults.baseURL points at the external backend.
  */
 import { Check, Loader2, Mic, Sparkles, Square, X } from "lucide-react"
 import { KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { detectMicMode, getSpeechRecognitionCtor, MicMode, useAssistantStatus } from "./useAssistantStatus"
 
-export type AssistField = "title" | "aim" | "body" | "target" | "message"
+export type AssistField = "title" | "aim" | "body" | "target" | "message" | "post" | "description"
 export type AssistAction = "write" | "improve" | "shorten" | "translate_en"
-export type AssistContext = { title?: string; aim?: string; body?: string; target?: string; category?: string }
+export type AssistMode = "field" | "post" | "event"
+export type AssistContext = {
+	title?: string
+	aim?: string
+	body?: string
+	target?: string
+	category?: string
+	/** Event form only (mode="event"). */
+	description?: string
+	type?: string
+	startDate?: string
+	endDate?: string
+	time?: string
+}
+
+const CONTEXT_KEYS: Record<AssistMode, readonly (keyof AssistContext)[]> = {
+	field: ["title", "aim", "body", "target", "category"],
+	post: ["category"],
+	event: ["title", "description", "type", "startDate", "endDate", "time"],
+}
+const LONG_FIELDS: AssistField[] = ["body", "message", "post", "description"]
 
 const MAX_CHARS = 6000
 const MAX_RECORD_MS = 120000
@@ -30,6 +53,8 @@ export const FIELD_LABELS: Record<AssistField, string> = {
 	body: "petition text",
 	target: "addressed to",
 	message: "message",
+	post: "post",
+	description: "description",
 }
 
 const ACTION_LABELS: Record<AssistAction, string> = {
@@ -79,6 +104,8 @@ export default function FieldAssist({
 	ai = true,
 	maxLength,
 	compact = false,
+	mode = "field",
+	profile,
 }: {
 	field: AssistField
 	value: string
@@ -94,6 +121,10 @@ export default function FieldAssist({
 	maxLength?: number
 	/** Icon-only mic for tight rows (the live comment box); status in the tooltip, errors in a small card above. */
 	compact?: boolean
+	/** "field" = petition forms and the live studio (default); "post" = Make a Post; "event" = Create Event. */
+	mode?: AssistMode
+	/** Profile location (post/event modes only), so the AI can name the right office. */
+	profile?: { country?: string; city?: string }
 }): JSX.Element | null {
 	const status = useAssistantStatus()
 	const [micMode, setMicMode] = useState<MicMode>(null)
@@ -125,7 +156,7 @@ export default function FieldAssist({
 	const actions: AssistAction[] = useMemo(() => {
 		if (isEmpty) return ["write"]
 		const a: AssistAction[] = ["improve"]
-		if (field === "body" || field === "aim" || field === "message") a.push("shorten")
+		if (field === "body" || field === "aim" || field === "message" || field === "post" || field === "description") a.push("shorten")
 		a.push("translate_en")
 		return a
 	}, [isEmpty, field])
@@ -136,7 +167,7 @@ export default function FieldAssist({
 			const t = (text || "").trim()
 			if (!t) return
 			const prev = valueRef.current || ""
-			const next = (prev.trim() ? `${prev.replace(/\s+$/, "")} ${t}` : t).slice(0, maxLength || (field === "body" || field === "message" ? 20000 : MAX_CHARS))
+			const next = (prev.trim() ? `${prev.replace(/\s+$/, "")} ${t}` : t).slice(0, maxLength || (LONG_FIELDS.includes(field) ? 20000 : MAX_CHARS))
 			valueRef.current = next
 			onChange(next)
 		},
@@ -313,11 +344,17 @@ export default function FieldAssist({
 			setError(errorMessage("text_too_long", 400))
 			return
 		}
+		if (mode === "post" && !text) {
+			setError("Type or speak a few words about your post first, then tap AI.")
+			return
+		}
 		const ctx: AssistContext = {}
-		;(["title", "aim", "body", "target", "category"] as const).forEach((k) => {
+		CONTEXT_KEYS[mode].forEach((k) => {
 			const v = context?.[k]
 			if (k !== field && typeof v === "string" && v.trim()) ctx[k] = v.trim().slice(0, MAX_CHARS)
 		})
+		// Profile cities can be placeholders ("----"): only send values with letters.
+		const place = (v?: string) => (typeof v === "string" && /[A-Za-z\u00C0-\u024F]/.test(v) ? v.trim().slice(0, 60) : "")
 		abortRef.current?.abort()
 		const ctrl = new AbortController()
 		abortRef.current = ctrl
@@ -326,7 +363,11 @@ export default function FieldAssist({
 			const r = await fetch("/api/petition-assistant", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ mode: "field", field, action, text, context: ctx, lang }),
+				body: JSON.stringify(
+					mode === "field"
+						? { mode: "field", field, action, text, context: ctx, lang }
+						: { mode, field, action, text, context: ctx, lang, profile: { country: place(profile?.country), city: place(profile?.city) } },
+				),
 				signal: ctrl.signal,
 			})
 			const data = await r.json().catch(() => null)

@@ -88,6 +88,52 @@ numbers, names or events. Tests: `node tests/live/liveAssist.test.js`.
 
 All of these are hidden when `GET /api/petition-assistant` says `enabled: false`.
 
+## Posts and events (Make a Post, Create Event)
+
+The same mic + "✨ AI" toolbar (`FieldAssist`) sits under the post text of **Make a Post**
+(`components/modals/CreatePost.tsx`, `mode="post" field="post"`) and under the **Title of Event** and **About event**
+boxes of **Create/Edit event** (`components/modals/CreateEvent.tsx`, `mode="event"`, fields `title` / `description`),
+with one `AiNotice` per form. It is hidden by the same `GET /api/petition-assistant` check, and the mic uses the same
+`/api/transcribe` / Web Speech fallback. The post and event mutations are unchanged (createPost still sends
+`autoPostEnabled`).
+
+`POST /api/petition-assistant` with
+`{ "mode": "post", "action": "write"|"improve"|"shorten"|"translate_en", "text": string, "context"?: { category? },
+"profile"?: { country?, city? }, "lang"? }` or
+`{ "mode": "event", "field": "title"|"description", "action": ..., "text"?: string,
+"context"?: { title?, description?, type?, startDate?, endDate?, time? }, "profile"?, "lang"? }` returns
+`{ "suggestion": string }`. Code: `src/utils/postEventAssist.ts` (validation, prompts, parsing), called from
+`petition-assistant.ts` after the key check; same rate limit (`assistant` scope, daily cap) and error shapes as the
+per-field mode. A post needs some text first (the UI says so without calling the server); an event field can be
+written from the other event fields.
+
+The prompts use `FROM_POST_RULES`: the AI works out what the person needs and adds checkable context (the rights or
+laws involved, the right office for the profile location, a clear ask and what readers or attendees can do), but
+never invents facts about the incident or event (dates, venue, speakers, numbers): it inserts `[add detail: …]` /
+`[to confirm]` instead. Non-complaint posts (announcements, thanks, updates) are written for their own purpose.
+Limits: post ≤ 3,000 chars (60–220 words asked), event title ≤ 100 chars, description ≤ 3,000 chars (80–250 words).
+Tests: `node tests/assistant/post-event.test.js`.
+
+## Comments, replies and inbox messages (compact helper)
+
+`src/components/petition-assistant/CompactAssist.tsx` is a small mic icon + AI icon (inline SVG, no emoji) for
+one-line boxes: the feed comment and reply boxes of every card (`components/Interaction.tsx`: posts, petitions,
+events, updates, victories, adverts), the petition page's "Why do you endorse?" box
+(`campaign-comp/EndorseCampaignComp.tsx`), and the inbox composers (`pages/messages.tsx`, the chat pop-up
+`components/MessageSingle.tsx`). Voice uses `useDictation.ts` (same `/api/transcribe` / Web Speech fallback as
+`FieldAssist`). The AI menu offers "Suggest a comment / reply / reason" when the box is empty, otherwise Improve /
+Shorten / Translate to English. The answer goes straight into the box (with Undo) for the person to edit; nothing is
+ever sent automatically. Hidden by the same status check. In the inbox composers the notices render in a strip
+above the box (`noticeSlotId`), and the icons sit in the box's right padding, so neither ever covers the text.
+
+`POST /api/petition-assistant` with
+`{ "mode": "comment", "action": "suggest"|"improve"|"shorten"|"translate_en", "text"?: string,
+"context"?: { post?, postType?, replyTo? }, "profile"? }` or
+`{ "mode": "message", "action": ..., "text"?: string, "context"?: { messages?: [{ me: boolean, text }] }, "profile"? }`
+returns `{ "suggestion" }`. Only what is needed is sent: the post's plain text (≤ 1,500 chars) and the comment being
+replied to, or the last 6 text messages marked mine/theirs (no names, ids or files). Code: `src/utils/replyAssist.ts`;
+same key check, rate limit and error shapes. Comments ≤ 60 words (600 chars), messages ≤ 120 words (1,200 chars).
+
 ## Image generation ("🎨 Generate image with AI")
 
 `POST /api/petition-image` with `{ title?, aim?, body?, target?, style?: "illustration"|"poster"|"symbolic", extra? }`

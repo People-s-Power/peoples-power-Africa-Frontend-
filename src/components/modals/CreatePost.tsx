@@ -15,6 +15,7 @@ import CreateEvent from "./CreateEvent"
 import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import useActiveAccount from "hooks/useActiveAccount"
+import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
 
 const CreatePost = ({
 	open,
@@ -231,6 +232,16 @@ const CreatePost = ({
 						className="w-full h-32 border border-white text-sm"
 						placeholder="Start your complaint..."
 					></textarea>
+					{/* Voice + AI help, same as the Start Petition form; hidden when the assistant is off. */}
+					<FieldAssist
+						field="post"
+						mode="post"
+						value={body}
+						onChange={setBody}
+						context={{ category: category === "Add Category" ? "" : category }}
+						profile={{ country: (author as any)?.country, city: (author as any)?.city }}
+					/>
+					<AiNotice className="mt-1" />
 				</Modal.Body>
 				<div className="z-40">
 					<Dropdown placement="topStart" title={<div className="text-sm text-warning">{category}</div>}>

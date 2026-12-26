@@ -5,6 +5,8 @@ import { Dropdown } from "rsuite";
 import { Loader } from "rsuite"
 import Link from "next/link";
 import Online from "./Online";
+import CompactAssist, { lastLines } from "./petition-assistant/CompactAssist"
+import { useAssistantStatus } from "./petition-assistant/useAssistantStatus"
 
 const MessageSingle = ({ messages, active, close }: { messages: any, active: any, close: any }) => {
   const [filesPreview, setFilePreview] = useState<any>([])
@@ -15,6 +17,7 @@ const MessageSingle = ({ messages, active, close }: { messages: any, active: any
   const [message, setMessage] = useState<any>("")
   const uploadRef = useRef<HTMLInputElement>(null)
   const [hidden, setHidden] = useState(false)
+  const ai = useAssistantStatus()
 
   const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (filesPreview.length < 1) {
@@ -198,14 +201,27 @@ const MessageSingle = ({ messages, active, close }: { messages: any, active: any
             </div> :
               show?.blocked !== true ? (show !== null ? (
                 <div className="fixed bottom-1 w-[22%] bg-white ">
+                  {/* AI/voice status line: above the composer so it never covers the text. */}
+                  <div id="pp-chat-assist-notice" aria-live="polite" />
                   <div className="flex relative">
                     <textarea
                       onChange={(e) => setMessage(e.target.value)}
-                      className="w-full h-12 text-sm p-2 bg-gray-200"
+                      className={`w-full h-12 text-sm ${ai.enabled ? "py-2 pl-2 pr-[4.5rem]" : "p-2"} bg-gray-200`}
                       placeholder="Write a message"
                       value={message}
                       onFocus={() => sendTyping(show?.users[1]._id === active.id || active._id ? show.users[0]?._id : show?.users[1]?._id)}
                     ></textarea>
+                    {/* Voice + AI help (last few text messages as context; never sends by itself). */}
+                    <CompactAssist
+                      className="absolute bottom-1 right-1"
+                      mode="message"
+                      placement="top"
+                      noticeSlotId="pp-chat-assist-notice"
+                      value={message}
+                      onChange={setMessage}
+                      context={{ messages: lastLines(show?.messages, active?.id || active?._id) }}
+                      profile={{ country: active?.country, city: active?.city }}
+                    />
                   </div>
                   {/* {star === false ? ( */}
                   <div className="flex justify-between p-1">

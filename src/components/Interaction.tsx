@@ -28,6 +28,8 @@ import { DELETE_VICTORIES } from "apollo/queries/victories"
 import { LIKE_COMMENT, LIKE_REPLY, REMOVE_COMMENT, REPLY_COMMENT, EDIT_COMMENT, REMOVE_REPLY, EDIT_REPLY } from "apollo/queries/commentsQuery"
 import { CampaignShareMenuList } from "./campaign-comp/Share"
 import { DELETE_PETITION } from "apollo/queries/petitionQuery"
+import CompactAssist, { plainText } from "./petition-assistant/CompactAssist"
+import { useAssistantStatus } from "./petition-assistant/useAssistantStatus"
 
 const CampComp = ({ post }: { post: any }): JSX.Element => {
 	const router = useRouter()
@@ -57,6 +59,10 @@ const CampComp = ({ post }: { post: any }): JSX.Element => {
 	const [update, setUpdate] = useState(null)
 	const [victories, setVictories] = useState(null)
 	const [single, setSingle] = useState(null)
+	// Voice + AI help in the comment box: only the post text is sent as context.
+	const ai = useAssistantStatus()
+	const postText = plainText(post?.title, post?.name, post?.aim, post?.body, post?.description, post?.excerpt)
+	const postType = String(post?.__typename || "post").toLowerCase()
 
 	useQuery(GET_ORGANIZATIONS, {
 		variables: { ID: author?.id },
@@ -449,8 +455,17 @@ const CampComp = ({ post }: { post: any }): JSX.Element => {
 							value={content}
 							// onKeyPress={(e) => comment(e, post._id)}
 							onChange={(e) => setContent(e.target.value)}
-							className="p-2 w-full border border-black text-sm"
+							className={`${ai.enabled ? "py-2 pl-2 pr-[7.5rem]" : "p-2"} w-full border border-black text-sm`}
 							placeholder={post.__typename === "Petition" ? "What is your reason for endorsing this Petition?" : "Write a comment"}
+						/>
+						<CompactAssist
+							className="absolute right-[46px] top-1/2 -translate-y-1/2"
+							mode="comment"
+							label={post.__typename === "Petition" ? "reason" : "comment"}
+							value={content}
+							onChange={setContent}
+							context={{ post: postText, postType }}
+							profile={{ country: author?.country, city: author?.city }}
 						/>
 						<div className="absolute top-4 right-6">
 							{loading ? <Loader /> : <img src="./images/send.png" onClick={(e) => single === null ? commentBtn(post._id) : editComment()} className="w-6 h-6 cursor-pointer" alt="" />}
@@ -470,7 +485,7 @@ const CampComp = ({ post }: { post: any }): JSX.Element => {
 											<ReactTimeAgo date={new Date(comment.createdAt)} />{" "}
 										</div>
 									</div>
-									<RepliesComp comment={comment} setSingle={() => { setSingle(comment), setContent(single?.content) }} deleteComment={() => deleteComment(index)} />
+									<RepliesComp comment={comment} postText={postText} setSingle={() => { setSingle(comment), setContent(single?.content) }} deleteComment={() => deleteComment(index)} />
 								</div>
 							</div>
 						))
@@ -496,7 +511,8 @@ const CampComp = ({ post }: { post: any }): JSX.Element => {
 
 export default CampComp
 
-export function RepliesComp({ comment, deleteComment, setSingle }: any) {
+export function RepliesComp({ comment, deleteComment, setSingle, postText = "" }: any) {
+	const ai = useAssistantStatus()
 	const [reply, setReply] = useState("")
 	const [loading2, setLoading2] = useState(false)
 	const author = useRecoilValue(UserAtom)
@@ -634,8 +650,17 @@ export function RepliesComp({ comment, deleteComment, setSingle }: any) {
 							type="text"
 							value={reply}
 							onChange={(e) => setReply(e.target.value)}
-							className="p-2 w-full border border-black text-sm"
+							className={`${ai.enabled ? "py-2 pl-2 pr-[7.5rem]" : "p-2"} w-full border border-black text-sm`}
 							placeholder={"Reply comment"}
+						/>
+						<CompactAssist
+							className="absolute right-[46px] top-1/2 -translate-y-1/2"
+							mode="comment"
+							label="reply"
+							value={reply}
+							onChange={setReply}
+							context={{ post: postText, replyTo: plainText(comment?.content) }}
+							profile={{ country: author?.country, city: author?.city }}
 						/>
 						<div className="absolute top-4 right-6">
 							{loading2 ? <Loader /> : <img src="./images/send.png" onClick={(e) => { single === null ? replyBtn(comment) : editReply() }} className="w-6 h-6 cursor-pointer" alt="" />}
