@@ -7,12 +7,16 @@ import React, { useCallback, useEffect, useRef, useState } from "react"
 import { SITE_URL } from "utils/siteConfig"
 import { HTTP_URI } from "utils/constants"
 import { rememberOwn } from "utils/live/feedLive"
+import { forgetRec, layoutHint, rememberRec } from "utils/live/replayClient"
 import { LiveChatMobile, LiveChatSidePanel, ReactionFloats, useLiveChat } from "./LiveChat"
 import { LiveBadge, LiveRulesList } from "./LiveRules"
-import { liveErrorMessage, signInToken } from "./useLiveStatus"
+import { liveErrorMessage, signInToken, useLiveStatus } from "./useLiveStatus"
 
 type Phase = "setup" | "starting" | "live" | "ending" | "ended"
-type Session = { channel: string; ticket: string; appId: string; uid: number; token: string; hostProof?: string }
+/** hostKey: only when replays are on; lets the studio start the replay recording (POST /api/live/record). */
+type Session = { channel: string; ticket: string; appId: string; uid: number; token: string; hostProof?: string; hostKey?: string }
+type Replay = { id: string; rec: string }
+type ReplayState = "recording" | "saving" | "saved" | "removing" | "removed" | "remove_failed"
 
 const TITLE_MAX = 100
 
@@ -65,6 +69,12 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [streamQuery, setStreamQuery] = useState("")
 	const [notified, setNotified] = useState<number | null>(null)
 	const [chatFor, setChatFor] = useState<{ channel: string; hostProof?: string } | null>(null)
+	const status = useLiveStatus()
+	// Replay recording (only when replays are on and the server started one). Any failure just means no replay.
+	const [replay, setReplay] = useState<Replay | null>(null)
+	const [replayState, setReplayState] = useState<ReplayState>("recording")
+	const recRef = useRef<Replay | null>(null)
+	const stopPromiseRef = useRef<Promise<boolean> | null>(null)
 	// Live comments and reactions while live. The host proof lets the host delete any comment.
 	const chat = useLiveChat(phase === "live" && chatFor ? chatFor.channel : "", chatFor?.hostProof)
 
@@ -112,6 +122,76 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		clientRef.current = null
 	}, [])
 
+	/** Asks the server to stop the recording (once). Never blocks the end screen. */
+	const stopReplay = useCallback((): Promise<boolean> | null => {
+		const r = recRef.current
+		if (!r) return stopPromiseRef.current
+		recRef.current = null
+		setReplayState("saving")
+		stopPromiseRef.current = fetch("/api/live/record", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ action: "stop", rec: r.rec }),
+		})
+			.then((res) => res.ok)
+			.catch(() => false)
+			.then((ok) => {
+				setReplayState((s) => (s === "saving" ? "saved" : s))
+				return ok
+			})
+		return stopPromiseRef.current
+	}, [])
+
+	/** Starts the replay recording once the host is live. Best effort: the stream never waits for it. */
+	const startReplay = async (s: Session) => {
+		if (!s.hostKey) return
+		try {
+			const r = await fetch("/api/live/record", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					action: "start",
+					channel: s.channel,
+					ticket: s.ticket,
+					hostKey: s.hostKey,
+					layout: layoutHint(camRef.current?.getMediaStreamTrack?.(), window),
+				}),
+			})
+			if (!r.ok) return
+			const d = await r.json().catch(() => null)
+			const id = d?.replay?.id
+			const rec = d?.replay?.rec
+			if (typeof id !== "string" || typeof rec !== "string") return
+			rememberRec(id, rec)
+			recRef.current = { id, rec }
+			setReplayState("recording")
+			setReplay({ id, rec })
+			// The host ended the stream while the recording was starting: stop it straight away.
+			if (sessionRef.current?.channel !== s.channel) stopReplay()
+		} catch {
+			// no replay for this stream
+		}
+	}
+
+	const removeReplay = async () => {
+		if (!replay || !window.confirm("Remove your replay? It will no longer be shown on People Power.")) return
+		setReplayState("removing")
+		await (stopPromiseRef.current || Promise.resolve(true))
+		try {
+			const r = await fetch("/api/live/record", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ action: "remove", rec: replay.rec }),
+			})
+			if (r.ok) {
+				forgetRec(replay.id)
+				setReplayState("removed")
+			} else setReplayState("remove_failed")
+		} catch {
+			setReplayState("remove_failed")
+		}
+	}
+
 	const goLive = async () => {
 		setError("")
 		if (!title.trim()) return setError(liveErrorMessage("invalid_title"))
@@ -141,6 +221,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		const link = `${SITE_URL}/live/${session.channel}?t=${encodeURIComponent(session.ticket)}`
 		setShareLink(link)
 		setNotified(null)
+		setReplay(null)
+		recRef.current = null
+		stopPromiseRef.current = null
 		rememberOwn(session.channel)
 		try {
 			const AgoraRTC = agoraRef.current
@@ -157,6 +240,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 			await client.publish([micRef.current, camRef.current])
 			setChatFor({ channel: session.channel, hostProof: typeof session.hostProof === "string" ? session.hostProof : undefined })
 			setPhase("live")
+			startReplay(session)
 			notifyFollowers(title.trim(), link).then((n) => {
 				if (sessionRef.current?.channel === session.channel) setNotified(n)
 			})
@@ -168,17 +252,19 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		}
 	}
 
-	// Ending a stream is just leaving the channel: nothing is stored, so there is nothing to clean up on the server.
+	// Ending a stream is leaving the channel. When a replay is being recorded, the recording is stopped too
+	// (in the background; the end screen does not wait for it).
 	const finish = useCallback(async () => {
 		if (!sessionRef.current) return
 		setPhase("ending")
 		await leaveAgora()
+		stopReplay()
 		closeTracks()
 		sessionRef.current = null
 		setChatFor(null)
 		setPreviewOn(false)
 		setPhase("ended")
-	}, [closeTracks, leaveAgora])
+	}, [closeTracks, leaveAgora, stopReplay])
 
 	// Viewer count.
 	useEffect(() => {
@@ -206,11 +292,21 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	useEffect(() => {
 		const onHide = () => {
 			clientRef.current?.leave().catch(() => undefined)
+			// Stop the replay recording too (otherwise it ends by itself 60 seconds after the host has gone).
+			const r = recRef.current
+			if (r && typeof navigator !== "undefined" && navigator.sendBeacon) {
+				recRef.current = null
+				try {
+					navigator.sendBeacon("/api/live/record", new Blob([JSON.stringify({ action: "stop", rec: r.rec })], { type: "application/json" }))
+				} catch {
+					// ignore
+				}
+			}
 		}
 		window.addEventListener("pagehide", onHide)
 		return () => {
 			window.removeEventListener("pagehide", onHide)
-			clientRef.current?.leave().catch(() => undefined)
+			onHide()
 			closeTracks()
 		}
 	}, [closeTracks])
@@ -251,7 +347,34 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 			<div className="mx-auto max-w-xl rounded-lg border border-gray-200 bg-white p-5">
 				<h1 className="mb-2 text-xl font-bold">Your stream has ended</h1>
 				{endNote && <p className="text-sm text-gray-700">{endNote}</p>}
-				<p className="text-sm text-gray-700">Your stream was not recorded or saved.</p>
+				{replay ? (
+					<div className="mt-2 rounded border border-[#8FE3A2] bg-[#EBFFEB] p-3">
+						{replayState === "removed" ? (
+							<p className="m-0 text-sm text-gray-800">Your replay has been removed. It is not shown on People Power.</p>
+						) : (
+							<>
+								<p className="m-0 text-sm font-bold text-[#0B6E4F]">{replayState === "saving" ? "Saving your replay…" : "Your replay is being saved"}</p>
+								<p className="m-0 mt-1 text-sm text-gray-800">It will be ready on People Power in a few minutes.</p>
+								<div className="mt-3 flex flex-wrap items-center gap-3">
+									<Link href={`/live/replay/${replay.id}`}>
+										<a className="rounded-full bg-[#18C73E] px-4 py-2 text-sm font-bold text-gray-900 no-underline hover:bg-[#12A833]">Open your replay</a>
+									</Link>
+									<button
+										type="button"
+										onClick={removeReplay}
+										disabled={replayState === "removing"}
+										className="rounded-full border border-red-600 bg-white px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50"
+									>
+										{replayState === "removing" ? "Removing..." : "Remove replay"}
+									</button>
+								</div>
+								{replayState === "remove_failed" && <p className="m-0 mt-2 text-sm text-red-600">The replay could not be removed. Please try again.</p>}
+							</>
+						)}
+					</div>
+				) : (
+					<p className="text-sm text-gray-700">Your stream was not recorded or saved.</p>
+				)}
 				<div className="mt-3 flex flex-wrap gap-3">
 					<Link href="/live">
 						<a className="rounded-full border border-gray-300 px-4 py-2 text-sm no-underline">All live streams</a>
@@ -378,7 +501,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 							</p>
 						)}
 						<p className="mt-2 text-xs text-gray-600">
-							This stream is not recorded or saved. When you end it, it is gone. Comments are not saved after the stream ends.
+							{replay
+								? "This stream is being recorded. When you end it, the replay is shown on People Power (you can remove it). Comments are not saved after the stream ends."
+								: "This stream is not recorded or saved. When you end it, it is gone. Comments are not saved after the stream ends."}
 						</p>
 						{chat.isHost && <p className="mt-1 text-xs text-gray-600">You can delete any comment on your stream.</p>}
 					</>
@@ -415,7 +540,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						</label>
 						<div className="mb-3 rounded border border-[#8FE3A2] bg-[#EBFFEB] p-3">
 							<p className="mb-2 text-sm font-bold">Before you go live</p>
-							<LiveRulesList />
+							<LiveRulesList recorded={status.replays} />
 							<label className="mt-3 flex items-start gap-2 text-sm">
 								<input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1" />
 								<span>I have read these rules and I will follow them.</span>

@@ -2,8 +2,9 @@
  * Live streaming configuration (server-side only). Every value comes from environment variables;
  * see docs/GO_LIVE.md. Never import this file from client code.
  *
- * Streams are not recorded or stored. There is no database: everything a page needs is carried in the
- * Agora channel name and in a signed share link (see utils/live/channel.ts and utils/live/ticket.ts).
+ * There is no database: everything a page needs is carried in the Agora channel name and in a signed share
+ * link (see utils/live/channel.ts and utils/live/ticket.ts). Streams are recorded only when replays are
+ * configured (LIVE_REC_*, see utils/live/recording.ts); replay metadata then lives in S3.
  */
 
 export type LiveConfig = {

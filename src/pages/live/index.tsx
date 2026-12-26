@@ -4,6 +4,7 @@ import Link from "next/link"
 import React, { useEffect, useState } from "react"
 import { useGoLive } from "components/live/GoLive"
 import { LiveBadge } from "components/live/LiveRules"
+import ReplaysSection from "components/live/Replays"
 import { useLiveStatus } from "components/live/useLiveStatus"
 
 type Item = { id: string; title: string; hostName: string; viewers: number }
@@ -72,8 +73,14 @@ const LivePage = (): JSX.Element => {
 									))}
 								</ul>
 							)}
-							<h2 className="mb-1 mt-6 text-lg font-bold">Replays</h2>
-							<p className="text-sm text-gray-600">Replays are coming soon. For now, live streams are not recorded or saved.</p>
+							{status.replays ? (
+								<ReplaysSection />
+							) : (
+								<>
+									<h2 className="mb-1 mt-6 text-lg font-bold">Replays</h2>
+									<p className="text-sm text-gray-600">Replays are coming soon. For now, live streams are not recorded or saved.</p>
+								</>
+							)}
 						</>
 					)}
 				</div>

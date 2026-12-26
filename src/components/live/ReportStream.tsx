@@ -8,8 +8,9 @@ const REASONS: { value: string; label: string }[] = [
 	{ value: "other", label: "Something else" },
 ]
 
-/** "Report this stream" button and form. Sends the report to /api/live/report for moderators. */
-export default function ReportStream({ channel }: { channel: string }): JSX.Element {
+/** "Report this stream" button and form. Sends the report to /api/live/report for moderators. Pass replayId on a replay page. */
+export default function ReportStream({ channel, replayId }: { channel: string; replayId?: string }): JSX.Element {
+	const what = replayId ? "replay" : "stream"
 	const [open, setOpen] = useState(false)
 	const [reason, setReason] = useState("")
 	const [details, setDetails] = useState("")
@@ -22,7 +23,7 @@ export default function ReportStream({ channel }: { channel: string }): JSX.Elem
 			const r = await fetch("/api/live/report", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ channel, reason, details: details.trim() || undefined }),
+				body: JSON.stringify({ channel, reason, details: details.trim() || undefined, replay: replayId }),
 			})
 			setState(r.ok ? "sent" : "error")
 		} catch {
@@ -34,13 +35,13 @@ export default function ReportStream({ channel }: { channel: string }): JSX.Elem
 	if (!open)
 		return (
 			<button type="button" className="text-sm text-red-600 underline" onClick={() => setOpen(true)}>
-				Report this stream
+				Report this {what}
 			</button>
 		)
 	return (
 		<div className="rounded border border-gray-300 p-3">
 			<fieldset>
-				<legend className="mb-2 text-sm font-bold">What is wrong with this stream?</legend>
+				<legend className="mb-2 text-sm font-bold">What is wrong with this {what}?</legend>
 				{REASONS.map((r) => (
 					<label key={r.value} className="mb-1 flex items-start gap-2 text-sm">
 						<input type="radio" name="report-reason" value={r.value} checked={reason === r.value} onChange={() => setReason(r.value)} className="mt-1" />
