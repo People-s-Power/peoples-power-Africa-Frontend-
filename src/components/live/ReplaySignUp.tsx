@@ -1,12 +1,28 @@
 /**
- * Locked replay frame for signed-out visitors on /live/replay/[id]: the dark video frame in the replay's shape
- * (play glyph and title faintly visible) with a "Sign up to watch this replay" pop-up on top of it.
+ * Locked replay frame for signed-out visitors on /live/replay/[id]: the video frame in the replay's shape
+ * (the poster picture from the recording when there is one, dimmed and blurred; play glyph and title faintly
+ * visible) with a "Sign up to watch this replay" pop-up on top of it.
  * There is no close button and no video: the replay only loads once the person is signed in.
  */
 import Link from "next/link"
 import React from "react"
 
-export default function ReplaySignUp({ title, portrait, signupHref, loginHref }: { title: string; portrait: boolean; signupHref: string; loginHref: string }): JSX.Element {
+export default function ReplaySignUp({
+	title,
+	portrait,
+	signupHref,
+	loginHref,
+	posterUrl,
+}: {
+	title: string
+	portrait: boolean
+	signupHref: string
+	loginHref: string
+	/** Picture from the recording, shown dimmed and blurred behind the pop-up (no video, no media URL). */
+	posterUrl?: string | null
+}): JSX.Element {
+	const [posterFailed, setPosterFailed] = React.useState(false)
+	const poster = posterUrl && !posterFailed ? posterUrl : null
 	return (
 		<div
 			className="relative mx-auto overflow-hidden rounded-lg"
@@ -21,6 +37,17 @@ export default function ReplaySignUp({ title, portrait, signupHref, loginHref }:
 		>
 			{/* Gives the frame the replay's shape (aspect-ratio on the frame itself would widen it past the page). */}
 			<div aria-hidden="true" style={{ width: "100%", aspectRatio: portrait ? "9 / 16" : "16 / 9" }} />
+			{poster && (
+				<img
+					src={poster}
+					alt=""
+					aria-hidden="true"
+					onError={() => setPosterFailed(true)}
+					className="absolute inset-0 block h-full w-full object-cover"
+					style={{ transform: "scale(1.04)" }}
+					data-testid="replay-locked-poster"
+				/>
+			)}
 			{/* What is behind the pop-up: faint play glyph and title, like a paused video. Glyph above the centre so the pop-up does not hide it on taller frames. */}
 			<div className="absolute left-0 right-0 flex justify-center" aria-hidden="true" style={{ top: "8%", opacity: 0.45 }}>
 				<span className="flex h-16 w-16 items-center justify-center rounded-full text-2xl" style={{ background: "#ffffff", color: "#4B5563", boxShadow: "0 2px 8px rgba(0,0,0,0.15)" }}>
@@ -31,7 +58,15 @@ export default function ReplaySignUp({ title, portrait, signupHref, loginHref }:
 				{title}
 			</p>
 			{/* Dimmed, slightly blurred backdrop over the video area only. */}
-			<div className="absolute inset-0" style={{ background: "rgba(107, 114, 128, 0.18)", backdropFilter: "blur(3px)", WebkitBackdropFilter: "blur(3px)" }} />
+			<div
+				className="absolute inset-0"
+				style={{
+					// With a poster: darker dim so the white pop-up stands out; the picture stays recognisable.
+					background: poster ? "rgba(17, 24, 39, 0.38)" : "rgba(107, 114, 128, 0.18)",
+					backdropFilter: "blur(3px)",
+					WebkitBackdropFilter: "blur(3px)",
+				}}
+			/>
 			<div className="absolute inset-0 flex items-center justify-center p-4">
 				<div
 					role="dialog"

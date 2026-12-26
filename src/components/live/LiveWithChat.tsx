@@ -1,18 +1,18 @@
 /**
  * Watch page layout with live comments and reactions: the video (with floating reactions) and stream info on the
- * left, the comments panel on the right on desktop; on phones, the reactions bar and a comments bottom sheet under
- * the video. Browser-only (loaded with next/dynamic, ssr: false).
+ * left, the comments panel on the right on desktop; on phones, the reactions bar and the comments under the video.
+ * Browser-only (loaded with next/dynamic, ssr: false).
  *
- * Signed-out viewers get the "Log in to comment and react" pop-up over the video when the page opens; they can
- * close it (×) and keep watching, and it comes back when they tap the comment box, Comments or a reaction.
+ * Signed-out viewers see the normal comment box and reactions. Nothing pops up by itself and the video is never
+ * covered: tapping the comment box (or a reaction) opens the "Log in to comment and react" popover right on the
+ * box (or the reactions bar), with a close (×).
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import React, { useMemo, useState } from "react"
 import { currentPath, loginHrefFor, signupHrefFor, viewerSignedOut } from "utils/live/authLinks"
 import { LiveChatMobile, LiveChatSidePanel, ReactionFloats, useLiveChat } from "./LiveChat"
-import LiveLoginPopup from "./LiveLoginPopup"
 import { signInToken } from "./useLiveStatus"
 
-export default function LiveWithChat({ channel, info, children }: { channel: string; info: React.ReactNode; children: React.ReactNode }): JSX.Element {
+export default function LiveWithChat({ channel, info, children, title }: { channel: string; info: React.ReactNode; children: React.ReactNode; title?: string }): JSX.Element {
 	const chat = useLiveChat(channel)
 	// This page including its ?t= ticket, so the viewer comes back to the full stream details after logging in.
 	const here = useMemo(() => currentPath(), [])
@@ -20,20 +20,7 @@ export default function LiveWithChat({ channel, info, children }: { channel: str
 	const signupHref = signupHrefFor(here)
 	const [hasToken] = useState(() => !!signInToken())
 	const signedOut = viewerSignedOut(chat.state, !!chat.me, hasToken) === true
-	const [popup, setPopup] = useState<"closed" | "auto" | "tap">("closed")
-	const autoShown = useRef(false)
-
-	useEffect(() => {
-		if (signedOut && !autoShown.current) {
-			autoShown.current = true
-			setPopup("auto")
-		}
-		if (!signedOut && chat.state === "ready") setPopup("closed")
-	}, [signedOut, chat.state])
-
-	const openLogin = useCallback(() => setPopup("tap"), [])
-	const close = useCallback(() => setPopup("closed"), [])
-	const onLogin = signedOut ? openLogin : undefined
+	const popover = useMemo(() => (signedOut ? { loginHref, signupHref } : undefined), [signedOut, loginHref, signupHref])
 
 	return (
 		<div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -41,12 +28,11 @@ export default function LiveWithChat({ channel, info, children }: { channel: str
 				<div className="relative">
 					{children}
 					<ReactionFloats floats={chat.floats} />
-					{signedOut && popup !== "closed" && <LiveLoginPopup loginHref={loginHref} signupHref={signupHref} onClose={close} focus={popup === "tap"} />}
 				</div>
-				<LiveChatMobile chat={chat} loginHref={loginHref} onLogin={onLogin} />
+				<LiveChatMobile chat={chat} loginHref={loginHref} popover={popover} title={title} />
 				{info}
 			</div>
-			<LiveChatSidePanel chat={chat} loginHref={loginHref} onLogin={onLogin} />
+			<LiveChatSidePanel chat={chat} loginHref={loginHref} popover={popover} title={title} />
 		</div>
 	)
 }

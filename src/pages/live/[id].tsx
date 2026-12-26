@@ -31,7 +31,7 @@ function StreamInfo({ stream, recorded }: { stream: Stream; recorded: boolean })
 			)}
 			<p className="mb-3 text-xs text-gray-600">
 				{recorded
-					? "This stream is recorded, and its replay is shown on People Power after it ends. Comments are shown live and are not saved after the stream ends. Moderators may end it at any time."
+					? "This stream is recorded, and its replay is shown on People Power after it ends, together with its comments and reactions. Moderators may end it at any time."
 					: "This stream is not recorded or saved. Comments are shown live and are not saved after the stream ends. Moderators may end it at any time."}
 			</p>
 			<ReportStream channel={stream.id} />
@@ -81,7 +81,7 @@ const WatchPage = (): JSX.Element => {
 					{stream && !invalid && (
 						<>
 							{stream.live ? (
-								<LiveWithChat channel={stream.id} info={<StreamInfo stream={stream} recorded={status.replays} />}>
+								<LiveWithChat channel={stream.id} title={stream.title} info={<StreamInfo stream={stream} recorded={status.replays} />}>
 									<LiveViewer channel={stream.id} onNotLive={load} />
 								</LiveWithChat>
 							) : (

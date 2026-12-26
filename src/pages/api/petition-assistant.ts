@@ -19,6 +19,8 @@
  *          profile?: { country?, city? }, lang? }
  *        -> { reply, kind, draft: { title, aim, body, target, category? } }
  *
+ *   POST /api/petition-assistant  (Go Live modes: mode 'live_title' | 'live_comment', see utils/liveAssist.ts)
+ *
  *   POST /api/petition-assistant  (expert mode, used by "Find Expert" on a feed post)
  *        { mode: 'expert_from_post', text: string, media?, profile?: { country?, city? } }
  *        -> { message, category: 'law'|'NGO', subCategory, kind, why, location: { country, city } }
@@ -36,6 +38,7 @@ import { aiKey, provider } from "utils/aiProvider"
 import { checkRateLimit } from "utils/aiRateLimit"
 import { callModel, ChatMessage, jsonCandidates, keyAccepted } from "utils/aiCall"
 import { imageAvailable } from "utils/aiImage"
+import { handleLiveAssist, isLiveMode } from "utils/liveAssist"
 import {
 	AssistAction,
 	AssistField,
@@ -314,6 +317,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	}
 	if (!key) return res.status(503).json({ error: "assistant_unavailable" })
 	if (!(await keyAccepted(key))) return res.status(503).json({ error: "assistant_unavailable" })
+
+	// ---- Go Live modes (live_title, live_comment): own module utils/liveAssist.ts; same key check, rate limit and cap.
+	if (isLiveMode(req.body)) return handleLiveAssist(req, res, key, upstreamFailure)
+	// ---- end Go Live modes
 
 	const isField = req.body && typeof req.body === "object" && req.body.mode === "field"
 	const isFromPost = req.body && typeof req.body === "object" && req.body.mode === "from_post"

@@ -11,6 +11,8 @@
  * Recent replays without a known MP4 are looked up in S3 (Agora uploads the MP4 shortly after the stream
  * ends) and their metadata is updated. Cached for 60 seconds per server instance.
  * 503 replays_unavailable when replays are not configured (the /live page then shows no Replays section).
+ * Items with a poster picture (poster/<id>.jpg) also carry `posterUrl` (CDN or presigned GET, valid 5-6 h).
+ * Never media URLs, host member ids or channels.
  * Errors: 401 login_required, 405, 429, 502 auth_unavailable | replays_failed, 503 replays_unavailable.
  */
 import type { NextApiRequest, NextApiResponse } from "next"
@@ -19,6 +21,8 @@ import { ipKey, limitHit } from "utils/live/auth"
 import {
 	listMetaPage,
 	mp4Keys,
+	listPosterIds,
+	posterUrlFor,
 	publicReplay,
 	readMeta,
 	REPLAY_ID_RE,
@@ -73,10 +77,15 @@ export const createReplaysHandler = (listPublic: boolean) => async (req: NextApi
 			if (!m || m.removed || m.id !== id) return null
 			return withFiles(rc, m)
 		})
-		const replays = metas
-			.filter((m): m is ReplayMeta => !!m && !m.removed && mp4Keys(m).length > 0)
-			.slice(0, MAX_ITEMS)
-			.map(publicReplay)
+		const shown = metas.filter((m): m is ReplayMeta => !!m && !m.removed && mp4Keys(m).length > 0).slice(0, MAX_ITEMS)
+		// Posters: trust meta.poster; only when some replay lacks the flag (e.g. a poster backfilled by hand),
+		// list poster/ once (one call per list build, cached with the list). A failed listing just means no picture.
+		const posters = shown.every((m) => m.poster) ? new Set<string>() : await listPosterIds(rc).catch(() => new Set<string>())
+		const replays = shown.map((m) => {
+			const item: ReturnType<typeof publicReplay> & { posterUrl?: string } = publicReplay(m)
+			if (m.poster || posters.has(m.id)) item.posterUrl = posterUrlFor(rc, m.id, m.posterV)
+			return item
+		})
 		replayListCache.set(replays)
 		return res.status(200).json({ replays })
 	} catch (e) {

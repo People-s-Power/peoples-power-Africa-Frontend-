@@ -9,15 +9,26 @@ import { HTTP_URI } from "utils/constants"
 import { rememberOwn } from "utils/live/feedLive"
 import { forgetRec, layoutHint, rememberRec } from "utils/live/replayClient"
 import { replayFailText } from "utils/live/recordFail"
-import { LiveChatMobile, LiveChatSidePanel, ReactionFloats, useLiveChat } from "./LiveChat"
-import { LiveBadge, LiveRulesList } from "./LiveRules"
+import { CANDIDATE_EVERY_MS, captureFrame, CoverCandidate, keepCandidates, POSTER_FIRST_MS, POSTER_RETRY_MS, uploadPoster } from "utils/live/poster"
+import axios from "axios"
+import { print } from "graphql"
+import { useRecoilValue } from "recoil"
+import { UserAtom } from "atoms/UserAtom"
+import { CREATE_POST } from "apollo/queries/postQuery"
+import { SERVER_URL } from "utils/constants"
+import { addComment, addReactions, CHAT_UPLOAD_EVERY_MS, emptyTranscript, fitTranscript, removeComments, secondsSince, Transcript } from "utils/live/replayChat"
+import { postFailText, replayPostVariables } from "utils/live/replayPost"
+import { LiveChatListener, LiveChatMobile, LiveChatSidePanel, ReactionFloats, useLiveChat } from "./LiveChat"
+import StudioEndScreen, { PostState, ReplayState } from "./StudioEndScreen"
+import CameraPrompt from "./CameraPrompt"
+import LiveTitleAssist from "./LiveTitleAssist"
+import { LiveBadge, LiveRulesAgree } from "./LiveRules"
 import { liveErrorMessage, signInToken, useLiveStatus } from "./useLiveStatus"
 
 type Phase = "setup" | "starting" | "live" | "ending" | "ended"
 /** hostKey: only when replays are on; lets the studio start the replay recording (POST /api/live/record). */
 type Session = { channel: string; ticket: string; appId: string; uid: number; token: string; hostProof?: string; hostKey?: string }
 type Replay = { id: string; rec: string }
-type ReplayState = "recording" | "saving" | "saved" | "removing" | "removed" | "remove_failed"
 
 const TITLE_MAX = 100
 
@@ -54,6 +65,11 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [phase, setPhase] = useState<Phase>("setup")
 	const [previewOn, setPreviewOn] = useState(false)
 	const [previewError, setPreviewError] = useState("")
+	// "Turn on your camera" side pop-up (setup only, while the camera is off). "Not now" tucks it away;
+	// trying to go live without the camera brings it back.
+	const [camPrompt, setCamPrompt] = useState(true)
+	const [camBusy, setCamBusy] = useState(false)
+	const dismissCamPrompt = useCallback(() => setCamPrompt(false), [])
 	const [title, setTitle] = useState("")
 	const [petition, setPetition] = useState(initialPetition ? `${SITE_URL}/campaigns/${initialPetition}` : "")
 	const [accepted, setAccepted] = useState(false)
@@ -75,11 +91,57 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [replay, setReplay] = useState<Replay | null>(null)
 	const [replayState, setReplayState] = useState<ReplayState>("recording")
 	const recRef = useRef<Replay | null>(null)
+	/** The replay of the current/last stream (recRef is cleared when the recording is stopped). */
+	const replayRef = useRef<Replay | null>(null)
 	// Why the replay recording did not start (safe code from /api/live/record), shown as a small note while live.
 	const [replayFail, setReplayFail] = useState<string | null>(null)
+	// Cover picture ("poster") for the replay: camera frames kept in memory as candidates (the first ~15 s in,
+	// then every ~45 s; first + last 5); the chosen one is uploaded to poster/<id>.jpg. Never blocks anything.
+	const posterRef = useRef<{ rec: string; tries: number } | null>(null)
+	const posterTimer = useRef<ReturnType<typeof setTimeout>>()
+	const candidateTimer = useRef<ReturnType<typeof setInterval>>()
+	const coverSeq = useRef(0)
+	const coverKeyRef = useRef<number | null>(null)
+	const [covers, setCovers] = useState<CoverCandidate[]>([])
+	const [coverKey, setCoverKey] = useState<number | null>(null)
+	const [coverBusy, setCoverBusy] = useState<number | null>(null)
+	const [coverToast, setCoverToast] = useState<string | null>(null)
+	const coverToastTimer = useRef<ReturnType<typeof setTimeout>>()
 	const stopPromiseRef = useRef<Promise<boolean> | null>(null)
+	// Replay chat transcript: every live comment / deletion / reaction, timed from the start of the recording,
+	// uploaded to S3 chat/<id>.json about every 30 s and at End (utils/live/replayChat.ts). In memory otherwise.
+	const transcriptRef = useRef<Transcript>(emptyTranscript())
+	const transcriptDirty = useRef(false)
+	const recStartRef = useRef<number | null>(null)
+	const hostUserIdRef = useRef<string | null>(null)
+	const chatTimer = useRef<ReturnType<typeof setInterval>>()
+	const chatListener = useRef<LiveChatListener>({
+		host: (id) => {
+			hostUserIdRef.current = id
+		},
+		comment: (c) => {
+			const next = addComment(transcriptRef.current, c, secondsSince(recStartRef.current ?? Date.now()), hostUserIdRef.current)
+			if (next !== transcriptRef.current) (transcriptRef.current = next), (transcriptDirty.current = true)
+		},
+		deleted: (ids) => {
+			const next = removeComments(transcriptRef.current, ids)
+			if (next !== transcriptRef.current) (transcriptRef.current = next), (transcriptDirty.current = true)
+		},
+		reactions: (counts, burst) => {
+			transcriptRef.current = addReactions(transcriptRef.current, counts, burst, secondsSince(recStartRef.current ?? Date.now()))
+			transcriptDirty.current = true
+		},
+	}).current
+	// Automatic timeline post for the replay (host's personal account), created once at End.
+	const user = useRecoilValue(UserAtom) as any
+	const [post, setPost] = useState<PostState>({ state: "idle" })
+	const postingRef = useRef(false)
+	const createdPostRef = useRef<string | null>(null)
+	const posterUploadedRef = useRef(false)
+	const coverUploadRef = useRef<Promise<boolean> | null>(null)
+	const titleRef = useRef("")
 	// Live comments and reactions while live. The host proof lets the host delete any comment.
-	const chat = useLiveChat(phase === "live" && chatFor ? chatFor.channel : "", chatFor?.hostProof)
+	const chat = useLiveChat(phase === "live" && chatFor ? chatFor.channel : "", chatFor?.hostProof, chatListener)
 
 	const closeTracks = useCallback(() => {
 		try {
@@ -94,6 +156,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 
 	const startPreview = async () => {
 		setPreviewError("")
+		setCamBusy(true)
 		try {
 			const AgoraRTC = agoraRef.current || (await import("agora-rtc-sdk-ng")).default
 			agoraRef.current = AgoraRTC
@@ -113,6 +176,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 					? "Your browser blocked the camera or microphone. Allow access in your browser settings and try again."
 					: "We could not start your camera and microphone. Check that no other app is using them and try again.",
 			)
+			setCamPrompt(true)
+		} finally {
+			setCamBusy(false)
 		}
 	}
 
@@ -145,6 +211,128 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		return stopPromiseRef.current
 	}, [])
 
+	/** One camera frame as a cover candidate (kept in memory only), or null when there is no usable frame. */
+	const grabCandidate = useCallback((): CoverCandidate | null => {
+		const image = captureFrame(camRef.current, previewRef.current?.querySelector("video"))
+		if (!image) return null
+		const c = { key: ++coverSeq.current, image }
+		setCovers((list) => keepCandidates(list, c))
+		return c
+	}, [])
+
+	/** Uploads a candidate as the replay's cover (replacing the previous one). */
+	const applyCover = useCallback(async (c: CoverCandidate): Promise<boolean> => {
+		const p = posterRef.current
+		if (!p) return false
+		setCoverBusy(c.key)
+		const upload = uploadPoster(p.rec, c.image)
+		coverUploadRef.current = upload
+		const ok = await upload
+		setCoverBusy(null)
+		if (ok) {
+			posterUploadedRef.current = true
+			coverKeyRef.current = c.key
+			setCoverKey(c.key)
+		}
+		return ok
+	}, [])
+
+	/** About 15 s in: first candidate, uploaded as the cover. Camera off (black frame): retry every 10 s, 6 times. */
+	const schedulePoster = useCallback(
+		(ms: number) => {
+			clearTimeout(posterTimer.current)
+			posterTimer.current = setTimeout(() => {
+				const p = posterRef.current
+				if (!p) return
+				const c = grabCandidate()
+				if (c) {
+					if (coverKeyRef.current === null) applyCover(c)
+					// Then one more candidate every ~45 s for the end-screen picker.
+					clearInterval(candidateTimer.current)
+					candidateTimer.current = setInterval(() => posterRef.current && grabCandidate(), CANDIDATE_EVERY_MS)
+				} else if (++p.tries < 6) schedulePoster(POSTER_RETRY_MS)
+			}, ms)
+		},
+		[grabCandidate, applyCover],
+	)
+
+	const stopPosterTimers = () => {
+		clearTimeout(posterTimer.current)
+		clearInterval(candidateTimer.current)
+	}
+
+	/** "Use this moment as cover": grab the current frame and upload it straight away. */
+	const onUseMoment = async () => {
+		const c = grabCandidate()
+		if (!c) return showCoverToast("No picture yet. Is your camera on?")
+		showCoverToast((await applyCover(c)) ? "Cover saved" : "Cover not saved. Please try again.")
+	}
+
+	const showCoverToast = (text: string) => {
+		setCoverToast(text)
+		clearTimeout(coverToastTimer.current)
+		coverToastTimer.current = setTimeout(() => setCoverToast(null), 2500)
+	}
+
+	/** Sends the replay chat transcript (only when something changed). Best effort. */
+	const uploadChat = useCallback(async (force = false): Promise<void> => {
+		const r = posterRef.current
+		if (!r || (!transcriptDirty.current && !force)) return
+		transcriptDirty.current = false
+		try {
+			const res = await fetch("/api/live/record", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ action: "chat", rec: r.rec, chat: fitTranscript(transcriptRef.current) }),
+			})
+			if (!res.ok && res.status !== 400 && res.status !== 413) transcriptDirty.current = true
+		} catch {
+			transcriptDirty.current = true
+		}
+	}, [])
+
+	const recordCall = async (body: object): Promise<{ status: number; d: any }> => {
+		const r = await fetch("/api/live/record", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+		return { status: r.status, d: await r.json().catch(() => null) }
+	}
+
+	/**
+	 * Posts the replay to the host's own timeline (feed createPost, personal account), once: the saved
+	 * meta.postId is checked first, and a post created here is only saved (not created again) on retry.
+	 */
+	const postToTimeline = async (rep: Replay) => {
+		if (postingRef.current) return
+		postingRef.current = true
+		setPost({ state: "posting" })
+		try {
+			const check = await recordCall({ action: "post", rec: rep.rec })
+			if (check.status === 200 && typeof check.d?.postId === "string") return setPost({ state: "posted", postId: check.d.postId })
+			let postId = createdPostRef.current
+			if (!postId) {
+				const authorId = user?.id || user?._id
+				if (!authorId) throw new Error("you are not signed in")
+				// Wait (up to 10 s) for the cover upload, so the post has its picture.
+				await Promise.race([coverUploadRef.current || Promise.resolve(false), new Promise((r) => setTimeout(r, 10000))])
+				const { data } = await axios.post(SERVER_URL + "/graphql", {
+					query: print(CREATE_POST),
+					variables: replayPostVariables(String(authorId), titleRef.current, rep.id, posterUploadedRef.current),
+				})
+				if (data?.errors?.length) throw new Error(data.errors[0].message)
+				postId = data?.data?.createPost?._id
+				if (typeof postId !== "string" || !postId) throw new Error("no post id")
+				createdPostRef.current = postId
+			}
+			const saved = await recordCall({ action: "post", rec: rep.rec, postId })
+			if (saved.status === 409 && typeof saved.d?.postId === "string") return setPost({ state: "posted", postId: saved.d.postId })
+			// The post exists even if saving its id failed; show it (the replay page just won't link it yet).
+			setPost({ state: "posted", postId })
+		} catch (e) {
+			setPost({ state: "failed", reason: postFailText(e) })
+		} finally {
+			postingRef.current = false
+		}
+	}
+
 	/** Starts the replay recording once the host is live. Best effort: the stream never waits for it. */
 	const startReplay = async (s: Session) => {
 		if (!s.hostKey) return
@@ -175,6 +363,14 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 			recRef.current = { id, rec }
 			setReplayState("recording")
 			setReplay({ id, rec })
+			replayRef.current = { id, rec }
+			posterRef.current = { rec, tries: 0 }
+			recStartRef.current = Date.now()
+			if (sessionRef.current?.channel === s.channel) {
+				schedulePoster(POSTER_FIRST_MS)
+				clearInterval(chatTimer.current)
+				chatTimer.current = setInterval(() => void uploadChat(), CHAT_UPLOAD_EVERY_MS)
+			}
 			// The host ended the stream while the recording was starting: stop it straight away.
 			if (sessionRef.current?.channel !== s.channel) stopReplay()
 		} catch {
@@ -204,9 +400,12 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 
 	const goLive = async () => {
 		setError("")
+		// No camera yet: bring the "Turn on your camera" pop-up back (and still say what else is missing).
+		const noCamera = !micRef.current || !camRef.current
+		if (noCamera) setCamPrompt(true)
 		if (!title.trim()) return setError(liveErrorMessage("invalid_title"))
 		if (!accepted) return setError(liveErrorMessage("rules_not_accepted"))
-		if (!micRef.current || !camRef.current) return setError("Turn on your camera and microphone first.")
+		if (noCamera) return
 		setPhase("starting")
 		let session: Session
 		try {
@@ -232,7 +431,23 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		setShareLink(link)
 		setNotified(null)
 		setReplay(null)
+		replayRef.current = null
 		setReplayFail(null)
+		stopPosterTimers()
+		posterRef.current = null
+		coverKeyRef.current = null
+		setCovers([])
+		setCoverKey(null)
+		clearInterval(chatTimer.current)
+		transcriptRef.current = emptyTranscript()
+		transcriptDirty.current = false
+		recStartRef.current = null
+		hostUserIdRef.current = null
+		posterUploadedRef.current = false
+		coverUploadRef.current = null
+		createdPostRef.current = null
+		titleRef.current = title.trim()
+		setPost({ state: "idle" })
 		recRef.current = null
 		stopPromiseRef.current = null
 		rememberOwn(session.channel)
@@ -268,14 +483,26 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const finish = useCallback(async () => {
 		if (!sessionRef.current) return
 		setPhase("ending")
+		// One last candidate before the camera closes; it becomes the cover if there is none yet (short stream).
+		stopPosterTimers()
+		if (posterRef.current) {
+			const last = grabCandidate()
+			if (last && coverKeyRef.current === null) applyCover(last)
+		}
 		await leaveAgora()
 		stopReplay()
 		closeTracks()
+		// Last transcript upload, then the timeline post (both in the background).
+		clearInterval(chatTimer.current)
+		const rep = replayRef.current
+		if (posterRef.current) void uploadChat(true)
+		if (rep) void postToTimeline(rep)
 		sessionRef.current = null
 		setChatFor(null)
 		setPreviewOn(false)
 		setPhase("ended")
-	}, [closeTracks, leaveAgora, stopReplay])
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [closeTracks, leaveAgora, stopReplay, grabCandidate, applyCover, uploadChat])
 
 	// Viewer count.
 	useEffect(() => {
@@ -316,6 +543,10 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		}
 		window.addEventListener("pagehide", onHide)
 		return () => {
+			clearTimeout(posterTimer.current)
+			clearInterval(candidateTimer.current)
+			clearTimeout(coverToastTimer.current)
+			clearInterval(chatTimer.current)
 			window.removeEventListener("pagehide", onHide)
 			onHide()
 			closeTracks()
@@ -355,43 +586,18 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 
 	if (phase === "ended") {
 		return (
-			<div className="mx-auto max-w-xl rounded-lg border border-gray-200 bg-white p-5">
-				<h1 className="mb-2 text-xl font-bold">Your stream has ended</h1>
-				{endNote && <p className="text-sm text-gray-700">{endNote}</p>}
-				{replay ? (
-					<div className="mt-2 rounded border border-[#8FE3A2] bg-[#EBFFEB] p-3">
-						{replayState === "removed" ? (
-							<p className="m-0 text-sm text-gray-800">Your replay has been removed. It is not shown on People Power.</p>
-						) : (
-							<>
-								<p className="m-0 text-sm font-bold text-[#0B6E4F]">{replayState === "saving" ? "Saving your replay…" : "Your replay is being saved"}</p>
-								<p className="m-0 mt-1 text-sm text-gray-800">It will be ready on People Power in a few minutes.</p>
-								<div className="mt-3 flex flex-wrap items-center gap-3">
-									<Link href={`/live/replay/${replay.id}`}>
-										<a className="rounded-full bg-[#18C73E] px-4 py-2 text-sm font-bold text-gray-900 no-underline hover:bg-[#12A833]">Open your replay</a>
-									</Link>
-									<button
-										type="button"
-										onClick={removeReplay}
-										disabled={replayState === "removing"}
-										className="rounded-full border border-red-600 bg-white px-4 py-2 text-sm font-bold text-red-700 disabled:opacity-50"
-									>
-										{replayState === "removing" ? "Removing..." : "Remove replay"}
-									</button>
-								</div>
-								{replayState === "remove_failed" && <p className="m-0 mt-2 text-sm text-red-600">The replay could not be removed. Please try again.</p>}
-							</>
-						)}
-					</div>
-				) : (
-					<p className="text-sm text-gray-700">Your stream was not recorded or saved.</p>
-				)}
-				<div className="mt-3 flex flex-wrap gap-3">
-					<Link href="/live">
-						<a className="rounded-full border border-gray-300 px-4 py-2 text-sm no-underline">All live streams</a>
-					</Link>
-				</div>
-			</div>
+			<StudioEndScreen
+				endNote={endNote}
+				replay={replay}
+				replayState={replayState}
+				onRemove={removeReplay}
+				covers={covers}
+				coverKey={coverKey}
+				coverBusy={coverBusy}
+				onPickCover={(c) => void applyCover(c)}
+				post={post}
+				onRetryPost={() => replay && void postToTimeline(replay)}
+			/>
 		)
 	}
 
@@ -438,10 +644,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 					<div ref={previewRef} className="absolute inset-0" />
 					{!previewOn && (
 						<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center text-white">
-							<p className="text-sm">Your camera preview will appear here.</p>
-							<button type="button" onClick={startPreview} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-gray-900">
-								Turn on camera and microphone
-							</button>
+							<p className="text-sm text-white/60">Your camera preview will appear here.</p>
 						</div>
 					)}
 					{live && (
@@ -453,8 +656,9 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 					{camOff && previewOn && <div className="absolute inset-0 flex items-center justify-center text-sm text-white">Camera is off</div>}
 					{live && <ReactionFloats floats={chat.floats} />}
 				</div>
-				{live && <LiveChatMobile chat={chat} loginHref="/login" />}
-				{previewError && <p className="mt-2 text-sm text-red-600">{previewError}</p>}
+				{live && <LiveChatMobile chat={chat} loginHref="/login" title={titleRef.current} />}
+				{previewError && !(phase === "setup" && camPrompt) && <p className="mt-2 text-sm text-red-600">{previewError}</p>}
+				<CameraPrompt open={phase === "setup" && !previewOn && camPrompt} busy={camBusy} error={previewError} onTurnOn={startPreview} onDismiss={dismissCamPrompt} />
 				{previewOn && (
 					<div className="mt-3 flex flex-wrap gap-2">
 						<button type="button" onClick={toggleMic} className="rounded-full border border-gray-300 px-4 py-2 text-sm">
@@ -468,6 +672,17 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 								Switch camera
 							</button>
 						)}
+						{live && replay && (
+							<button
+								type="button"
+								onClick={onUseMoment}
+								disabled={coverBusy !== null}
+								className="rounded-full border border-[#18C73E] bg-white px-4 py-2 text-sm font-semibold text-[#0B6E4F] disabled:opacity-50"
+								data-testid="use-moment"
+							>
+								Use this moment as cover
+							</button>
+						)}
 						{live && (
 							<button
 								type="button"
@@ -479,10 +694,15 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						)}
 					</div>
 				)}
+				{coverToast && (
+					<p className="mt-2 text-sm font-semibold text-[#0B6E4F]" role="status">
+						{coverToast}
+					</p>
+				)}
 				{/* Desktop: live comments directly under the video and its controls. Phones use LiveChatMobile above. */}
 				{live && (
 					<div className="mt-3">
-						<LiveChatSidePanel chat={chat} loginHref="/login" />
+						<LiveChatSidePanel chat={chat} loginHref="/login" title={titleRef.current} />
 					</div>
 				)}
 			</div>
@@ -513,7 +733,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						)}
 						<p className="mt-2 text-xs text-gray-600">
 							{replay
-								? "This stream is being recorded. When you end it, the replay is shown on People Power (you can remove it). Comments are not saved after the stream ends."
+								? "This stream is being recorded. When you end it, the replay is shown on People Power with its comments and reactions, and posted on your timeline (you can remove the replay)."
 								: "This stream is not recorded or saved. When you end it, it is gone. Comments are not saved after the stream ends."}
 						</p>
 						{!replay && replayFail && (
@@ -531,20 +751,24 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 						}}
 					>
 						<h2 className="mb-3 text-lg font-bold">Go live</h2>
-						<label className="mb-3 block text-sm font-semibold">
-							Title (required)
-							<input
-								className="mt-1 w-full rounded border border-gray-300 p-2 text-sm font-normal"
-								value={title}
-								maxLength={TITLE_MAX}
-								onChange={(e) => setTitle(e.target.value)}
-								placeholder="What is happening?"
-								required
-							/>
-							<span className="text-xs font-normal text-gray-500">
-								{title.length}/{TITLE_MAX}
-							</span>
-						</label>
+						<div className="mb-3">
+							<label className="block text-sm font-semibold">
+								Title (required)
+								<input
+									className="mt-1 w-full rounded border border-gray-300 p-2 text-sm font-normal"
+									value={title}
+									maxLength={TITLE_MAX}
+									onChange={(e) => setTitle(e.target.value)}
+									placeholder="What is happening?"
+									required
+								/>
+								<span className="text-xs font-normal text-gray-500">
+									{title.length}/{TITLE_MAX}
+								</span>
+							</label>
+							{/* Speak the title or let AI suggest one (hidden when the assistant is off). */}
+							<LiveTitleAssist title={title} petition={petition} maxLength={TITLE_MAX} onChange={setTitle} />
+						</div>
 						<label className="mb-3 block text-sm font-semibold">
 							Link to a petition (optional)
 							<input
@@ -554,23 +778,17 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 								placeholder={`${SITE_URL}/campaigns/...`}
 							/>
 						</label>
-						<div className="mb-3 rounded border border-[#8FE3A2] bg-[#EBFFEB] p-3">
-							<p className="mb-2 text-sm font-bold">Before you go live</p>
-							<LiveRulesList recorded={status.replays} />
-							<label className="mt-3 flex items-start gap-2 text-sm">
-								<input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1" />
-								<span>I have read these rules and I will follow them.</span>
-							</label>
+						<div className="mb-3">
+							<LiveRulesAgree recorded={status.replays} accepted={accepted} onAccept={setAccepted} />
 						</div>
 						{error && <p className="mb-2 text-sm text-red-600">{error}</p>}
 						<button
 							type="submit"
-							disabled={phase !== "setup" || !previewOn}
+							disabled={phase !== "setup"}
 							className="w-full rounded-full bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
 						>
 							{phase === "starting" ? "Starting..." : "Go live now"}
 						</button>
-						{!previewOn && <p className="mt-2 text-xs text-gray-600">Turn on your camera and microphone to continue.</p>}
 					</form>
 				)}
 			</div>
