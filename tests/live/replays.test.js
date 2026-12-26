@@ -153,6 +153,13 @@ function mockRes() {
 	r.json = (v) => ((r.body = v), r)
 	return r
 }
+/** The replays list route with REPLAY_LIST_PUBLIC forced either way. */
+async function callList(listPublic, reqOpts) {
+	const handler = require(path.join(SRC, "pages/api/live/replays.ts")).createReplaysHandler(listPublic)
+	const res = mockRes()
+	await handler(mockReq(reqOpts), res)
+	return res
+}
 async function call(route, reqOpts) {
 	const handler = require(path.join(SRC, "pages/api/live", route + ".ts")).default
 	const res = mockRes()
@@ -779,38 +786,38 @@ test("report: a replay id is logged for moderators", async () => {
 	assert.equal(JSON.parse(line.slice(12)).replay, id)
 })
 
-test("replays list: signed out -> 401 login_required before cache and S3; cookie or Bearer both work", async () => {
+test("private replays list (REPLAY_LIST_PUBLIC false): signed out -> 401 login_required before cache and S3; cookie or Bearer both work", async () => {
 	const now = Math.floor(Date.now() / 1000)
 	putMeta(rid(now - 60, "auth1"))
 	// No token at all: refused without asking the backend or S3.
-	let r = await call("replays", {})
+	let r = await callList(false, {})
 	assert.equal(r.statusCode, 401)
 	assert.deepEqual(r.body, { error: "login_required" })
 	assert.equal(world.s3.length, 0)
 	assert.equal(world.authCalls.length, 0)
 	// Signed in: list built and cached.
-	r = await call("replays", { headers: MEMBER })
+	r = await callList(false, { headers: MEMBER })
 	assert.equal(r.statusCode, 200)
 	assert.equal(r.body.replays.length, 1)
 	assert.deepEqual(world.authCalls, ["Bearer member-token"])
 	const s3Before = world.s3.length
 	// The cached list is never served to signed-out or expired callers.
-	r = await call("replays", {})
+	r = await callList(false, {})
 	assert.equal(r.statusCode, 401)
-	r = await call("replays", { headers: { authorization: "Bearer expired-token" } })
+	r = await callList(false, { headers: { authorization: "Bearer expired-token" } })
 	assert.equal(r.statusCode, 401)
 	assert.deepEqual(r.body, { error: "login_required" })
 	// Signed in via the __ed_KEY cookie: served from the cache (no new S3 calls).
-	r = await call("replays", { cookies: { __ed_KEY: "cookie-token" } })
+	r = await callList(false, { cookies: { __ed_KEY: "cookie-token" } })
 	assert.equal(r.statusCode, 200)
 	assert.equal(r.body.replays.length, 1)
 	assert.equal(world.s3.length, s3Before)
 	assert.equal(world.authCalls[world.authCalls.length - 1], "Bearer cookie-token")
 	// Backend down -> 502 auth_unavailable (cache still not served).
-	r = await call("replays", { headers: { authorization: "Bearer backend-down" } })
+	r = await callList(false, { headers: { authorization: "Bearer backend-down" } })
 	assert.equal(r.statusCode, 502)
 	assert.deepEqual(r.body, { error: "auth_unavailable" })
-	r = await call("replays", { headers: { authorization: "Bearer network-down" } })
+	r = await callList(false, { headers: { authorization: "Bearer network-down" } })
 	assert.equal(r.statusCode, 502)
 	assert.equal(r.body.error, "auth_unavailable")
 	assert.equal(r.headers["cache-control"], "private, no-store")
@@ -856,36 +863,61 @@ test("replay: signed out / expired / backend down -> 200 locked public metadata,
 	assert.equal(r.body.replay.channel, "pp1abcdefQUJD")
 })
 
-test("replays list toggle: REPLAY_LIST_PUBLIC defaults to false (login required); true serves signed-out callers", async () => {
+test("replays list is public (owner: show replay list): signed-out callers get metadata only; false still needs login", async () => {
 	const access = require(path.join(SRC, "utils/live/replayAccess.ts"))
-	assert.equal(access.REPLAY_LIST_PUBLIC, false)
-	assert.equal(recMod.REPLAY_LIST_PUBLIC, false)
-	const route = require(path.join(SRC, "pages/api/live/replays.ts"))
-	const run = async (handler, opts) => {
-		const res = mockRes()
-		await handler(mockReq(opts), res)
-		return res
+	assert.equal(access.REPLAY_LIST_PUBLIC, true)
+	assert.equal(recMod.REPLAY_LIST_PUBLIC, true)
+	const id = rid(Math.floor(Date.now() / 1000) - 60, "pub1")
+	putMeta(id, { petitionSlug: "fix-road" })
+	world.objects.set(`pp/${id}/SID_c_0.mp4`, { body: "mp4" })
+	// Default route (follows the constant): signed out -> 200, without asking the backend.
+	for (const opts of [{}, { headers: { authorization: "Bearer expired-token" } }]) {
+		recMod.replayListCache.clear()
+		const r = await call("replays", opts)
+		assert.equal(r.statusCode, 200)
+		assert.equal(r.body.replays.length, 1)
+		assert.deepEqual(Object.keys(r.body.replays[0]).sort(), ["durationSec", "endedAt", "hostName", "id", "layout", "petitionSlug", "startedAt", "title"])
+		const text = JSON.stringify(r.body)
+		for (const secret of ["X-Amz", "amazonaws", ".mp4", "http", "member123", "hostId", "pp1abcdefQUJD", "channel", "RES", "SID", "url"]) assert.ok(!text.includes(secret), secret)
 	}
-	putMeta(rid(Math.floor(Date.now() / 1000) - 60, "pub1"))
-	// Default export follows the constant: signed out -> 401.
-	let r = await run(route.default, {})
+	assert.equal(world.authCalls.length, 0)
+	// Served from the cache to the next signed-out visitor too (same public metadata).
+	const s3Before = world.s3.length
+	let r = await call("replays", {})
+	assert.equal(r.statusCode, 200)
+	assert.equal(world.s3.length, s3Before)
+	// Switch back to private: signed out -> 401 (even with a cached list).
+	r = await callList(false, {})
 	assert.equal(r.statusCode, 401)
 	assert.deepEqual(r.body, { error: "login_required" })
-	r = await run(route.createReplaysHandler(false), {})
-	assert.equal(r.statusCode, 401)
-	assert.equal(world.s3.length, 0)
-	// Public list: signed-out callers get metadata only, without asking the backend.
-	r = await run(route.createReplaysHandler(true), {})
-	assert.equal(r.statusCode, 200)
-	assert.equal(r.body.replays.length, 1)
-	assert.deepEqual(Object.keys(r.body.replays[0]).sort(), ["durationSec", "endedAt", "hostName", "id", "layout", "petitionSlug", "startedAt", "title"])
-	assert.ok(!JSON.stringify(r.body).includes("X-Amz"))
-	assert.equal(world.authCalls.length, 0)
 	// Client side: how the /live Replays section loads.
 	assert.equal(replayClient.replayListMode("", false), "login")
 	assert.equal(replayClient.replayListMode("", true), "public")
 	assert.equal(replayClient.replayListMode("tok", false), "member")
 	assert.equal(replayClient.replayListMode("tok", true), "member")
+})
+
+test("watch page log-in pop-up helpers: who is signed out, return link keeps the ?t= ticket", () => {
+	const links = require(path.join(SRC, "utils/live/authLinks.ts"))
+	const { safeNext } = require(path.join(SRC, "utils/authFlow.ts"))
+	assert.equal(links.viewerSignedOut("ready", false, true), true, "expired sign-in: comments say no member")
+	assert.equal(links.viewerSignedOut("ready", true, true), false)
+	assert.equal(links.viewerSignedOut("unavailable", false, false), true)
+	assert.equal(links.viewerSignedOut("unavailable", false, true), false)
+	assert.equal(links.viewerSignedOut("connecting", false, false), null)
+	const here = links.currentPath({ pathname: "/live/pp1abcdefQUJD", search: "?t=eyJjIjoi.abc_-123" })
+	assert.equal(here, "/live/pp1abcdefQUJD?t=eyJjIjoi.abc_-123")
+	assert.equal(links.currentPath(undefined), "/live")
+	for (const href of [links.loginHrefFor(here), links.signupHrefFor(here)]) {
+		const u = new URL("http://x" + href)
+		assert.equal(u.pathname, "/login")
+		assert.equal(safeNext(u.searchParams.get("next")), here)
+	}
+	assert.equal(links.loginHrefFor(here), "/login?mode=login&next=%2Flive%2Fpp1abcdefQUJD%3Ft%3DeyJjIjoi.abc_-123")
+	assert.equal(links.signupHrefFor(here), "/login?mode=signup&next=%2Flive%2Fpp1abcdefQUJD%3Ft%3DeyJjIjoi.abc_-123")
+	// The replay links reuse the same helpers.
+	assert.equal(replayClient.replayLoginHref("/live"), links.loginHrefFor("/live"))
+	assert.equal(replayClient.replaySignupHref("/live"), links.signupHrefFor("/live"))
 })
 
 test("replay routes: no live config -> 503 replays_unavailable; non-GET -> 405", async () => {

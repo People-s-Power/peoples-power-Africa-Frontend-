@@ -9,7 +9,7 @@
 import Link from "next/link"
 import React, { useEffect, useState } from "react"
 import { REPLAY_LIST_PUBLIC } from "utils/live/replayAccess"
-import { cleanReplayList, formatLength, formatWhen, ReplayItem, replayHeaders, replayListMode, replayLoginHref } from "utils/live/replayClient"
+import { cleanReplayList, formatLength, formatWhen, ReplayItem, replayHeaders, replayListMode, replayLoginHref, replaySignupHref } from "utils/live/replayClient"
 import ReplayLogin from "./ReplayLogin"
 import { signInToken } from "./useLiveStatus"
 
@@ -48,14 +48,18 @@ export default function ReplaysSection(): JSX.Element | null {
 	const [list, setList] = useState<ReplayItem[] | null>(null)
 	const [failed, setFailed] = useState(false)
 	const [signedOut, setSignedOut] = useState(false)
+	// Public list (REPLAY_LIST_PUBLIC) seen by a signed-out visitor: list shown, plus a small sign-up line.
+	const [publicVisitor, setPublicVisitor] = useState(false)
 
 	useEffect(() => {
 		let stop = false
 		const token = signInToken()
-		if (replayListMode(token, REPLAY_LIST_PUBLIC) === "login") {
+		const mode = replayListMode(token, REPLAY_LIST_PUBLIC)
+		if (mode === "login") {
 			setSignedOut(true)
 			return
 		}
+		if (mode === "public") setPublicVisitor(true)
 		fetch("/api/live/replays", { headers: replayHeaders(token), credentials: "same-origin" })
 			.then((r) => {
 				if (r.status === 401) {
@@ -75,7 +79,18 @@ export default function ReplaysSection(): JSX.Element | null {
 	return (
 		<section className="mt-6" aria-label="Replays">
 			<h2 className="mb-1 text-lg font-bold">Replays</h2>
-			<p className="mb-3 text-sm text-gray-600">Recordings of streams that have ended, newest first.</p>
+			<p className={`${publicVisitor ? "mb-1" : "mb-3"} text-sm text-gray-600`}>Recordings of streams that have ended, newest first.</p>
+			{publicVisitor && (
+				<p className="mb-3 text-sm text-gray-700" data-testid="replays-signup-line">
+					<Link href={replaySignupHref("/live")}>
+						<a className="font-bold text-[#0B6E4F] underline underline-offset-2">Sign up free</a>
+					</Link>{" "}
+					to watch replays. Already a member?{" "}
+					<Link href={replayLoginHref("/live")}>
+						<a className="font-bold text-[#0B6E4F] underline underline-offset-2">Log in</a>
+					</Link>
+				</p>
+			)}
 			{signedOut && (
 				<ReplayLogin
 					href={replayLoginHref("/live")}
