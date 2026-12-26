@@ -3,13 +3,16 @@
  *
  *   POST /api/live/start   Authorization: Bearer <People Power sign-in token> (or the sign-in cookie)
  *        { title: string (1-100), petition?: slug or peoplespower.live/campaigns/<slug> link, acceptedRules: true }
- *     -> { channel, ticket, appId, uid, token, expiresIn, hostProof? }
+ *     -> { channel, ticket, appId, uid, token, expiresIn, hostProof?, hostKey? }
+ *
+ * hostKey (only when replays are configured, see utils/live/recording.ts) lets the studio start the replay
+ * recording with POST /api/live/record once it is live (see utils/live/recTicket.ts).
  *
  * hostProof (only when LIVE_CHAT_SECRET is set) lets the backend's live comments socket recognise the host,
  * so the host can delete any comment on the stream (see utils/live/hostProof.ts).
  *
  * Who may go live is decided here, not in the browser: the token is checked with the backend (GET /auth/me)
- * and the account must have a verified email address and not be deactivated. Nothing is recorded or stored:
+ * and the account must have a verified email address and not be deactivated. Nothing is stored here:
  * the response is a new channel name (carrying a short title and the host's first name), a signed share-link
  * ticket with the full details, and an Agora RTC token with publish rights for that channel only.
  *
@@ -23,6 +26,8 @@ import { backendToken, ipKey, limitHit, verifyBackendUser } from "utils/live/aut
 import { makeChannelName } from "utils/live/channel"
 import { HOST_UID, TOKEN_TTL_SEC } from "utils/live/config"
 import { liveChatSecret, signHostProof } from "utils/live/hostProof"
+import { recConfig } from "utils/live/recording"
+import { signHostKey } from "utils/live/recTicket"
 import { signTicket } from "utils/live/ticket"
 
 export const config = { api: { bodyParser: { sizeLimit: "8kb" } }, maxDuration: 30 }
@@ -59,5 +64,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	const token = buildRtcToken(c.appId, c.appCertificate, channel, HOST_UID, "publisher", TOKEN_TTL_SEC)
 	const chatSecret = liveChatSecret()
 	const hostProof = chatSecret ? signHostProof(chatSecret, channel, user.id, Math.floor(Date.now() / 1000) + TOKEN_TTL_SEC + 3600) : undefined
-	return res.status(200).json({ channel, ticket, appId: c.appId, uid: HOST_UID, token, expiresIn: TOKEN_TTL_SEC, hostProof })
+	const hostKey = recConfig() ? signHostKey(c.appCertificate, channel, user.id) : undefined
+	return res.status(200).json({ channel, ticket, appId: c.appId, uid: HOST_UID, token, expiresIn: TOKEN_TTL_SEC, hostProof, hostKey })
 }

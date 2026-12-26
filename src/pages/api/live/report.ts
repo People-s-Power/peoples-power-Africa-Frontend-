@@ -1,7 +1,7 @@
 /**
  * Report a live stream (no login needed).
  *
- *   POST /api/live/report { channel, reason, details? (<= 500 chars) } -> { ok: true }
+ *   POST /api/live/report { channel, reason, details? (<= 500 chars), replay? (replay id) } -> { ok: true }
  *   reason: privacy | accusation | children | violence | other
  *
  * Nothing is stored by the site: the report is written to the server log as one JSON line starting with
@@ -12,6 +12,7 @@ import type { NextApiRequest, NextApiResponse } from "next"
 import { allowMethods, configOr503, tooMany } from "utils/live/api"
 import { ipKey, limitHit } from "utils/live/auth"
 import { parseChannelName } from "utils/live/channel"
+import { REPLAY_ID_RE } from "utils/live/recording"
 
 export const config = { api: { bodyParser: { sizeLimit: "4kb" } }, maxDuration: 30 }
 
@@ -30,6 +31,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	if (details.length > 500) return res.status(400).json({ error: "details_too_long" })
 	const wait = limitHit(ipKey(req, "live-report"), 10, 60 * 60 * 1000)
 	if (wait) return tooMany(res, wait)
-	console.log("live_report " + JSON.stringify({ channel: info.channel, title: info.title, reason: body.reason, details, at: new Date().toISOString() }))
+	// replay: set when the report is about a replay, so moderators can remove it with /api/live/admin { replay }.
+	const replay = typeof body.replay === "string" && REPLAY_ID_RE.test(body.replay) ? body.replay : undefined
+	console.log("live_report " + JSON.stringify({ channel: info.channel, title: info.title, reason: body.reason, details, replay, at: new Date().toISOString() }))
 	return res.status(200).json({ ok: true })
 }

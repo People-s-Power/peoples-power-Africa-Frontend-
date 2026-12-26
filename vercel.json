@@ -8,6 +8,9 @@
     "src/pages/api/live/list.ts": { "maxDuration": 30 },
     "src/pages/api/live/stream.ts": { "maxDuration": 30 },
     "src/pages/api/live/report.ts": { "maxDuration": 30 },
-    "src/pages/api/live/admin.ts": { "maxDuration": 30 }
+    "src/pages/api/live/admin.ts": { "maxDuration": 30 },
+    "src/pages/api/live/record.ts": { "maxDuration": 30 },
+    "src/pages/api/live/replays.ts": { "maxDuration": 30 },
+    "src/pages/api/live/replay.ts": { "maxDuration": 30 }
   }
 }

@@ -4,7 +4,8 @@
  */
 import { useEffect, useState } from "react"
 
-export type LiveStatus = { enabled: boolean; loaded: boolean }
+/** replays: streams are recorded and replays are shown (all LIVE_REC_* set on the server). */
+export type LiveStatus = { enabled: boolean; loaded: boolean; replays: boolean }
 
 const TTL_MS = 10 * 60 * 1000
 let cached: { value: LiveStatus; at: number } | null = null
@@ -17,7 +18,7 @@ export function fetchLiveStatus(): Promise<LiveStatus> {
 		.then((r) => (r.ok ? r.json() : null))
 		.catch(() => null)
 		.then((d) => {
-			const value = { enabled: d?.enabled === true, loaded: true }
+			const value = { enabled: d?.enabled === true, loaded: true, replays: d?.enabled === true && d?.replays === true }
 			cached = { value, at: Date.now() }
 			inflight = null
 			return value
@@ -26,7 +27,7 @@ export function fetchLiveStatus(): Promise<LiveStatus> {
 }
 
 export function useLiveStatus(): LiveStatus {
-	const [s, setS] = useState<LiveStatus>(() => (cached && Date.now() - cached.at < TTL_MS ? cached.value : { enabled: false, loaded: false }))
+	const [s, setS] = useState<LiveStatus>(() => (cached && Date.now() - cached.at < TTL_MS ? cached.value : { enabled: false, loaded: false, replays: false }))
 	useEffect(() => {
 		let off = false
 		fetchLiveStatus().then((v) => !off && setS(v))

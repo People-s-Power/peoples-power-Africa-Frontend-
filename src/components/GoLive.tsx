@@ -4,6 +4,7 @@ import { print } from "graphql"
 import { toast } from "react-toastify"
 import { CREATE_POST } from "apollo/queries/postQuery"
 import { HTTP_URI, SERVER_URL } from "utils/constants"
+import { useLiveStatus } from "components/live/useLiveStatus"
 
 /**
  * "Go Live": record an event straight from the phone camera and post it automatically.
@@ -164,6 +165,7 @@ export default function GoLive({
 }) {
 	const [phase, setPhase] = useState<Phase>("idle")
 	const [menuOpen, setMenuOpen] = useState(false)
+	const liveStatus = useLiveStatus()
 	const menuRef = useRef<HTMLDivElement>(null)
 	useEffect(() => {
 		if (!menuOpen) return
@@ -481,7 +483,9 @@ export default function GoLive({
 							}}
 						>
 							<div className="text-sm font-semibold">Stream live</div>
-							<div className="text-xs text-gray-500">Broadcast now. People watch in real time. Not recorded.</div>
+							<div className="text-xs text-gray-500">
+								{liveStatus.replays ? "Broadcast now. People watch in real time. A replay is saved on People Power." : "Broadcast now. People watch in real time. Not recorded."}
+							</div>
 						</button>
 					</div>
 					</div>

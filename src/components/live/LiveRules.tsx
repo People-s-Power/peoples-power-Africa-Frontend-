@@ -10,10 +10,17 @@ export const LIVE_RULES: string[] = [
 	`In an emergency, call ${EMERGENCY_NUMBER} first.`,
 ]
 
-export function LiveRulesList(): JSX.Element {
+/** Used instead of the "not recorded" rule when replays are on (GET /api/live/status replays: true). */
+export const RECORDED_RULE = "Your stream is recorded, and the replay is shown on People Power after it ends. You can remove your replay. Moderators may end a stream or remove a replay at any time."
+
+export function liveRules(recorded: boolean): string[] {
+	return recorded ? LIVE_RULES.map((r, i) => (i === 3 ? RECORDED_RULE : r)) : LIVE_RULES
+}
+
+export function LiveRulesList({ recorded = false }: { recorded?: boolean }): JSX.Element {
 	return (
 		<ul className="m-0 list-disc space-y-1 pl-5 text-sm text-gray-800">
-			{LIVE_RULES.map((r) => (
+			{liveRules(recorded).map((r) => (
 				<li key={r}>{r}</li>
 			))}
 		</ul>

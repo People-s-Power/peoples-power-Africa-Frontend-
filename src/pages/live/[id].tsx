@@ -13,7 +13,7 @@ const LiveWithChat = dynamic(() => import("components/live/LiveWithChat"), { ssr
 
 type Stream = { id: string; title: string; hostName: string; petitionSlug: string | null; startedAt: string | null; live: boolean; viewers: number | null }
 
-function StreamInfo({ stream }: { stream: Stream }): JSX.Element {
+function StreamInfo({ stream, recorded }: { stream: Stream; recorded: boolean }): JSX.Element {
 	return (
 		<>
 			<div className="mt-3 flex flex-wrap items-center gap-2">
@@ -30,8 +30,9 @@ function StreamInfo({ stream }: { stream: Stream }): JSX.Element {
 				</p>
 			)}
 			<p className="mb-3 text-xs text-gray-600">
-				This stream is not recorded or saved. Comments are shown live and are not saved after the stream ends. Moderators may end it at any
-				time.
+				{recorded
+					? "This stream is recorded, and its replay is shown on People Power after it ends. Comments are shown live and are not saved after the stream ends. Moderators may end it at any time."
+					: "This stream is not recorded or saved. Comments are shown live and are not saved after the stream ends. Moderators may end it at any time."}
 			</p>
 			<ReportStream channel={stream.id} />
 		</>
@@ -80,15 +81,25 @@ const WatchPage = (): JSX.Element => {
 					{stream && !invalid && (
 						<>
 							{stream.live ? (
-								<LiveWithChat channel={stream.id} info={<StreamInfo stream={stream} />}>
+								<LiveWithChat channel={stream.id} info={<StreamInfo stream={stream} recorded={status.replays} />}>
 									<LiveViewer channel={stream.id} onNotLive={load} />
 								</LiveWithChat>
 							) : (
 								<div className="rounded-lg bg-gray-100 p-6 text-center text-sm text-gray-700">
-									This stream is not live at the moment. It may have ended. Live streams are not recorded, so there is no replay.
+									{status.replays ? (
+										<>
+											This stream is not live at the moment. It may have ended. If it was recorded, its replay will appear under{" "}
+											<Link href="/live">
+												<a className="font-bold text-[#0B6E4F]">Replays</a>
+											</Link>{" "}
+											in a few minutes.
+										</>
+									) : (
+										"This stream is not live at the moment. It may have ended. Live streams are not recorded, so there is no replay."
+									)}
 								</div>
 							)}
-							{!stream.live && <StreamInfo stream={stream} />}
+							{!stream.live && <StreamInfo stream={stream} recorded={status.replays} />}
 						</>
 					)}
 				</div>
