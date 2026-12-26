@@ -18,6 +18,13 @@
  *
  * Errors: 400 invalid_request | invalid_ticket, 401 invalid_host_key | invalid_rec, 404 not_found,
  *         405, 409 already_recording, 429, 502 record_failed, 503 live_unavailable | replays_unavailable.
+ * Failed starts also carry `reason` (a safe code the studio shows the host, also logged with console.error as
+ * live_record_start_failed) and sometimes `detail` (Agora's short error text): see recordFailReason in
+ * utils/live/recording.ts, e.g. not_configured, invalid_host_key, invalid_ticket, agora_acquire_400_code_62,
+ * agora_start_401, agora_acquire_timeout, s3_meta_read_403, s3_meta_403. Each failed start is also written to S3
+ * as diag/<ISO time>-<replay id>.json { at, id, step: acquire|start|meta|auth|config, httpStatus, agoraCode,
+ * reason, code, agoraReason?, channel? } (best effort, never throws; at most 10 per IP and 100 per server
+ * instance an hour; nothing when S3 itself is not configured).
  */
 import type { NextApiRequest, NextApiResponse } from "next"
 import { allowMethods, configOr503, errCode, petitionSlugFrom, tooMany } from "utils/live/api"
@@ -25,13 +32,20 @@ import { ipKey, limitHit } from "utils/live/auth"
 import { parseChannelName } from "utils/live/channel"
 import {
 	acquireRecording,
+	buildDiag,
+	DiagStep,
+	diagStepFor,
 	filesFromAgora,
+	RecordStage,
+	recordFailDetail,
+	recordFailReason,
 	makeReplayId,
 	mergeFiles,
 	parseLayout,
 	readMeta,
 	recConfig,
 	replayListCache,
+	writeDiag,
 	ReplayMeta,
 	startRecording,
 	stopRecording,
@@ -64,20 +78,43 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	if (!c) return
 	if (!allowMethods(req, res, ["POST"])) return
 	const rc = recConfig()
-	if (!rc) return res.status(503).json({ error: "replays_unavailable" })
 	const body = bodyOf(req)
+	// Known as soon as the channel / ticket verify, for the diagnostic object.
+	let diagId: string | undefined
+	let diagChannel: string | undefined
+	/**
+	 * A start that did not happen: logged, written to S3 as diag/<ISO time>-<id>.json (best effort, capped so
+	 * anonymous bad requests cannot fill the bucket) and answered with a safe reason code for the studio's note.
+	 */
+	const startFailed = async (status: number, error: string, reason: string, step: DiagStep, detail?: string) => {
+		const diag = buildDiag({ id: diagId, step, code: reason, detail, channel: diagChannel })
+		console.error("live_record_start_failed " + JSON.stringify(diag))
+		const capped = limitHit(ipKey(req, "live-record-diag"), 10, HOUR) || limitHit("live-record-diag:all", 100, HOUR)
+		if (!capped) await writeDiag(rc, diag)
+		return res.status(status).json({ error, reason, ...(detail ? { detail } : {}) })
+	}
+	if (!rc) {
+		if (body.action === "start") return startFailed(503, "replays_unavailable", "not_configured", "config")
+		return res.status(503).json({ error: "replays_unavailable" })
+	}
 
 	if (body.action === "start") {
 		const ipWait = limitHit(ipKey(req, "live-record-start"), 20, HOUR)
-		if (ipWait) return tooMany(res, ipWait)
+		if (ipWait) {
+			console.error("live_record_start_failed " + JSON.stringify({ reason: "rate_limited" }))
+			return tooMany(res, ipWait)
+		}
 		const info = parseChannelName(body.channel)
-		if (!info) return res.status(400).json({ error: "invalid_request" })
-		const hk = verifyHostKey(c.appCertificate, body.hostKey, info.channel)
-		if (!hk) return res.status(401).json({ error: "invalid_host_key" })
+		if (!info) return startFailed(400, "invalid_request", "invalid_channel", "auth")
+		diagChannel = info.channel
 		const t = verifyTicket(c.appCertificate, body.ticket, info.channel)
-		if (!t || !t.s) return res.status(400).json({ error: "invalid_ticket" })
+		if (t && t.s) diagId = makeReplayId(c.appCertificate, info.channel, t.s)
+		const hk = verifyHostKey(c.appCertificate, body.hostKey, info.channel)
+		if (!hk) return startFailed(401, "invalid_host_key", "invalid_host_key", "auth")
+		if (!t || !t.s) return startFailed(400, "invalid_ticket", "invalid_ticket", "auth")
 		const layout = parseLayout(body.layout)
 		const id = makeReplayId(c.appCertificate, info.channel, t.s)
+		let stage: RecordStage = "s3_meta_read"
 		try {
 			const existing = await readMeta(rc, id)
 			if (existing) {
@@ -86,9 +123,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 					const rec = signRecTicket(c.appCertificate, { i: id, c: info.channel, r: existing.resourceId, s: existing.sid, u: hk.u })
 					return res.status(200).json({ replay: { id, rec } })
 				}
-				return res.status(409).json({ error: "already_recording" })
+				return startFailed(409, "already_recording", "already_recording", "meta")
 			}
+			stage = "agora_acquire"
 			const resourceId = await acquireRecording(c, rc, info.channel)
+			stage = "agora_start"
 			const sid = await startRecording(c, rc, { channel: info.channel, resourceId, layout, id })
 			const slug = t.p ? petitionSlugFrom(t.p) || null : null
 			const meta: ReplayMeta = {
@@ -108,6 +147,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 				files: [],
 				removed: false,
 			}
+			stage = "s3_meta"
 			try {
 				await writeMeta(rc, meta)
 			} catch (e) {
@@ -119,8 +159,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 			const rec = signRecTicket(c.appCertificate, { i: id, c: info.channel, r: resourceId, s: sid, u: hk.u })
 			return res.status(200).json({ replay: { id, rec } })
 		} catch (e) {
-			console.error("live record start:", errCode(e))
-			return res.status(502).json({ error: "record_failed" })
+			return startFailed(502, "record_failed", recordFailReason(stage, e), diagStepFor(stage), recordFailDetail(e))
 		}
 	}
 

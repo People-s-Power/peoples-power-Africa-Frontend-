@@ -86,7 +86,11 @@ function makeWorld() {
 		if (u.hostname === "api.agora.io") {
 			const body = init.body ? JSON.parse(init.body) : null
 			w.agora.push({ url: u.pathname, method, body, auth: headers.authorization })
-			if (u.pathname.endsWith("/acquire")) return w.failAcquire ? json(500, { code: 2 }) : json(200, { cname: body.cname, uid: body.uid, resourceId: "RES-abc123" })
+			if (u.pathname.endsWith("/acquire")) {
+				if (w.acquireThrow) throw w.acquireThrow
+				if (w.acquireReply) return json(w.acquireReply.status, w.acquireReply.body)
+				return w.failAcquire ? json(500, { code: 2 }) : json(200, { cname: body.cname, uid: body.uid, resourceId: "RES-abc123" })
+			}
 			if (u.pathname.endsWith("/mode/mix/start")) return w.failStart ? json(400, { code: 2, reason: "bad" }) : json(200, { cname: body.cname, uid: body.uid, resourceId: "RES-abc123", sid: "SID789" })
 			if (u.pathname.endsWith("/mode/mix/stop")) {
 				if (w.stopStatus !== 200) return json(w.stopStatus, { code: 435 })
@@ -119,6 +123,7 @@ function makeWorld() {
 					`</ListBucketResult>`
 				return new Response(xml, { status: 200 })
 			}
+			if (w.getStatus) return new Response("<Error><Code>AccessDenied</Code></Error>", { status: w.getStatus })
 			const o = w.objects.get(key)
 			if (!o) return new Response("<Error><Code>NoSuchKey</Code></Error>", { status: 404 })
 			return new Response(o.body, { status: 200 })
@@ -443,22 +448,191 @@ test("record start: acquire + start with the documented bodies, meta written, re
 
 test("record start: rejects bad host keys; Agora failure -> 502 and no meta; meta failure stops the recording", async () => {
 	const s = liveSession(world)
-	let r = await call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: "nope.nope" } })
+	let r = (await quiet(() => call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: "nope.nope" } }))).value
 	assert.equal(r.statusCode, 401)
+	assert.equal(r.body.reason, "invalid_host_key")
 	const other = liveSession(world, "Another stream")
-	r = await call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: other.hostKey } })
+	r = (await quiet(() => call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: other.hostKey } }))).value
 	assert.equal(r.statusCode, 401)
 	world.failStart = true
 	r = (await quiet(() => call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: s.hostKey } }))).value
 	assert.equal(r.statusCode, 502)
 	assert.equal(r.body.error, "record_failed")
-	assert.equal([...world.objects.keys()].length, 0)
+	assert.equal(r.body.reason, "agora_start_400_code_2")
+	assert.equal(r.body.detail, "bad")
+	assert.equal([...world.objects.keys()].filter((k) => k.startsWith("meta/")).length, 0, "no metadata for a failed start")
 	world.failStart = false
 	world.failPut = true
 	world.agora = []
 	r = (await quiet(() => call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: s.hostKey } }))).value
 	assert.equal(r.statusCode, 502)
 	assert.ok(world.agora.some((a) => a.url.endsWith("/mode/mix/stop")), "recording is stopped when its metadata cannot be saved")
+	assert.equal(r.body.reason, "s3_meta_403")
+})
+
+test("record start failure reasons: safe codes for the studio note, logged with console.error, no secrets", async () => {
+	const s = liveSession(world)
+	const start = () => quiet(() => call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: s.hostKey } }))
+	const SECRETS = [REC_ENV.LIVE_REC_AWS_SECRET, REC_ENV.LIVE_REC_AWS_KEY_ID, LIVE_ENV.AGORA_CUSTOMER_SECRET, LIVE_ENV.AGORA_APP_CERTIFICATE, "Basic "]
+	const check = (out, status, reason, detail) => {
+		assert.equal(out.value.statusCode, status, reason)
+		assert.equal(out.value.body.reason, reason)
+		assert.equal(out.value.body.detail, detail)
+		const line = out.logs.find((l) => l.startsWith("live_record_start_failed "))
+		assert.ok(line, "logged")
+		assert.equal(JSON.parse(line.slice("live_record_start_failed ".length)).code, reason)
+		const all = JSON.stringify(out.value.body) + out.logs.join("\n")
+		for (const x of SECRETS) assert.ok(!all.includes(x), "leaked " + x.slice(0, 4))
+		assert.match(reason, /^[a-z0-9_]+$/)
+	}
+	// Cloud Recording not enabled on the project (Agora code 62 on acquire).
+	world.acquireReply = { status: 400, body: { code: 62, reason: "cloud recording not enabled <script>" } }
+	check(await start(), 502, "agora_acquire_400_code_62", "cloud recording not enabled script")
+	// Wrong Customer ID / Secret (Agora answers 401 with a message, no code).
+	world.acquireReply = { status: 401, body: { message: "Invalid authentication credentials" } }
+	check(await start(), 502, "agora_acquire_401", "Invalid authentication credentials")
+	world.acquireReply = { status: 500, body: { code: 2 } }
+	check(await start(), 502, "agora_acquire_500_code_2", undefined)
+	world.acquireReply = { status: 200, body: { cname: s.channel } }
+	check(await start(), 502, "agora_acquire_no_resource", undefined)
+	world.acquireReply = null
+	// Timeout / network on acquire.
+	world.acquireThrow = Object.assign(new Error("aborted"), { name: "AbortError" })
+	check(await start(), 502, "agora_acquire_timeout", undefined)
+	world.acquireThrow = new TypeError("fetch failed")
+	check(await start(), 502, "agora_acquire_network", undefined)
+	world.acquireThrow = null
+	// S3 refuses the metadata read (e.g. missing s3:ListBucket makes a missing key a 403): Agora is never called.
+	world.agora = []
+	world.getStatus = 403
+	check(await start(), 502, "s3_meta_read_403", undefined)
+	assert.equal(world.agora.length, 0)
+	world.getStatus = 0
+	// Bad ticket / not configured.
+	const bad = await quiet(() => call("record", { method: "POST", body: { action: "start", channel: s.channel, ticket: "x.y", hostKey: s.hostKey } }))
+	check(bad, 400, "invalid_ticket", undefined)
+	setEnv({ ...LIVE_ENV })
+	check(await start(), 503, "not_configured", undefined)
+	setEnv({ ...LIVE_ENV, ...REC_ENV })
+	// It works again afterwards.
+	const ok = await start()
+	assert.equal(ok.value.statusCode, 200)
+})
+
+test("record start failures are written to S3 as diag/<ISO time>-<id>.json; no secrets; best effort; capped", async () => {
+	const s = liveSession(world)
+	const id = recMod.makeReplayId(CERT, s.channel, s.s)
+	let ipN = 0
+	const start = (extra = {}, ip) =>
+		quiet(() => call("record", { method: "POST", ip: ip || `10.9.${Math.floor(ipN / 200)}.${ipN++ % 200}`, body: { action: "start", channel: s.channel, ticket: s.ticket, hostKey: s.hostKey, ...extra } }))
+	const diagKeys = () => [...world.objects.keys()].filter((k) => k.startsWith("diag/"))
+	const clearDiag = () => diagKeys().forEach((k) => world.objects.delete(k))
+	const only = () => {
+		const keys = diagKeys()
+		assert.equal(keys.length, 1, keys.join(","))
+		assert.match(keys[0], new RegExp(`^diag/\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z-(${id}|unknown)\\.json$`))
+		const d = JSON.parse(world.objects.get(keys[0]).body)
+		assert.equal(keys[0], `diag/${d.at}-${d.id}.json`)
+		const text = JSON.stringify(d)
+		for (const x of [REC_ENV.LIVE_REC_AWS_SECRET, REC_ENV.LIVE_REC_AWS_KEY_ID, LIVE_ENV.AGORA_CUSTOMER_SECRET, LIVE_ENV.AGORA_APP_CERTIFICATE, "SHOULD-NOT-APPEAR", "007e", s.hostKey, s.ticket, "Basic"]) assert.ok(!text.includes(x), "leaked " + String(x).slice(0, 6))
+		clearDiag()
+		return d
+	}
+	clearDiag()
+	// acquire: Cloud Recording not enabled (code 62). Other fields of Agora's body are never copied.
+	world.acquireReply = { status: 400, body: { code: 62, reason: "cloud recording not enabled", token: "SHOULD-NOT-APPEAR", extra: { a: "SHOULD-NOT-APPEAR" } } }
+	let r = await start()
+	assert.equal(r.value.statusCode, 502)
+	let d = only()
+	assert.deepEqual(Object.keys(d).sort(), ["agoraCode", "agoraReason", "at", "channel", "code", "httpStatus", "id", "reason", "step"])
+	assert.equal(d.id, id)
+	assert.equal(d.step, "acquire")
+	assert.equal(d.httpStatus, 400)
+	assert.equal(d.agoraCode, 62)
+	assert.equal(d.code, "agora_acquire_400_code_62")
+	assert.equal(d.reason, "agora_acquire_400_code_62: cloud recording not enabled")
+	assert.equal(d.agoraReason, "cloud recording not enabled")
+	assert.equal(d.channel, s.channel)
+	assert.ok(!Number.isNaN(Date.parse(d.at)))
+	// acquire: 401 with Agora's message, no code.
+	world.acquireReply = { status: 401, body: { message: "Invalid authentication credentials" } }
+	await start()
+	d = only()
+	assert.deepEqual([d.step, d.httpStatus, d.agoraCode, d.agoraReason], ["acquire", 401, null, "Invalid authentication credentials"])
+	// Long Agora text: capped at 200 characters.
+	world.acquireReply = { status: 400, body: { code: 2, message: "x".repeat(500) } }
+	await start()
+	d = only()
+	assert.equal(d.agoraReason.length, 200)
+	assert.ok(d.reason.length <= 200)
+	world.acquireReply = null
+	// timeout
+	world.acquireThrow = Object.assign(new Error("aborted"), { name: "AbortError" })
+	await start()
+	d = only()
+	assert.deepEqual([d.step, d.httpStatus, d.agoraCode, d.code], ["acquire", null, null, "agora_acquire_timeout"])
+	world.acquireThrow = null
+	// start
+	world.failStart = true
+	await start()
+	d = only()
+	assert.deepEqual([d.step, d.httpStatus, d.agoraCode, d.agoraReason, d.code], ["start", 400, 2, "bad", "agora_start_400_code_2"])
+	world.failStart = false
+	// meta (S3 refuses the read before Agora is called)
+	world.getStatus = 403
+	await start()
+	d = only()
+	assert.deepEqual([d.step, d.httpStatus, d.agoraCode, d.code], ["meta", 403, null, "s3_meta_read_403"])
+	assert.equal(d.agoraReason, undefined)
+	world.getStatus = 0
+	// auth: bad host key (replay id still known from the valid ticket); bad channel (id unknown)
+	await start({ hostKey: "nope.nope" })
+	d = only()
+	assert.deepEqual([d.step, d.id, d.code, d.httpStatus], ["auth", id, "invalid_host_key", null])
+	await start({ channel: "not a channel", ticket: "x" })
+	d = only()
+	assert.deepEqual([d.step, d.id, d.code], ["auth", "unknown", "invalid_channel"])
+	assert.equal(d.channel, undefined)
+	// Best effort: when S3 refuses the diag write too, the answer is unchanged and nothing throws.
+	world.failStart = true
+	world.failPut = true
+	r = await start()
+	assert.equal(r.value.statusCode, 502)
+	assert.equal(r.value.body.reason, "agora_start_400_code_2")
+	assert.equal(diagKeys().length, 0)
+	world.failStart = false
+	world.failPut = false
+	// Not configured: nowhere to write (no S3 config), still answered.
+	setEnv({ ...LIVE_ENV })
+	r = await start()
+	assert.equal(r.value.statusCode, 503)
+	assert.equal(diagKeys().length, 0)
+	setEnv({ ...LIVE_ENV, ...REC_ENV })
+	// Capped: at most 10 diag files per IP an hour, so bad requests cannot fill the bucket.
+	world.acquireReply = { status: 500, body: { code: 2 } }
+	const seen = new Set()
+	for (let i = 0; i < 14; i++) {
+		await start({}, "10.250.0.1")
+		diagKeys().forEach((k) => seen.add(k))
+		await new Promise((res) => setTimeout(res, 2))
+	}
+	assert.ok(seen.size >= 1 && seen.size <= 10, String(seen.size))
+	world.acquireReply = null
+	// Success writes no diag file.
+	clearDiag()
+	r = await start()
+	assert.equal(r.value.statusCode, 200)
+	assert.equal(diagKeys().length, 0)
+})
+
+test("studio note text: reason + Agora short text, cleaned; falls back to error / http status", () => {
+	const { replayFailText } = require(path.join(SRC, "utils/live/recordFail.ts"))
+	assert.equal(replayFailText({ error: "record_failed", reason: "agora_acquire_400_code_62", detail: "cloud recording not enabled" }, 502), "agora_acquire_400_code_62: cloud recording not enabled")
+	assert.equal(replayFailText({ error: "record_failed", reason: "s3_meta_read_403" }, 502), "s3_meta_read_403")
+	assert.equal(replayFailText({ error: "rate_limited" }, 429), "rate_limited")
+	assert.equal(replayFailText(null, 504), "http_504")
+	assert.equal(replayFailText({ reason: "<b>x</b>" }, 502), "bxb")
+	assert.equal(replayFailText({ reason: "agora_acquire_400", detail: "y".repeat(300) }, 502).length, "agora_acquire_400: ".length + 80)
 })
 
 test("record stop: Agora stop (sync) then endedAt + files saved; works even if Agora already stopped", async () => {

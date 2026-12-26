@@ -202,7 +202,7 @@ This uses Agora's kicking rule (`POST /dev/v1/kicking-rule`): everyone in the ch
 | `POST /api/live/report` | anyone | `{ channel, reason, details?, replay? }` | `{ ok: true }` |
 | `POST /api/live/admin` | `x-live-admin-secret` header | `{ channel }` | `{ ok: true, bannedMinutes: 60 }` |
 | `POST /api/live/admin` | `x-live-admin-secret` header | `{ replay: "<replay id>" }` | `{ ok: true, removed }` (replays on) |
-| `POST /api/live/record` | host (hostKey / rec ticket) | `{ action: "start", channel, ticket, hostKey, layout }` / `{ action: "stop", rec }` / `{ action: "remove", rec }` | `{ replay: { id, rec } }` / `{ ok, id, files }` / `{ ok, id }` |
+| `POST /api/live/record` | host (hostKey / rec ticket) | `{ action: "start", channel, ticket, hostKey, layout }` / `{ action: "stop", rec }` / `{ action: "remove", rec }` | `{ replay: { id, rec } }` / `{ ok, id, files }` / `{ ok, id }`; a failed start adds `reason` (and maybe `detail`), see the codes below |
 | `GET /api/live/replays` | signed-in member (anyone if `REPLAY_LIST_PUBLIC`) | | `{ replays: [{ id, title, hostName, petitionSlug, startedAt, endedAt, durationSec, layout }] }` |
 | `GET /api/live/replay?id=` | anyone (media only for a signed-in member) | | member: `{ replay: { ..., channel, locked: false, ready, url, parts } }`; signed out: `{ replay: { public fields, locked: true, url: null, parts: [] } }` |
 | `POST {backend}/live/notify` (backend, `/api/v5/live/notify`) | logged-in member (Bearer sign-in token) | `{ title, link }` | `{ ok: true, notified, link }`; 400 for a bad title or link, 401 when signed out, 403 for a deactivated account, 429 when already sent in the last 10 minutes |
@@ -213,7 +213,33 @@ Errors are short codes such as `login_required`, `email_not_verified`, `account_
 
 `ppfe/test_badge_unit.js` checks the strip and message logic (`src/utils/live/feedLive.ts`: which streams are new, own streams, notice links) and `ppfe/test_badge_render.js` renders the strip and badge. The backend tests are in `src/live/live-notify.service.spec.ts`, `src/live/live-chat.service.spec.ts` and `src/live/live-chat.gateway.spec.ts` (`npx jest src/live`). `ppfe/test_live_chat_socket.js` connects real socket.io clients to the built backend gateway (`dist/live`, no database needed): signed-out read, comments, replies, reactions, host proof and deletes.
 
-`node tests/live/replays.test.js` (in this repo, Node 18+, no extra packages) checks replays with fetch mocked for Agora, S3 and the backend: the SigV4 signer against AWS's published S3 example signatures (presigned URL, GET, PUT, lifecycle, list), the Agora acquire/start/stop bodies, replay ids, tickets, and the status, start, record, replays, replay, admin and report routes, including the "replays off" case and the login requirement (list: 401 when signed out or expired, before the cache and S3, 502 when the backend is down, and the `REPLAY_LIST_PUBLIC` switch both ways; replay: locked public metadata without URL, member id or channel when signed out, expired or the backend is down; sign-up/login return links).
+If a replay recording does not start, the studio shows the host a small grey note while live: "Replay recording didn't start (<code>). Your live stream is not affected." The same code is logged (`live_record_start_failed {...}`) and returned as `reason` (plus `detail`, Agora's short error text, when it sends one; never secrets or bodies).
+
+Every failed start is also written to the bucket as **`diag/<ISO time>-<replay id>.json`** (best effort, never blocks or breaks anything; at most 10 files per IP and 100 per server instance an hour; nothing is written when S3 itself is not configured or the start was rate limited):
+
+```json
+{ "at": "2026-12-26T09:12:03.120Z", "id": "r8233296399a1b2c3d4", "step": "acquire", "httpStatus": 400, "agoraCode": 62,
+  "reason": "agora_acquire_400_code_62: cloud recording not enabled", "code": "agora_acquire_400_code_62",
+  "agoraReason": "cloud recording not enabled", "channel": "pp1..." }
+```
+
+`step` is `acquire`, `start`, `meta` (S3 metadata read/write), `auth` (channel, host key or ticket did not verify; `id` is `unknown` when it cannot be worked out) or `config`. `httpStatus` and `agoraCode` are `null` when there is none. `reason` is at most 200 characters; `agoraReason` is Agora's own short `reason`/`message` field (letters, digits, spaces, `._-` only). No keys, tokens, tickets or response bodies are stored. Read them with `aws s3 ls s3://experthub-live-replays-9658/diag/` and `aws s3 cp s3://experthub-live-replays-9658/diag/<file> -`.
+
+| Code | Meaning / what to check |
+|---|---|
+| `not_configured` | A `LIVE_REC_*` variable is missing or not usable on the server. |
+| `invalid_host_key`, `invalid_ticket`, `invalid_channel` | The studio's signed data did not verify (e.g. a very old studio tab). Start the stream again. |
+| `already_recording` | This stream already has a recording by someone else. |
+| `rate_limited` | Too many starts from this network in an hour. |
+| `s3_meta_read_<http>` | Reading `meta/<id>.json` failed before Agora was called. `403`: the IAM user lacks `s3:ListBucket` on the bucket ARN (a missing key then answers 403), lacks `s3:GetObject`, or the key/secret/region is wrong. |
+| `agora_acquire_<http>[_code_<n>]` | Agora acquire refused. `400_code_62`: Cloud Recording is not enabled for the project in the Agora Console. `401`: Customer ID / Secret wrong. |
+| `agora_start_<http>[_code_<n>]` | Agora start refused (e.g. `code_2` invalid parameter, `code_110` bad recorder token, `code_53` already running; see Agora's common errors). |
+| `agora_<step>_timeout`, `agora_<step>_network` | Agora did not answer in time / could not be reached. |
+| `agora_acquire_no_resource`, `agora_start_no_sid`, `recorder_token_failed` | Unexpected Agora answer / the recorder token could not be built. |
+| `s3_meta_<http>` | Writing `meta/<id>.json` failed after Agora started (the recording is stopped again). |
+| `network`, `http_<status>`, `bad_response` | Studio side: the request to `/api/live/record` itself failed. |
+
+`node tests/live/replays.test.js` (in this repo, Node 18+, no extra packages) checks replays with fetch mocked for Agora, S3 and the backend: the SigV4 signer against AWS's published S3 example signatures (presigned URL, GET, PUT, lifecycle, list), the Agora acquire/start/stop bodies, replay ids, tickets, and the status, start, record, replays, replay, admin and report routes, including the "replays off" case and the login requirement (list: 401 when signed out or expired, before the cache and S3, 502 when the backend is down, and the `REPLAY_LIST_PUBLIC` switch both ways; replay: locked public metadata without URL, member id or channel when signed out, expired or the backend is down; sign-up/login return links; the recording start failure codes, the `diag/` files in S3 and that neither leaks secrets).
 
 `ppfe/test_live_unit.js` checks the token builder against Agora's published AccessToken2 test vectors and against Agora's reference implementation, plus the channel-name and ticket code. `ppfe/test_live.py` runs the built site (`next start`) against a mock backend and a mock Agora REST API (`ppfe/mock_live.py`, using the test-only overrides above).
 
