@@ -191,12 +191,30 @@ export function recorderToken(c: LiveConfig, channel: string): string {
 	return buildRtcToken(c.appId, c.appCertificate, channel, RECORDER_UID, "publisher", TOKEN_TTL_SEC + 3600)
 }
 
+/** Agora's short error text (its `reason` or `message` field, e.g. "Invalid authentication credentials"), letters/digits/space/._- only, max 200. */
+export function agoraShortReason(j: any): string {
+	const raw = typeof j?.reason === "string" ? j.reason : typeof j?.message === "string" ? j.message : ""
+	return raw.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim().slice(0, 200)
+}
+
+/**
+ * Errors: Error("agora_rec_<step>_<http status>[_code_<agora code>]"), "agora_rec_<step>_timeout" or
+ * "agora_rec_<step>_network". `detail` carries Agora's short reason text when it sent one. Never the body.
+ */
 async function agoraJson(c: LiveConfig, step: string, url: string, init: RequestInit, ms: number): Promise<any> {
-	const r = await fetchWithTimeout(url, { ...init, headers: { authorization: agoraAuth(c), "content-type": "application/json", ...(init.headers || {}) } }, ms)
+	let r: Response
+	try {
+		r = await fetchWithTimeout(url, { ...init, headers: { authorization: agoraAuth(c), "content-type": "application/json", ...(init.headers || {}) } }, ms)
+	} catch (e: any) {
+		throw new Error(`agora_rec_${step}_${e?.name === "AbortError" ? "timeout" : "network"}`)
+	}
 	const j: any = await r.json().catch(() => ({}))
 	if (!r.ok) {
-		const code = Number.isFinite(Number(j?.code)) ? `_${Number(j.code)}` : ""
-		throw new Error(`agora_rec_${step}_${r.status}${code}`)
+		const code = j && j.code !== undefined && j.code !== null && Number.isFinite(Number(j.code)) ? `_code_${Number(j.code)}` : ""
+		const err: Error & { detail?: string } = new Error(`agora_rec_${step}_${r.status}${code}`)
+		const detail = agoraShortReason(j)
+		if (detail) err.detail = detail
+		throw err
 	}
 	return j
 }
@@ -208,7 +226,9 @@ export async function acquireRecording(c: LiveConfig, rc: RecConfig, channel: st
 }
 
 export async function startRecording(c: LiveConfig, rc: RecConfig, o: { channel: string; resourceId: string; layout: Layout; id: string }): Promise<string> {
-	const body = startBody({ channel: o.channel, token: recorderToken(c, o.channel), layout: o.layout, id: o.id, rc })
+	const token = recorderToken(c, o.channel)
+	if (!token) throw new Error("recorder_token_failed")
+	const body = startBody({ channel: o.channel, token, layout: o.layout, id: o.id, rc })
 	const url = `${recBase(c)}/resourceid/${encodeURIComponent(o.resourceId)}/mode/mix/start`
 	const j = await agoraJson(c, "start", url, { method: "POST", body: JSON.stringify(body) }, 10000)
 	if (typeof j?.sid !== "string" || !j.sid) throw new Error("agora_rec_start_no_sid")
@@ -419,4 +439,88 @@ export async function requireMember(req: NextApiRequest, res: NextApiResponse, c
 	if (m === "member") return true
 	res.status(m === "signed_out" ? 401 : 502).json({ error: m === "signed_out" ? "login_required" : "auth_unavailable" })
 	return false
+}
+
+// ---------------------------------------------------------------- why a recording did not start
+
+export type RecordStage = "s3_meta_read" | "agora_acquire" | "agora_start" | "s3_meta"
+
+/**
+ * Safe reason code for a failed recording start, shown to the host and logged (no secrets, no bodies):
+ *   agora_acquire_<http>[_code_<n>] | agora_start_<http>[_code_<n>] | agora_<step>_timeout | agora_<step>_network |
+ *   agora_acquire_no_resource | agora_start_no_sid | recorder_token_failed |
+ *   s3_meta_read_<http> | s3_meta_read_bad_json | s3_meta_<http> (writing meta) | <stage>_timeout | <stage>_failed
+ */
+export function recordFailReason(stage: RecordStage, e: any): string {
+	const msg = String(e?.message || "")
+	let reason: string
+	if (/^agora_rec_/.test(msg)) reason = msg.replace(/^agora_rec_/, "agora_")
+	else if (/^s3_get_/.test(msg)) reason = msg.replace(/^s3_get_/, "s3_meta_read_")
+	else if (/^s3_put_/.test(msg)) reason = msg.replace(/^s3_put_/, "s3_meta_")
+	else if (msg === "recorder_token_failed") reason = msg
+	else if (e?.name === "AbortError") reason = `${stage}_timeout`
+	else reason = `${stage}_failed`
+	return reason.replace(/[^a-z0-9_]/gi, "").slice(0, 60)
+}
+
+/** Agora's short reason text attached by agoraJson, if any (already sanitised). */
+export const recordFailDetail = (e: any): string | undefined => (typeof e?.detail === "string" && e.detail ? e.detail : undefined)
+
+// ---------------------------------------------------------------- failure diagnostics in S3 (diag/<ISO time>-<id>.json)
+
+export type DiagStep = "acquire" | "start" | "meta" | "auth" | "config"
+
+/**
+ * One failed recording start, written to S3 so failures can be read from the bucket without server logs.
+ * No secrets, tokens or response bodies: only codes, Agora's numeric code and its short reason/message text.
+ */
+export type RecordDiag = {
+	at: string
+	id: string
+	step: DiagStep
+	httpStatus: number | null
+	agoraCode: number | null
+	/** "<safe code>[: <Agora's short reason/message>]", max 200 characters. */
+	reason: string
+	/** The safe code alone (the same one the studio shows the host). */
+	code: string
+	agoraReason?: string
+	channel?: string
+}
+
+export function diagStepFor(stage: RecordStage): DiagStep {
+	return stage === "agora_acquire" ? "acquire" : stage === "agora_start" ? "start" : "meta"
+}
+
+/** Builds the diagnostic object from the safe code (see recordFailReason) and Agora's short text. */
+export function buildDiag(o: { id?: string; step: DiagStep; code: string; detail?: string; channel?: string; now?: Date }): RecordDiag {
+	const code = String(o.code || "unknown").replace(/[^a-z0-9_]/gi, "").slice(0, 60) || "unknown"
+	const http = /_(\d{3})(?:_code_\d+)?$/.exec(code)
+	const agora = /_code_(\d+)$/.exec(code)
+	const agoraReason = typeof o.detail === "string" ? o.detail.replace(/[^A-Za-z0-9 ._-]/g, "").trim().slice(0, 200) : ""
+	const d: RecordDiag = {
+		at: (o.now || new Date()).toISOString(),
+		id: o.id && /^[a-z0-9]{1,40}$/.test(o.id) ? o.id : "unknown",
+		step: o.step,
+		httpStatus: http ? Number(http[1]) : null,
+		agoraCode: agora ? Number(agora[1]) : null,
+		reason: (agoraReason ? `${code}: ${agoraReason}` : code).slice(0, 200),
+		code,
+	}
+	if (agoraReason) d.agoraReason = agoraReason
+	if (o.channel && /^[A-Za-z0-9_-]{1,64}$/.test(o.channel)) d.channel = o.channel
+	return d
+}
+
+export const diagKey = (d: RecordDiag): string => `diag/${d.at}-${d.id}.json`
+
+/** Best effort: writes the diagnostic object to S3 (3 s timeout). Never throws; false when not written. */
+export async function writeDiag(rc: RecConfig | null, d: RecordDiag): Promise<boolean> {
+	if (!rc) return false
+	try {
+		await s3PutJson(rc, diagKey(d), d, (url, init) => fetchWithTimeout(url, init || {}, 3000))
+		return true
+	} catch {
+		return false
+	}
 }
