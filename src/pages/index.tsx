@@ -297,8 +297,8 @@ const secondRowContent = [
 	{
 		img: "Bulls eye.svg",
 		text1: "Become",
-		text2: "A Staff",
-		link: "",
+		text2: "An Ambassador",
+		link: "/about#career",
 	},
 ];
 
