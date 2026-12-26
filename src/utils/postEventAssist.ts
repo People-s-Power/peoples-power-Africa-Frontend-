@@ -110,7 +110,7 @@ What a strong People Power post does (for write and improve):
 - Says plainly what happened or what the issue is, where and when (the user's facts only).
 - Names the rights or laws involved, in plain words (for example the right to dignity, fair hearing, freedom of movement or a safe environment), when the post is about a rights problem.
 - Names the office or body responsible for fixing it (the right state, local government or national agency for the user's location, e.g. the Police Public Complaint Rapid Response Unit, the National Human Rights Commission, the State Ministry of Works) and why that office.
-- Ends with a clear ask: what the person wants done, by whom, and what readers can do (share, report the same problem, sign or start a petition, speak to a lawyer through Find Expert).
+- Ends with a clear ask: what the person wants done, by whom, and what readers can do (share, report the same problem, sign or start a petition, speak to a lawyer through Find NGO/Lawyer).
 - If the post is not a complaint (an announcement, thanks, good news, an update), write a clear, warm post for that purpose instead; do not turn it into a complaint.
 - Length: 60-220 words, plain text, short paragraphs separated by a blank line, no headings, at most 3 hashtags, no emojis unless the user used them.`
 

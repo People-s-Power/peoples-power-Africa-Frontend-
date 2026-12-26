@@ -129,9 +129,9 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 									<path d="M8 16a2 2 0 0 0 2-2H6a2 2 0 0 0 2 2zM8 1.918l-.797.161A4.002 4.002 0 0 0 4 6c0 .628-.134 2.197-.459 3.742-.16.767-.376 1.566-.663 2.258h10.244c-.287-.692-.502-1.49-.663-2.258C12.134 8.197 12 6.628 12 6a4.002 4.002 0 0 0-3.203-3.92L8 1.917z" />
 								</svg>
 								<div>
-									<div>You can resolve your complaint speedily by finding an expert or converting your complaint to a petition.</div>
+									<div>You can resolve your complaint speedily by finding an NGO or lawyer or converting your complaint to a petition.</div>
 									<div className="mt-2 flex flex-wrap gap-2">
-										<button className="pp-press border border-warning px-3 py-1 text-black rounded-md bg-white sm:min-h-[44px] sm:px-4" onClick={findExpert}>Find Expert</button>
+										<button className="pp-press border border-warning px-3 py-1 text-black rounded-md bg-white sm:min-h-[44px] sm:px-4" onClick={findExpert}>Find NGO/Lawyer</button>
 										<button className="pp-press px-3 py-1 text-white rounded-md bg-warning sm:min-h-[44px] sm:px-4" onClick={startPetition}>Start Petition</button>
 									</div>
 								</div>

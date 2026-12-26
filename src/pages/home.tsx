@@ -145,7 +145,7 @@ const HomePage = () => {
 				</section> */}
 				<section className="bg-[#F5F6FA] sm:p-3 py-6">
 					<div className="lg:w-1/2 mx-auto text-center py-8 ">
-						<h3 className="lg:text-3xl text-xl text-[#00401C]">Find An Expert</h3>
+						<h3 className="lg:text-3xl text-xl text-[#00401C]">Find NGO/Lawyer</h3>
 						<p className="text-base my-2 text-[#00401C]">Resolve your complaint by getting in touch with experts and professional who will help you with your personal and social issues when you go premium</p>
 					</div>
 					<div className="flex lg:px-20 justify-around">

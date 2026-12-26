@@ -96,10 +96,10 @@ const Victory = ({ post, timeLine, orgs }: IProps): JSX.Element => {
 					{/* <img src={post?.asset[0].url} className="w-full h-80 rounded-md object-cover" alt="" /> */}
 				</div>
 				<div className="text-sm leading-loose p-2 sm:text-base sm:!px-0">
-					Do you think you have a personal or social concern? Find an expert who will help you resolve it or start writing your own petition and share your victory or testimony later
+					Do you think you have a personal or social concern? Find an NGO or lawyer who will help you resolve it or start writing your own petition and share your victory or testimony later
 				</div>
 				<div className="flex justify-center mb-1 sm:gap-3">
-					<button className="pp-press border border-warning p-1 mt-1 mr-4 text-black rounded-md bg-white sm:mr-0 sm:flex-1 sm:min-h-[44px] sm:!px-4" onClick={() => handelOpenFindExpart()}>Find Expert</button>
+					<button className="pp-press border border-warning p-1 mt-1 mr-4 text-black rounded-md bg-white sm:mr-0 sm:flex-1 sm:min-h-[44px] sm:!px-4" onClick={() => handelOpenFindExpart()}>Find NGO/Lawyer</button>
 					<button className="pp-press border border-warning p-1 mt-1 text-black rounded-md bg-white sm:flex-1 sm:min-h-[44px] sm:!px-4" onClick={() => handelPetition()}>Start Petition</button>
 				</div>
 				<Interaction post={post} />

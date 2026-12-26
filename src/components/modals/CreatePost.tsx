@@ -330,7 +330,7 @@ const CreatePost = ({
 							}}
 						>
 							<img className="w-4 h-4 my-auto" src="/images/home/icons/experts.svg" alt="" />
-							<div className="my-auto text-sm ml-3">Find Expert</div>
+							<div className="my-auto text-sm ml-3">Find NGO/Lawyer</div>
 						</div>
 						<div
 							className="text-sm my-auto flex cursor-pointer"
