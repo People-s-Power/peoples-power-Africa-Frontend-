@@ -72,7 +72,8 @@ const UserMenu = (): JSX.Element => {
 					<li className="pp-body">
 						{userId && (
 							<Link href={`/user?page=${userId}`}>
-								<a className="pp-item">
+								{/* Phones only: desktop keeps the original menu (Profile is in the header links there). */}
+								<a className="pp-item pp-phone-only">
 									<span className="pp-ico"><i className="fas fa-user"></i></span>
 									<span>
 										Profile
@@ -310,21 +311,38 @@ const Wrapper = styled.div`
 		display: grid;
 		place-items: center;
 		border-radius: 10px;
-		background: #f3f4f6;
-		color: #111111;
-		i {
-			color: #111111;
-		}
+		background: #eef5f0;
+		color: #00401c;
 	}
 	.pp-logout {
 		color: #b42318;
 		.pp-ico {
-			background: #f3f4f6;
-			color: #111111;
+			background: #fdecea;
+			color: #b42318;
 		}
 		&:hover {
 			background: #fdf1f0;
 			color: #b42318;
+		}
+	}
+	/* Phones (< 768px, the header's phone layout): black icons on light grey (owner: "all nav bar icons should be
+	   black") and the Profile item. Desktop keeps the original green-tinted icons and has no Profile item. */
+	@media (min-width: 768px) {
+		.pp-phone-only {
+			display: none !important;
+		}
+	}
+	@media (max-width: 767px) {
+		.pp-ico {
+			background: #f3f4f6;
+			color: #111111;
+			i {
+				color: #111111;
+			}
+		}
+		.pp-logout .pp-ico {
+			background: #f3f4f6;
+			color: #111111;
 		}
 	}
 `;

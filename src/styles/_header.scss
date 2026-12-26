@@ -127,16 +127,19 @@ a {
   }
 }
 
-// Signed-in top bar (phones and desktop): Home, Messages, Notifications, Apps, profile picture.
+// PHONE top bar when signed in (below 768px only; desktop keeps the original header):
+// Home, Messages, Notifications, Apps, profile picture.
 // One icon style (owner: "all nav bar icons should be black"): 22px black (#111111) stroke glyphs in 40px round
 // tap targets, light grey tint (#F3F4F6) on hover/active, a short black underline marks the current page.
-header .container.header.pp-signed-in {
-  flex-wrap: nowrap;
-  align-items: center;
-  .navbar-brand.min {
-    flex: 1 1 auto;
-    min-width: 0;
-    margin-right: 0.5rem;
+@media screen and (max-width: 767px) {
+  header .container.header.pp-signed-in {
+    flex-wrap: nowrap;
+    align-items: center;
+    .navbar-brand.min {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin-right: 0.5rem;
+    }
   }
 }
 header .pp-nav-icons {
