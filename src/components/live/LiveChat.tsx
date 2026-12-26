@@ -166,8 +166,10 @@ export function ReactionFloats({ floats }: { floats: Float[] }): JSX.Element {
 	)
 }
 
-export function ReactionBar({ chat, compact }: { chat: LiveChat; compact?: boolean }): JSX.Element {
+/** onLogin: watch page only. Signed-out viewers can tap a reaction to open the log-in pop-up. */
+export function ReactionBar({ chat, compact, onLogin }: { chat: LiveChat; compact?: boolean; onLogin?: () => void }): JSX.Element {
 	const canReact = !!chat.me && chat.state === "ready"
+	const loginOnTap = !canReact && chat.state === "ready" && !!onLogin
 	return (
 		<div className={`flex flex-wrap gap-1 ${compact ? "" : "mb-2"}`}>
 			{REACTIONS.map((r) => {
@@ -176,8 +178,8 @@ export function ReactionBar({ chat, compact }: { chat: LiveChat; compact?: boole
 					<button
 						key={r.key}
 						type="button"
-						disabled={!canReact}
-						onClick={() => chat.react(r.key)}
+						disabled={!canReact && !loginOnTap}
+						onClick={() => (canReact ? chat.react(r.key) : onLogin?.())}
 						title={`${r.label}: ${c.people} ${c.people === 1 ? "person" : "people"}`}
 						aria-label={`${r.label}, ${c.people} ${c.people === 1 ? "person" : "people"}`}
 						className="flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-1 text-sm text-gray-800 enabled:hover:bg-gray-50 enabled:active:scale-95 disabled:cursor-default"
@@ -351,7 +353,7 @@ function CommentBox({ chat, replyTo, onDone }: { chat: LiveChat; replyTo: LiveCo
 }
 
 /** The comments list, reply threads, comment box and reactions. */
-export function LiveChatBody({ chat, loginHref }: { chat: LiveChat; loginHref: string }): JSX.Element {
+export function LiveChatBody({ chat, loginHref, onLogin }: { chat: LiveChat; loginHref: string; onLogin?: () => void }): JSX.Element {
 	const listRef = useRef<HTMLDivElement>(null)
 	const [replyTo, setReplyTo] = useState<LiveComment | null>(null)
 	const grouped = useMemo(() => threads(chat.comments), [chat.comments])
@@ -368,7 +370,7 @@ export function LiveChatBody({ chat, loginHref }: { chat: LiveChat; loginHref: s
 
 	return (
 		<div className="flex flex-col">
-			<ReactionBar chat={chat} />
+			<ReactionBar chat={chat} onLogin={onLogin} />
 			<div
 				ref={listRef}
 				// Starts small and grows as comments arrive, up to a cap; then it scrolls.
@@ -393,6 +395,18 @@ export function LiveChatBody({ chat, loginHref }: { chat: LiveChat; loginHref: s
 			</div>
 			{chat.state === "ready" && chat.me ? (
 				<CommentBox chat={chat} replyTo={replyTo} onDone={() => setReplyTo(null)} />
+			) : chat.state === "ready" && onLogin ? (
+				// Watch page: looks like the comment box; tapping it opens the log-in pop-up over the video.
+				<div className="border-t border-gray-200 pt-2">
+					<button
+						type="button"
+						onClick={onLogin}
+						className="w-full rounded-full border border-gray-300 bg-white px-4 py-2 text-left text-sm text-gray-600 hover:border-[#18C73E]"
+						data-testid="chat-login"
+					>
+						Log in to comment and react
+					</button>
+				</div>
 			) : chat.state === "ready" ? (
 				<p className="border-t border-gray-200 pt-2 text-sm">
 					<Link href={loginHref}>
@@ -406,25 +420,25 @@ export function LiveChatBody({ chat, loginHref }: { chat: LiveChat; loginHref: s
 }
 
 /** Side panel for desktop (shown from the md breakpoint up). */
-export function LiveChatSidePanel({ chat, loginHref }: { chat: LiveChat; loginHref: string }): JSX.Element {
+export function LiveChatSidePanel({ chat, loginHref, onLogin }: { chat: LiveChat; loginHref: string; onLogin?: () => void }): JSX.Element {
 	return (
 		<div className="hidden flex-col rounded-lg border border-gray-200 bg-white p-3 md:flex">
 			<h2 className="mb-2 text-base font-bold">Live comments</h2>
 			<div>
-				<LiveChatBody chat={chat} loginHref={loginHref} />
+				<LiveChatBody chat={chat} loginHref={loginHref} onLogin={onLogin} />
 			</div>
 		</div>
 	)
 }
 
 /** Phones (below md): the reactions bar and the live comments shown open under the video (can be hidden). */
-export function LiveChatMobile({ chat, loginHref }: { chat: LiveChat; loginHref: string }): JSX.Element {
+export function LiveChatMobile({ chat, loginHref, onLogin }: { chat: LiveChat; loginHref: string; onLogin?: () => void }): JSX.Element {
 	const [open, setOpen] = useState(true)
 	const count = chat.comments.length
 	return (
 		<div className="mt-2 md:hidden">
 			<div className="flex flex-wrap items-center gap-2">
-				<ReactionBar chat={chat} compact />
+				<ReactionBar chat={chat} compact onLogin={onLogin} />
 			</div>
 			<div className="mt-2 rounded-lg border border-gray-200 bg-white p-3">
 				<div className="mb-2 flex items-center justify-between">
@@ -432,13 +446,17 @@ export function LiveChatMobile({ chat, loginHref }: { chat: LiveChat; loginHref:
 					<button
 						type="button"
 						className="rounded-full px-3 py-1 text-sm font-semibold text-gray-600"
-						onClick={() => setOpen((o) => !o)}
+						onClick={() => {
+							// Signed-out viewer opening the comments: also show the log-in pop-up (watch page only).
+							if (!open && onLogin && chat.state === "ready" && !chat.me) onLogin()
+							setOpen((o) => !o)
+						}}
 						aria-expanded={open}
 					>
 						{open ? "Hide" : "Show"}
 					</button>
 				</div>
-				{open && <LiveChatBody chat={chat} loginHref={loginHref} />}
+				{open && <LiveChatBody chat={chat} loginHref={loginHref} onLogin={onLogin} />}
 			</div>
 		</div>
 	)

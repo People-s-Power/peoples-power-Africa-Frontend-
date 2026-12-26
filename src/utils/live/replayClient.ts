@@ -2,16 +2,16 @@
  * Browser-side helpers for replays: list cleaning, labels, and the host's recording tickets kept in this
  * browser (so the host can remove their replay later from the replay page). Plain functions, no React.
  */
-import { LOGIN_ROUTE } from "utils/siteConfig"
+import { loginHrefFor, signupHrefFor } from "./authLinks"
 
 /** Login link that brings the member back to `path` afterwards (the login page's safe ?next= parameter). */
-export const replayLoginHref = (path: string): string => `${LOGIN_ROUTE}&next=${encodeURIComponent(path)}`
+export const replayLoginHref = loginHrefFor
 
 /**
  * Sign-up link that brings the new member back to `path`: /login?mode=signup keeps ?next= through email
  * verification and the profile steps (sessionStorage pp_onboarding_next, checked with safeNext).
  */
-export const replaySignupHref = (path: string): string => `/login?mode=signup&next=${encodeURIComponent(path)}`
+export const replaySignupHref = signupHrefFor
 
 /** How the /live Replays section loads: with the member's token, publicly (REPLAY_LIST_PUBLIC), or not at all. */
 export function replayListMode(token: string, listPublic: boolean): "member" | "public" | "login" {

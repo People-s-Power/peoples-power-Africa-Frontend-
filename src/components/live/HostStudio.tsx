@@ -8,6 +8,7 @@ import { SITE_URL } from "utils/siteConfig"
 import { HTTP_URI } from "utils/constants"
 import { rememberOwn } from "utils/live/feedLive"
 import { forgetRec, layoutHint, rememberRec } from "utils/live/replayClient"
+import { replayFailText } from "utils/live/recordFail"
 import { LiveChatMobile, LiveChatSidePanel, ReactionFloats, useLiveChat } from "./LiveChat"
 import { LiveBadge, LiveRulesList } from "./LiveRules"
 import { liveErrorMessage, signInToken, useLiveStatus } from "./useLiveStatus"
@@ -74,6 +75,8 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 	const [replay, setReplay] = useState<Replay | null>(null)
 	const [replayState, setReplayState] = useState<ReplayState>("recording")
 	const recRef = useRef<Replay | null>(null)
+	// Why the replay recording did not start (safe code from /api/live/record), shown as a small note while live.
+	const [replayFail, setReplayFail] = useState<string | null>(null)
 	const stopPromiseRef = useRef<Promise<boolean> | null>(null)
 	// Live comments and reactions while live. The host proof lets the host delete any comment.
 	const chat = useLiveChat(phase === "live" && chatFor ? chatFor.channel : "", chatFor?.hostProof)
@@ -157,11 +160,17 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 					layout: layoutHint(camRef.current?.getMediaStreamTrack?.(), window),
 				}),
 			})
-			if (!r.ok) return
 			const d = await r.json().catch(() => null)
+			if (!r.ok) {
+				if (sessionRef.current?.channel === s.channel) setReplayFail(replayFailText(d, r.status))
+				return
+			}
 			const id = d?.replay?.id
 			const rec = d?.replay?.rec
-			if (typeof id !== "string" || typeof rec !== "string") return
+			if (typeof id !== "string" || typeof rec !== "string") {
+				if (sessionRef.current?.channel === s.channel) setReplayFail("bad_response")
+				return
+			}
 			rememberRec(id, rec)
 			recRef.current = { id, rec }
 			setReplayState("recording")
@@ -170,6 +179,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 			if (sessionRef.current?.channel !== s.channel) stopReplay()
 		} catch {
 			// no replay for this stream
+			if (sessionRef.current?.channel === s.channel) setReplayFail("network")
 		}
 	}
 
@@ -222,6 +232,7 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 		setShareLink(link)
 		setNotified(null)
 		setReplay(null)
+		setReplayFail(null)
 		recRef.current = null
 		stopPromiseRef.current = null
 		rememberOwn(session.channel)
@@ -505,6 +516,11 @@ export default function HostStudio({ initialPetition }: { initialPetition?: stri
 								? "This stream is being recorded. When you end it, the replay is shown on People Power (you can remove it). Comments are not saved after the stream ends."
 								: "This stream is not recorded or saved. When you end it, it is gone. Comments are not saved after the stream ends."}
 						</p>
+						{!replay && replayFail && (
+							<p className="mt-1 text-xs text-gray-500" role="status" data-testid="replay-fail">
+								Replay recording didn&apos;t start ({replayFail}). Your live stream is not affected.
+							</p>
+						)}
 						{chat.isHost && <p className="mt-1 text-xs text-gray-600">You can delete any comment on your stream.</p>}
 					</>
 				) : (
