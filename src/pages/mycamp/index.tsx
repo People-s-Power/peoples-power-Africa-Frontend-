@@ -197,6 +197,15 @@ const MyCamp: NextPage = (): JSX.Element => {
 				</Head>
 				<Wrapper className="my-camp bg-white ">
 					{query.page === undefined ? <div className="container">
+						<Link href="/services/requests">
+							<a className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#8FE3A2] bg-[#EBFFEB] p-4 no-underline hover:bg-[#dcf9e0]">
+								<span className="min-w-0">
+									<span className="block text-base font-bold text-[#00401c]">My requests</span>
+									<span className="block text-sm text-gray-700">Petition reviews and letters sent on your behalf</span>
+								</span>
+								<span className="shrink-0 rounded-full bg-[#18C73E] px-4 py-2 text-sm font-bold text-gray-900">Open</span>
+							</a>
+						</Link>
 						<div className="mt-4 ">
 							{all.length > 0 ? (
 								<div>

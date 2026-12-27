@@ -4,7 +4,7 @@ import React from "react"
 const footerLinks = [
 	{ href: "/about", label: "About" },
 	{ href: "/#how-it-works", label: "How it works" },
-	{ href: "/#premium", label: "Plans" },
+	{ href: "/services", label: "Plans" },
 	{ href: "/#organisations", label: "For Organisations" },
 	{ href: "/petition-rules", label: "Petition Rules" },
 	{ href: "/privacy", label: "Privacy Policy" },

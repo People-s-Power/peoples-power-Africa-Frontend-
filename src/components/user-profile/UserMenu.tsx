@@ -111,6 +111,15 @@ const UserMenu = (): JSX.Element => {
 								</span>
 							</a>
 						</Link>
+						{ADMIN_PANEL_EMAILS.includes(String(user?.email || (!isOrg ? account?.email : "") || "").trim().toLowerCase()) && (
+							<a href={ADMIN_PANEL_URL} target="_blank" rel="noopener noreferrer" className="pp-item">
+								<span className="pp-ico"><i className="fas fa-user-shield"></i></span>
+								<span>
+									Admin panel
+									<small>Requests, ambassadors, users and prices</small>
+								</span>
+							</a>
+						)}
 						{others.length > 0 && (
 							<Fragment>
 								<hr className="pp-sep" />
@@ -153,6 +162,11 @@ const UserMenu = (): JSX.Element => {
 };
 
 export default UserMenu;
+
+// Owner's request: show the platform admin console link in the picture menu for his account only.
+// The console still requires its own admin sign-in; this is only a shortcut.
+const ADMIN_PANEL_URL = "https://project.experthubllc.com"
+const ADMIN_PANEL_EMAILS = ["evansb45@yahoo.com"]
 
 const Wrapper = styled.div`
 	.pp-user-menu {

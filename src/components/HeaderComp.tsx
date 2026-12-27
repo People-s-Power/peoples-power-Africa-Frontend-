@@ -5,7 +5,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRecoilValue, useSetRecoilState } from "recoil";
 import UserMenu from "./user-profile/UserMenu";
 import { Dropdown } from 'rsuite';
-import Cookies from "js-cookie"
 
 // import { SERVER_URL } from "utils/constants"
 // import { io } from "socket.io-client"
@@ -19,9 +18,11 @@ import update from "pages/org/update";
  * Top bar (owner's layout).
  * PHONES ONLY (below Bootstrap md, < 768px): logo · Home · Messages · Notifications · Apps (3x3 grid, opens the
  *   app launcher) · profile picture (UserMenu). Desktop (>= 768px) keeps the original header: Home / My Profile /
- *   My Network links, Explore, Human Rights Action (Nigeria), Messages, bell and the profile picture.
+ *   My Network links, Explore, Get help (Nigeria, /services), Messages, bell and the profile picture.
  * The app launcher holds My Network, Dashboard (/mycamp), Petitions, Events and, for members in Nigeria,
- * Human Rights Action. Home lives in the bar and Profile in the picture menu, so neither is in the launcher.
+ * Get help (/services: petition review, letters, SMS updates). Home lives in the bar and Profile in the picture
+ * menu, so neither is in the launcher. (Get help replaced the old Human Rights Action link, a dead third-party
+ * host that was sent the sign-in cookie.)
  * Signed-out visitors: Explore + Join on desktop (original), the ☰ menu (Explore + Join) on phones.
  */
 
@@ -218,11 +219,6 @@ const Header = (): JSX.Element => {
 	// eslint-disable-next-line no-empty
 	if (typeof window !== 'undefined') { }
 
-	const openHumanRightsAction = () => {
-		const url = new URL("https://teamapp-6jfl6.ondigitalocean.app/home")
-		url.searchParams.set("u_refer", Cookies.get("__ed_KEY") as string)
-		window.open(url.toString(), "__blank")
-	}
 	const rememberPage = () => localStorage.setItem("page", `${user?.id}`)
 
 	// Desktop text links (unchanged from before the phone redesign).
@@ -240,6 +236,7 @@ const Header = (): JSX.Element => {
 		{ title: "Dashboard", link: "/mycamp", icon: <DashboardIcon /> },
 		{ title: "Petitions", link: "/campaigns", icon: <PetitionIcon /> },
 		{ title: "Events", link: "/events", icon: <EventIcon /> },
+		...(user?.country === "Nigeria" ? [{ title: "Get help", link: "/services", icon: <RightsIcon /> }] : []),
 	]
 	const appsActive = appItems.some((a) => pathname === a.link)
 
@@ -290,12 +287,6 @@ const Header = (): JSX.Element => {
 								</a>
 							</Link>
 						))}
-						{user?.country === "Nigeria" && (
-							<a role="menuitem" href="#" className="pp-app" onClick={(e) => { e.preventDefault(); setApps(false); openHumanRightsAction() }}>
-								<span className="pp-app-ico"><RightsIcon /></span>
-								<span className="pp-app-label">Human Rights Action</span>
-							</a>
-						)}
 					</div>
 				</div>
 			)}
@@ -399,12 +390,10 @@ const Header = (): JSX.Element => {
 								</Dropdown.Item>
 							</Dropdown>
 						</li>
-						{user?.country === "Nigeria" && <li className="nav-item cursor-pointer pt-2" onClick={() => {
-							const url = new URL("https://teamapp-6jfl6.ondigitalocean.app/home")
-							url.searchParams.set("u_refer", Cookies.get("__ed_KEY") as string)
-							window.open(url.toString(), "__blank")
-						}}>
-							<a className="nav-link">Human Rights Action</a>
+						{user?.country === "Nigeria" && <li className="nav-item cursor-pointer pt-2">
+							<Link href="/services">
+								<a className="nav-link">Get help</a>
+							</Link>
 						</li>}
 						<li className="nav-item">
 							{!user ? (

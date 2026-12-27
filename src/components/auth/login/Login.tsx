@@ -1,9 +1,10 @@
 import axios from "axios"
 import Link from "next/link"
 import { useRouter } from "next/router"
-import React from "react"
+import React, { useEffect } from "react"
 import { hasCountry, NEXT_KEY, safeNext, writeSession } from "utils/authFlow"
 import AuthShell from "../AuthShell"
+import { ambassadorFallback, rememberAmbassadorIntent } from "utils/ambassador"
 import { FormAlert } from "../fields"
 import LoginComp from "./LoginComp"
 
@@ -11,7 +12,9 @@ import LoginComp from "./LoginComp"
 const LoginPage = (): JSX.Element => {
 	const { query } = useRouter()
 	const next = safeNext(query?.next)
-	const nextParam = query?.next ? `&next=${encodeURIComponent(next)}` : ""
+	const ambassador = query?.ambassador === "true"
+	useEffect(() => rememberAmbassadorIntent(query), [query?.ambassador])
+	const nextParam = (query?.next ? `&next=${encodeURIComponent(next)}` : "") + (ambassador ? "&ambassador=true" : "")
 	const notice =
 		query?.reset === "1"
 			? "Your password has been changed. Log in with your new password."
@@ -21,7 +24,8 @@ const LoginPage = (): JSX.Element => {
 
 	const onSuccess = async (data?: { id: string; token: string }) => {
 		// Country decides what the timeline shows, so finish the profile first if it's missing.
-		let target = next
+		// No explicit ?next= but they came from "Apply now" on /ambassador: back to the application form.
+		let target = query?.next ? next : ambassadorFallback(next)
 		try {
 			const token = data?.token
 			if (token) {
@@ -40,7 +44,7 @@ const LoginPage = (): JSX.Element => {
 	return (
 		<AuthShell
 			title="Welcome back"
-			subtitle="Log in to see your timeline, sign petitions and follow NGOs and law organisations."
+			subtitle={ambassador ? "Log in, then fill in the Ambassador application." : "Log in to see your timeline, sign petitions and follow NGOs and law organisations."}
 			below={
 				<>
 					New to People Power?{" "}
