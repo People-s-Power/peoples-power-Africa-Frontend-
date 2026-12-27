@@ -379,6 +379,14 @@ const Header = (): JSX.Element => {
 						) : null}
 						<li className="my-auto nav-item">
 							<Dropdown title="Explore">
+								{/* Owner, 27 Dec 2026: Dashboard first in Explore, before Petitions (members only). */}
+								{user && (
+									<Dropdown.Item>
+										<Link href="/mycamp">
+											Dashboard
+										</Link>
+									</Dropdown.Item>
+								)}
 								<Dropdown.Item>
 									<Link href="/campaigns">
 										Petitions
