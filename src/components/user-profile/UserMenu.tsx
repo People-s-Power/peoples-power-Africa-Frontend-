@@ -12,7 +12,7 @@ import { avatarSrc } from "utils/profileImages";
 
 /**
  * Profile-picture menu: opens right under the picture (Bootstrap/Popper keeps it on screen).
- * Header with the active account's picture, name and email, then Settings, Wallet, Switch account,
+ * Header with the active account's picture, name and email, then Dashboard (desktop), Settings, Wallet, Switch account,
  * staff tools and Log out. Follows the account switch: while an organisation is active the picture,
  * name, Settings and Wallet are the organisation's (see hooks/useActiveAccount).
  */
@@ -83,6 +83,16 @@ const UserMenu = (): JSX.Element => {
 								</a>
 							</Link>
 						)}
+						{/* Desktop website only (owner, 27 Dec 2026): Dashboard comes right before Settings. */}
+						<Link href="/mycamp">
+							<a className="pp-item pp-desktop-only">
+								<span className="pp-ico"><i className="fas fa-th-large"></i></span>
+								<span>
+									Dashboard
+									<small>Your petitions, posts, events and activity</small>
+								</span>
+							</a>
+						</Link>
 						<Link href="/mycamp/profile">
 							<a className="pp-item">
 								<span className="pp-ico"><i className="fas fa-cog"></i></span>
@@ -334,6 +344,9 @@ const Wrapper = styled.div`
 		}
 	}
 	@media (max-width: 767px) {
+		.pp-desktop-only {
+			display: none !important;
+		}
 		.pp-ico {
 			background: #f3f4f6;
 			color: #111111;
