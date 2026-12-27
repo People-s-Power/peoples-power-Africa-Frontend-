@@ -5,6 +5,7 @@ import { useRecoilValue } from 'recoil'
 import { UserAtom } from 'atoms/UserAtom'
 import PropTypes, { InferProps } from 'prop-types'
 import Select from 'react-select'
+import CategoryPicker, { CategorySelection, CategoryTags } from 'components/CategoryPicker'
 import { ToastContainer, toast } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 import { socket } from '@/lib/app-socket'
@@ -37,8 +38,10 @@ const FindExpartModal = ({
   const [country, setCountry] = useState('')
   const [countries, setCountries] = useState([])
   const [cities, setCities] = useState([])
-  const [categoryValue, setCategoryValue] = React.useState('')
-  const [subCategoryValue, setSubCategoryValue] = React.useState('')
+  // Who should receive the message: a category + as many subcategories as you like (shared taxonomy).
+  const [selection, setSelection] = React.useState<CategorySelection>({ category: '', subcategories: [] })
+  const categoryValue = selection.category
+  const subCategoryValue = selection.subcategories[0] || ''
   const [city, setCity] = useState('')
   const user = useRecoilValue(UserAtom)
   const [loading, setLoading] = useState(false)
@@ -69,30 +72,12 @@ const FindExpartModal = ({
     }
   }, [country])
 
-  const category = [
-    { value: 'NGO', label: 'Non-Governmental Organization (NGO)' },
-    { value: 'coaching and mentoring', label: 'Coaching and mentoring' },
-    { value: 'health', label: 'Health' },
-    { value: 'leadership development', label: 'Leadership development' },
-    { value: 'law', label: 'Law' },
-    { value: 'information technology', label: 'Information technology' },
-    { value: 'others', label: 'Others' },
-  ]
-
-  const subCategory = [
-    { value: 'human right awareness', label: 'Human right awareness' },
-    { value: 'social policy', label: 'Social Policy' },
-    { value: 'criminal justice', label: 'Criminal Justice' },
-    { value: 'human right action', label: 'Human Right Action' },
-    { value: 'environment', label: 'Environment' },
-    { value: 'health', label: 'Health' },
-    { value: 'disability', label: 'Disability' },
-    { value: 'equality', label: 'Equality' },
-    { value: 'others', label: 'Others' },
-  ]
-
   const handleSubmit = () => {
     if (screen === 1 && categoryValue) {
+      if (!selection.subcategories.length) {
+        toast.error('Please tick at least one subcategory, so your message reaches the right people.')
+        return
+      }
       setScreen(2)
     }
     if (screen === 2 && categoryValue) {
@@ -102,6 +87,7 @@ const FindExpartModal = ({
         {
           category: categoryValue,
           subCategory: subCategoryValue,
+          subCategories: selection.subcategories,
           country,
           city,
           userId: (active as any).id || (active as any)._id,
@@ -111,8 +97,7 @@ const FindExpartModal = ({
           toast.success(response)
           handelClose()
           setScreen(1)
-          setCategoryValue('')
-          setSubCategoryValue('')
+          setSelection({ category: '', subcategories: [] })
           setLoading(false)
         }
       )
@@ -168,29 +153,20 @@ const FindExpartModal = ({
 
             {screen === 1 ? (
               <div>
-                <div className="h-96">
-                  <Select
-                    className="mb-4"
-                    classNamePrefix="select"
-                    placeholder="Select Category of Service Provider"
-                    onChange={(val: any) => setCategoryValue(val.value)}
-                    isClearable
-                    isSearchable
-                    name="color"
-                    options={category}
-                  />
-                  {categoryValue === 'NGO' && (
-                    <Select
-                      className="mb-4"
-                      classNamePrefix="select"
-                      onChange={(val: any) => setSubCategoryValue(val.value)}
-                      placeholder="Select Sub-Category of Service Provider"
-                      isClearable
-                      isSearchable
-                      name="color"
-                      options={subCategory}
+                <div className="min-h-[24rem]">
+                  <div className="mb-4">
+                    <CategoryPicker
+                      id="ws-find-expert"
+                      value={selection}
+                      onChange={setSelection}
+                      kind="recipient"
+                      categoryLabel="Who should receive your message?"
+                      categoryPlaceholder="Click to choose: NGO, lawyer, expert or candidate"
+                      subcategoryPlaceholder="Click to tick one or more"
+                      required
+                      compact
                     />
-                  )}
+                  </div>
                   <Select
                     className="mb-4"
                     classNamePrefix="select"
@@ -225,8 +201,9 @@ const FindExpartModal = ({
               </div>
             ) : (
               <div>
-                <div className="text-bold">{categoryValue}</div>
-                <div className="mb-6">{subCategoryValue}</div>
+                <div className="mb-6">
+                  <CategoryTags category={categoryValue} subcategories={selection.subcategories} max={12} />
+                </div>
                 <div>{message}</div>
               </div>
             )}

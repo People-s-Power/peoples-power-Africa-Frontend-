@@ -13,7 +13,8 @@ import { apollo } from "apollo";
 import { useQuery } from "@apollo/client";
 import { UPDATE_ORG, GET_ORGANIZATION } from "apollo/queries/orgQuery";
 import { print } from 'graphql';
-import Select from "react-select"
+import CategoryPicker, { CategorySelection } from "components/CategoryPicker"
+import { readOrgSelection } from "utils/ppCategories"
 
 const update = () => {
     const router = useRouter();
@@ -31,29 +32,8 @@ const update = () => {
     const [orgFacebook, setOrgFacebook] = useState('')
     const [orgCity, setOrgCity] = useState('')
     const { query } = useRouter();
-    const [categoryValue, setCategoryValue] = useState("")
-    const [subCategoryValue, setSubCategoryValue] = useState("")
-
-    const category = [
-        { value: "NGO", label: "Non-Governmental Organization (NGO)" },
-        { value: "coaching and mentoring", label: "Coaching and mentoring" },
-        { value: "health", label: "Health" },
-        { value: "leadership development", label: "Leadership development" },
-        { value: "law", label: "Law" },
-        { value: "information technology", label: "Information technology" },
-        { value: "others", label: "Others" },
-    ]
-    const subCategory = [
-        { value: "human right awareness", label: "Human right awareness" },
-        { value: "social policy", label: "Social Policy" },
-        { value: "criminal justice", label: "Criminal Justice" },
-        { value: "human right action", label: "Human Rights Action" },
-        { value: "environment", label: "Environment" },
-        { value: "health", label: "Health" },
-        { value: "disability", label: "Disability" },
-        { value: "equality", label: "Equality" },
-        { value: "others", label: "Others" },
-    ]
+    // Category (NGO or Law) + as many subcategories as the organisation works on.
+    const [selection, setSelection] = useState<CategorySelection>({ category: "", subcategories: [] })
 
     const [loading, setLoading] = useState(false)
 
@@ -75,6 +55,7 @@ const update = () => {
             setOrgInsta(data.getOrganzation.instagram)
             setOrgLinkedln(data.getOrganzation.linkedln)
             setOrgWeb(data.getOrganzation.website)
+            setSelection(readOrgSelection(data.getOrganzation))
         },
         onError: (err) => console.log(err),
     });
@@ -99,8 +80,9 @@ const update = () => {
                         country: orgCountry,
                         city: orgCity,
                         state: orgState,
-                        category: [categoryValue],
-                        // subCategory: [subCategoryValue]
+                        // Only sent when chosen: an empty value used to wipe the category and hide the organisation.
+                        ...(selection.category ? { category: [selection.category] } : {}),
+                        ...(selection.category && selection.subcategories.length ? { subCategory: selection.subcategories } : {}),
                     }
                 }
             })
@@ -152,28 +134,18 @@ const update = () => {
                     <div className='my-2'>
                         <input type="text" required className="p-3 w-full" value={orgCity} placeholder="Enter Organizations City" onChange={(e) => setOrgCity(e.target.value)} />
                     </div>
-                    <Select
-                        className="mb-4"
-                        classNamePrefix="select"
-                        placeholder="Select Category of Service Provider"
-                        onChange={(val: any) => setCategoryValue(val.value)}
-                        isClearable={true}
-                        isSearchable={true}
-                        name="color"
-                        options={category}
-                    />
-                    {categoryValue === "NGO" ? (
-                        <Select
-                            className="mb-4"
-                            classNamePrefix="select"
-                            onChange={(val: any) => setSubCategoryValue(val.value)}
-                            placeholder="Select Sub-Category of Service Provider"
-                            isClearable={true}
-                            isSearchable={true}
-                            name="color"
-                            options={subCategory}
+                    <div className="my-4 text-left">
+                        <CategoryPicker
+                            id="org-update-cat"
+                            value={selection}
+                            onChange={setSelection}
+                            kind="org"
+                            categoryLabel="Organisation category"
+                            categoryPlaceholder="Click to choose NGO or Law"
+                            subcategoryLabel="What your organisation works on"
+                            subcategoryPlaceholder="Click to tick one or more"
                         />
-                    ) : null}
+                    </div>
                     {/* <div className="my-2">
                         <textarea required className="h-20 w-full" value={orgDes} placeholder="Enter a Short Description" onChange={(e) => setOrgDes(e.target.value)} ></textarea>
                     </div> */}

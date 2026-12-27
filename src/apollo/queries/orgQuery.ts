@@ -81,6 +81,8 @@ export const GET_ORGANIZATION = gql`
 			linkedIn
 			instagram
 			twitter
+			category
+			subCategory
 			country
 			city
 			website

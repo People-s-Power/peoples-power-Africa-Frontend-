@@ -23,6 +23,8 @@ import CompactAssist, { lastLines } from "components/petition-assistant/CompactA
 import { useAssistantStatus } from "components/petition-assistant/useAssistantStatus"
 import useActiveAccount from "hooks/useActiveAccount"
 import { announceMessagesChanged, emitWithAck, idOf } from "utils/socketAck"
+import CategoryPicker, { CategorySelection, CategoryTags, useCategories } from "components/CategoryPicker"
+import { conversationTags, messageTags, ppCategories, categoryFor } from "utils/ppCategories"
 
 /** Conversations started by Find NGO/Lawyer carry `metadata.source: "find_experts"` on their messages. */
 const isFindExpertsDm = (dm: any) => (dm?.messages || []).some((m: any) => m?.metadata?.source === "find_experts")
@@ -46,6 +48,13 @@ const messages = () => {
 	const makeTestimony = () => setVictory(!victory)
 	const [sigUser, setUser] = useState<IUser>()
 	const [typing, setTypingData] = useState("")
+	// Category tags: filter the inbox by category, and tag what you send (category + many subcategories).
+	useCategories()
+	const [catFilter, setCatFilter] = useState("")
+	const [composerTags, setComposerTags] = useState<CategorySelection>({ category: "", subcategories: [] })
+	const [tagPickerOpen, setTagPickerOpen] = useState(false)
+	/** Sent with a message when the sender picked a category (stored as metadata.ppTags). */
+	const tagPayload = composerTags.category ? { ppTags: { category: composerTags.category, subCategories: composerTags.subcategories } } : {}
 	const ai = useAssistantStatus()
 	// The account the member switched to elsewhere on the site (personal or one of their organisations).
 	const { account, isOrg: accountIsOrg, orgId: accountOrgId } = useActiveAccount()
@@ -169,6 +178,7 @@ const messages = () => {
 				type: "file",
 				file: filesPreview[0],
 				dmType: activeIsOrg ? "consumer-to-org" : "consumer-to-consumer",
+				...tagPayload,
 				...acting,
 			}
 			emitWithAck(socket, "send_dm", payload, {
@@ -189,6 +199,7 @@ const messages = () => {
 				type: "text",
 				text: message,
 				dmType: activeIsOrg ? "consumer-to-org" : "consumer-to-consumer",
+				...tagPayload,
 				...acting,
 			}
 			emitWithAck(socket, "send_dm", payload, {
@@ -272,6 +283,22 @@ const messages = () => {
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
 	}, [show])
+
+	// Opening another conversation: reply with the same topic it already has.
+	useEffect(() => {
+		const t = conversationTags(show)
+		setComposerTags(t ? { category: t.category, subcategories: t.subcategories } : { category: "", subcategories: [] })
+		setTagPickerOpen(false)
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [show?.id])
+
+	/** Inbox filter: a conversation matches when its latest tags have that category. */
+	const matchesFilter = (dm: any) => {
+		if (!catFilter) return true
+		const t = conversationTags(dm)
+		if (catFilter === "__untagged") return !t
+		return !!t && t.category === catFilter
+	}
 
 
 	const blockUser = (id) => {
@@ -470,9 +497,26 @@ const messages = () => {
 						</div>
 					)}
 					<input type="text" className="p-2 rounded-md w-full" onChange={(e) => search(e.target.value)} placeholder="Search Messages" />
+					<div className="mt-2 mb-1 flex items-center" style={{ gap: 8 }}>
+						<label htmlFor="inbox-cat-filter" className="mb-0 text-[13px] font-semibold text-[#00401C] whitespace-nowrap">Category</label>
+						<select
+							id="inbox-cat-filter"
+							value={catFilter}
+							onChange={(e) => setCatFilter(e.target.value)}
+							className="min-h-[40px] flex-1 rounded-lg border-[1px] border-gray-300 bg-white px-2 text-[14px] text-[#00401C]"
+						>
+							<option value="">All messages</option>
+							{ppCategories().map((c) => (
+								<option key={c.value} value={c.value}>
+									{c.label}
+								</option>
+							))}
+							<option value="__untagged">No category</option>
+						</select>
+					</div>
 					{messages &&
 						// Person-to-person chats stay hidden here as before, except Find NGO/Lawyer requests.
-						messages.map((item, index) => (item.type !== "consumer-to-consumer" || isFindExpertsDm(item)) && (
+						messages.map((item, index) => (item.type !== "consumer-to-consumer" || isFindExpertsDm(item) || !!conversationTags(item)) && matchesFilter(item) && (
 							<div key={item.id || index} className={isUnread(item) ? "flex p-3 bg-gray-100 cursor-pointer" : "flex p-3 hover:bg-gray-100 w-full cursor-pointer"}>
 
 								<div onClick={() => { setShow(item); readMessage(item.id, lastOf(item)?._id); markRead(item.id, lastOf(item)?._id) }}
@@ -489,6 +533,11 @@ const messages = () => {
 											<Online id={otherUser(item)._id} />
 											<div className="text-base font-bold">{otherUser(item).name}</div>
 										</div>
+										{conversationTags(item) && (
+											<div className="my-[2px]">
+												<CategoryTags category={conversationTags(item)?.category} subcategories={conversationTags(item)?.subcategories} size="xs" max={2} />
+											</div>
+										)}
 										<div>
 											<div className="text-sm"> <strong>{lastOf(item)?.type === "sponsored" ? "Expert Needed" : lastOf(item)?.type === "advert" ? "Promoted" : null} </strong> {lastOf(item)?.text?.substring(0, 50)} {lastOf(item)?.file ? "file" : ""}</div>
 											<ReactTimeAgo date={new Date(item.updatedAt)} />
@@ -540,6 +589,11 @@ const messages = () => {
 									<img src={otherUser(show).image} className="w-12 h-12 rounded-full" alt="" />
 									<div className="ml-4 my-auto">
 										<div className="text-sm">{otherUser(show).name}</div>
+										{conversationTags(show) && (
+											<div className="mt-1">
+												<CategoryTags category={conversationTags(show)?.category} subcategories={conversationTags(show)?.subcategories} max={6} />
+											</div>
+										)}
 										<p className="text-sm text-center text-warning py-1">{typing}</p>
 										<div className="text-xs">
 											<ReactTimeAgo date={new Date(show.updatedAt)} />
@@ -550,7 +604,14 @@ const messages = () => {
 									isMine(item) ? (
 										<div key={index} className="flex">
 											<div className="text-xs my-2 p-1 bg-gray-200 w-[80%] ml-auto rounded-md flex justify-between">
-												{item.text}
+												<span>
+													{messageTags(item) && (
+														<span className="mb-1 block">
+															<CategoryTags category={messageTags(item)?.category} subcategories={messageTags(item)?.subcategories} size="xs" max={4} />
+														</span>
+													)}
+													{item.text}
+												</span>
 												<img src={item?.file} alt="" />
 												{
 													item.delivered === true && item.received === false ? <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="#18C73E" className="bi bi-check2" viewBox="0 0 16 16">
@@ -570,6 +631,11 @@ const messages = () => {
 										</div>
 									) : (
 										<div key={index} className="text-xs w-[80%] my-2">
+											{messageTags(item) && (
+												<span className="mb-1 block">
+													<CategoryTags category={messageTags(item)?.category} subcategories={messageTags(item)?.subcategories} size="xs" max={4} />
+												</span>
+											)}
 											{item.text}
 											<img src={item?.file} alt="" />
 										</div>
@@ -589,6 +655,40 @@ const messages = () => {
 								<div className="fixed bottom-0 lg:w-[45%] sm:left-0 w-full bg-white ">
 									{/* AI/voice status line (e.g. "Added to the box… Undo"): sits above the composer, never over the text. */}
 									<div id="pp-inbox-assist-notice" aria-live="polite" />
+									{/* Topic of this message: category + as many subcategories as you like (shown to the recipient). */}
+									<div className="border-t border-gray-200 bg-white px-2 py-[6px]">
+										<div className="flex items-center" style={{ gap: 8 }}>
+											<span className="text-[12px] font-semibold text-[#00401C] whitespace-nowrap">Topic</span>
+											<span className="min-w-0 flex-1 truncate">
+												{composerTags.category ? (
+													<CategoryTags category={composerTags.category} subcategories={composerTags.subcategories} size="xs" max={3} />
+												) : (
+													<span className="text-[12px] text-gray-500">None — add a category so it reaches the right person</span>
+												)}
+											</span>
+											<button
+												type="button"
+												onClick={() => setTagPickerOpen((o) => !o)}
+												aria-expanded={tagPickerOpen}
+												className="min-h-[32px] rounded-full border-[1px] border-[#0B6E4F] px-[10px] text-[12px] font-semibold text-[#0B6E4F]"
+											>
+												{tagPickerOpen ? "Done" : composerTags.category ? "Change" : "Add"}
+											</button>
+										</div>
+										{tagPickerOpen && (
+											<div className="pt-2">
+												<CategoryPicker
+													id="dm-topic"
+													value={composerTags}
+													onChange={setComposerTags}
+													categoryLabel="Category"
+													categoryPlaceholder={categoryFor(composerTags.category)?.label || "Click to choose a category"}
+													subcategoryPlaceholder="Click to tick one or more"
+													compact
+												/>
+											</div>
+										)}
+									</div>
 									<div className="flex relative">
 										<textarea
 											onChange={(e) => { setMessage(e.target.value), sendTyping(show ? otherId(show) : query.page) }}

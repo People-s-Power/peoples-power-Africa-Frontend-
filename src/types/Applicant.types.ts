@@ -58,6 +58,9 @@ export interface IUser extends Document {
 	orgOperating: string[]
 	author: string
 	interests: string[]
+	/** People Power category picked at sign-up ("Why are you creating an account?"). */
+	ppCategory?: string
+	ppSubcategories?: string[]
 }
 
 export interface OrgEmailAccount {

@@ -15,12 +15,14 @@ import { ambassadorFallback } from "utils/ambassador"
 import AuthShell from "components/auth/AuthShell"
 import { FormAlert, PrimaryButton, SecondaryButton, TextButton, TextField } from "components/auth/fields"
 import SEO from "components/SEO"
+import CategoryPicker, { CategorySelection } from "components/CategoryPicker"
+import { readUserSelection, categoryLabel, subcategoryLabel } from "utils/ppCategories"
 
 /**
  * /buildprofile — onboarding steps 3 to 6 after sign-up (Profile, Location, Interests,
  * Follow), then "You're all set" and the timeline. Same endpoints as before:
  * POST /user/upload {image}, PUT /user/update {name, phone, country, state, city,
- * description, interests}, GraphQL connections / follow / unfollow, plus the public
+ * description, interests, ppCategory, ppSubcategories}, GraphQL connections / follow / unfollow, plus the public
  * getOrganzations list for NGO and law organisation suggestions.
  * ?step=location opens the country step directly (used after log-in when the country is missing).
  */
@@ -40,21 +42,8 @@ const SITE_ORGS = gql`
 	}
 `
 
-const INTERESTS = [
-	"human right awareness",
-	"social policy",
-	"criminal justice",
-	"environment justice",
-	"health",
-	"politics",
-	"discrimination",
-	"development",
-	"disability",
-]
-const INTEREST_LABELS: Record<string, string> = {
-	"human right awareness": "Human rights awareness",
-	"environment justice": "Environmental justice",
-}
+/** Subcategories that are also People Power causes are copied to `interests` (timeline + matching). */
+const CAUSE_INTERESTS = ["human right awareness", "criminal justice", "human right action", "social policy", "environment", "health", "disability", "equality", "discrimination", "development", "politics", "others"]
 const BIO_MAX = 280
 
 type Step = "profile" | "location" | "interests" | "follow" | "done"
@@ -99,8 +88,10 @@ function Buildprofile(): React.ReactElement {
 	const [city, setCity] = useState("")
 	const [citiesLoading, setCitiesLoading] = useState(false)
 	const [locationTried, setLocationTried] = useState(false)
-	// Interests
-	const [interests, setInterests] = useState<string[]>([])
+	// "Why are you creating an account?": a category + as many subcategories as you like.
+	const [selection, setSelection] = useState<CategorySelection>({ category: "", subcategories: [] })
+	const [interestsTried, setInterestsTried] = useState(false)
+	const interests = useMemo(() => selection.subcategories.filter((v) => CAUSE_INTERESTS.includes(v)), [selection.subcategories])
 	// Follow
 	const [orgs, setOrgs] = useState<Suggestion[]>([])
 	const [people, setPeople] = useState<Suggestion[]>([])
@@ -119,6 +110,7 @@ function Buildprofile(): React.ReactElement {
 	// This page is static, so ?step= is only known once the router is ready.
 	useEffect(() => {
 		if (router.isReady && router.query?.step === "location") setStep("location")
+		if (router.isReady && router.query?.step === "interests") setStep("interests")
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [router.isReady])
 
@@ -144,7 +136,7 @@ function Buildprofile(): React.ReactElement {
 		if (!user || ready) return
 		setName(user.name || [user.firstName, user.lastName].filter(Boolean).join(" ") || "")
 		setBio(readable(user.description) ? user.description || "" : "")
-		setInterests(Array.isArray(user.interests) ? (user.interests as string[]).filter((i) => INTERESTS.includes(i)) : [])
+		setSelection(readUserSelection(user))
 		setReady(true)
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [user])
@@ -236,9 +228,11 @@ function Buildprofile(): React.ReactElement {
 			city: city.trim(),
 			description: bio.trim(),
 			interests,
+			ppCategory: selection.category,
+			ppSubcategories: selection.subcategories,
 			...extra,
 		})
-		setUser({ ...(user || {}), name: name.trim() || user?.name, country, state: isNigeria ? state : "", city: city.trim(), description: bio.trim(), interests, ...extra })
+		setUser({ ...(user || {}), name: name.trim() || user?.name, country, state: isNigeria ? state : "", city: city.trim(), description: bio.trim(), interests, ppCategory: selection.category, ppSubcategories: selection.subcategories, ...extra } as any)
 	}
 
 	const saveLocationStep = async () => {
@@ -257,6 +251,9 @@ function Buildprofile(): React.ReactElement {
 	}
 
 	const saveInterestsStep = async () => {
+		setInterestsTried(true)
+		if (!selection.category) return setError("Choose why you are creating an account.")
+		if (!selection.subcategories.length) return setError("Choose at least one subcategory, so messages reach you on the right topics.")
 		setSaving(true)
 		try {
 			await updateProfile({ interests })
@@ -564,38 +561,37 @@ function Buildprofile(): React.ReactElement {
 			)}
 
 			{step === "interests" && (
-				<AuthShell step={STEP_INDEX.interests} title="What do you care about?" subtitle="Pick the causes you want to see more of. You can choose as many as you like.">
+				<AuthShell
+					step={STEP_INDEX.interests}
+					title="Why are you creating an account?"
+					subtitle="Choose a category, then as many subcategories as you like. Messages, NGOs, lawyers and experts are matched to what you pick."
+				>
 					<div className="pp-step-enter">
 						<FormAlert message={error} />
-						<ul className="m-0 flex list-none flex-wrap p-0" style={{ gap: 10 }} aria-label="Interests">
-							{INTERESTS.map((i) => {
-								const on = interests.includes(i)
-								return (
-									<li key={i}>
-										<button
-											type="button"
-											aria-pressed={on}
-											onClick={() => setInterests((list) => (on ? list.filter((x) => x !== i) : [...list, i]))}
-											className="pp-chip inline-flex min-h-[44px] items-center rounded-full border-[1px] border-gray-300 bg-white px-[16px] text-[15px] font-medium text-[#1f2d24]"
-											style={{ gap: 6 }}
-										>
-											{on && (
-												<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#0d7a2a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-													<path d="M3 8.5l3.2 3L13 4.5" />
-												</svg>
-											)}
-											<span className={`capitalize ${on ? "text-[#0b5a22]" : "text-[#1f2d24]"}`}>{INTEREST_LABELS[i] || i}</span>
-										</button>
-									</li>
-								)
-							})}
-						</ul>
-						<p className="mb-0 mt-[16px] text-[13px] text-gray-600" aria-live="polite">
-							{interests.length ? `${interests.length} selected` : "Nothing selected yet"}
+						<CategoryPicker
+							id="bp-why"
+							value={selection}
+							onChange={(next) => {
+								setSelection(next)
+								setError("")
+							}}
+							categoryLabel="I am creating an account as"
+							categoryPlaceholder="Click to choose a category"
+							subcategoryLabel="Subcategories"
+							subcategoryPlaceholder="Click to tick one or more"
+							required
+							showErrors={interestsTried}
+						/>
+						<p className="mb-0 mt-[14px] text-[13px] text-gray-600" aria-live="polite">
+							{selection.category
+								? selection.subcategories.length
+									? `${categoryLabel(selection.category, true)} · ${selection.subcategories.map(subcategoryLabel).join(", ")}`
+									: "Now tick the subcategories that fit you."
+								: "You can change this later in Settings."}
 						</p>
 						{actions({ onBack: (() => go("location")), primary: (
 								<PrimaryButton type="button" loading={saving} onClick={saveInterestsStep}>
-									{saving ? "Saving…" : interests.length ? "Continue" : "Continue without interests"}
+									{saving ? "Saving…" : "Continue"}
 								</PrimaryButton>
 							) })}
 					</div>
@@ -676,8 +672,8 @@ function Buildprofile(): React.ReactElement {
 								<span className="font-semibold text-[#0b2b16]">{[city, isNigeria ? state : "", country].filter(Boolean).join(", ") || "Not set"}</span>
 							</li>
 							<li className="flex items-center justify-between px-[16px] py-[12px] text-[15px]">
-								<span className="text-gray-600">Interests</span>
-								<span className="font-semibold text-[#0b2b16]">{interests.length || "None yet"}</span>
+								<span className="text-gray-600">Account</span>
+								<span className="font-semibold text-[#0b2b16] text-right">{selection.category ? `${categoryLabel(selection.category, true)} · ${selection.subcategories.length} subcategor${selection.subcategories.length === 1 ? "y" : "ies"}` : "Not set"}</span>
 							</li>
 							<li className="flex items-center justify-between px-[16px] py-[12px] text-[15px]">
 								<span className="text-gray-600">Following</span>
