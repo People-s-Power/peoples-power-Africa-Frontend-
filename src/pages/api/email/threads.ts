@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import nylas from "@/lib/nylas"
+import { authorizeEmailGrant } from "@/lib/email-grant-auth"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
@@ -12,6 +13,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!grantId) {
     return res.status(400).json({ error: "Grant ID required" })
   }
+
+  if (!(await authorizeEmailGrant(req, res, grantId))) return
 
   try {
     const queryParams: Record<string, any> = {

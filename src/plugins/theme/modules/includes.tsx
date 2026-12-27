@@ -1,4 +1,5 @@
 import { ZTModalContainer, ZTModalContainer_dropdown } from "../styles/CSS";
+import { SERVER_URL } from "@/utils/constants";
 
 
 export type ValuePiece = Date | null;
@@ -13,7 +14,13 @@ export const s2 = ZTModalContainer_dropdown;
 // export const _ext = ".php";
 export const _ext = "";
 
-export const SERVER_URL_ztAPI = "https://apiv5-xacq2.ondigitalocean.app/api/v5/zoomMeetings";
+// Zoom routes live on the shared API (the old apiv5-xacq2 host no longer resolves).
+export const SERVER_URL_ztAPI = `${SERVER_URL}/api/v5/zoomMeetings`;
+
+// Zoom sign-in only works once the Zoom app's OAuth redirect points at the live API
+// (see the backend ZOOM_REDIRECT_URI). Until then the Zoom option is hidden; set
+// NEXT_PUBLIC_ENABLE_ZOOM_MEETINGS=true in Vercel to show it.
+export const ZOOM_MEETINGS_ENABLED = process.env.NEXT_PUBLIC_ENABLE_ZOOM_MEETINGS === "true";
 
 // Duration options -->
 export const duration_options = [
@@ -40,9 +47,10 @@ export const services = [
 ]
 // Service Providers in dropdown -->
 export const dropdown_services = [
-    { value: "zoom", label: 'Zoom' },
+    ...(ZOOM_MEETINGS_ENABLED ? [{ value: "zoom", label: 'Zoom' }] : []),
     { value: "microsoft teams", label: 'Microsoft Teams' },
 ];
+export const DEFAULT_MEETINGS_HOST = ZOOM_MEETINGS_ENABLED ? "zoom" : "microsoft teams";
 
 //return service icon
 export function serviceLogo(meetingsHost: string) {

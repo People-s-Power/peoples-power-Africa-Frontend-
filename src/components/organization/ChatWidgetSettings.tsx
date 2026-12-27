@@ -4,7 +4,9 @@ import { toast } from "react-toastify"
 import { Check, Copy, Eye, EyeOff, Globe, MessageSquare, Palette, Sliders, ToggleRight } from "lucide-react"
 import { SERVER_URL, TOKEN_NAME } from "utils/constants"
 import jscookie from "js-cookie"
+import { PP_WIDGET_DEFAULT_COLOR, widgetColorOrDefault } from "@/lib/widget-color"
 const BASE_URL = process.env.BASE_URL || "https://peoplespower.live"
+
 
 interface WidgetConfig {
   enabled: boolean
@@ -29,7 +31,7 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
 
   const [config, setConfig] = useState<WidgetConfig>({
     enabled: false,
-    primaryColor: "#18C73E",
+    primaryColor: PP_WIDGET_DEFAULT_COLOR,
     welcomeMessage: "Hi! How can we help you today?",
     headerTitle: "",
     position: "right",
@@ -68,14 +70,27 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
         headers: { Authorization: `Bearer ${token}` },
       })
       const org = data?.data?.getOrganzation
-      setOrgSlug(org?.slug || null)
+      let slug: string | null = org?.slug || null
+      if (!slug) {
+        // Older organisations have no slug yet; the backend creates one on request.
+        try {
+          const { data: settings } = await axios.get(
+            `${SERVER_URL}/api/v5/chat-widget/${orgId}/settings`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          )
+          slug = settings?.slug || null
+        } catch {
+          slug = null
+        }
+      }
+      setOrgSlug(slug)
       setOrgName(org?.name || "Your Organization")
 
       const cfg = org?.chatWidgetConfig
       if (cfg) {
         setConfig({
           enabled: cfg.enabled ?? false,
-          primaryColor: cfg.primaryColor || "#18C73E",
+          primaryColor: widgetColorOrDefault(cfg.primaryColor),
           welcomeMessage: cfg.welcomeMessage || "Hi! How can we help you today?",
           headerTitle: cfg.headerTitle || "",
           position: cfg.position || "right",
@@ -93,11 +108,12 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
     if (!orgId) return
     setSaving(true)
     try {
-      await axios.put(
+      const { data: saved } = await axios.put(
         `${SERVER_URL}/api/v5/chat-widget/${orgId}/settings`,
         config,
         { headers: { Authorization: `Bearer ${token}` } }
       )
+      if (saved?.slug && !orgSlug) setOrgSlug(saved.slug)
       toast.success("Widget settings saved!")
     } catch {
       toast.error("Failed to save settings")
@@ -108,7 +124,7 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
 
   function copySnippet() {
     if (!orgSlug) return
-    const snippet = `<script>\n  window.__EH_WIDGET_ORG__ = '${orgSlug}';\n</script>\n<script src="${BASE_URL}/widget.js" async></script>`
+    const snippet = `<script>\n  window.__PP_WIDGET_ORG__ = '${orgSlug}';\n</script>\n<script src="${BASE_URL}/widget.js" async></script>`
     navigator.clipboard.writeText(snippet).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
@@ -116,7 +132,7 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
   }
 
   const embedSnippet = orgSlug
-    ? `<script>\n  window.__EH_WIDGET_ORG__ = '${orgSlug}';\n</script>\n<script src="${BASE_URL}/widget.js" async></script>`
+    ? `<script>\n  window.__PP_WIDGET_ORG__ = '${orgSlug}';\n</script>\n<script src="${BASE_URL}/widget.js" async></script>`
     : ""
 
   const previewSrc = orgSlug ? `${BASE_URL}/embed/${orgSlug}?preview=1` : null
@@ -194,7 +210,7 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
                   className="w-32 px-3 py-2 rounded-xl border border-[#cfddd3] text-sm font-mono focus:outline-none focus:border-[#b8d0c2]"
                 />
                 <div className="flex gap-2 flex-wrap">
-                  {["#18C73E", "#6366f1", "#10b981", "#ef4444", "#3b82f6", "#8b5cf6", "#f97316"].map(c => (
+                  {[PP_WIDGET_DEFAULT_COLOR, "#18C73E", "#6366f1", "#10b981", "#ef4444", "#3b82f6", "#8b5cf6", "#f97316"].map(c => (
                     <button
                       key={c}
                       onClick={() => setConfig(cfg => ({ ...cfg, primaryColor: c }))}
@@ -294,7 +310,7 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
                   />
                 ) : (
                   <div className="flex items-center justify-center h-full text-[#5f7267] text-sm bg-[#fcfefd]">
-                    Save your org slug to see a preview
+                    Save the widget settings to create your organisation link and see a preview
                   </div>
                 )}
 
@@ -342,7 +358,7 @@ export const ChatWidgetSettings = ({ orgId }: ChatWidgetSettingsProps) => {
               </>
             ) : (
               <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 text-xs text-amber-700">
-                Your organization needs a slug configured. Please update your org profile first.
+                Your organisation does not have a public link yet. Click Save Changes to create one, then copy the snippet.
               </div>
             )}
           </div>

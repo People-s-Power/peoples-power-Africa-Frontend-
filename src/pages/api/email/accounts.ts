@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import { HTTP_URI } from "@/utils/constants"
+import { getRequestToken } from "@/lib/email-grant-auth"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") {
@@ -14,9 +15,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(400).json({ error: "orgId is required" })
   }
 
+  // The backend only returns an org's email accounts to its owner/operators.
+  const token = getRequestToken(req)
+  if (!token) {
+    return res.status(401).json({ error: "Authentication required" })
+  }
+
   try {
     const response = await fetch(
-      `${HTTP_URI}/organization/details/with-credentials?orgId=${orgId}`,
+      `${HTTP_URI}/organization/details/with-credentials?orgId=${encodeURIComponent(orgId)}`,
+      { headers: { Authorization: `Bearer ${token}` } },
     )
     const data = await response.json()
     return res.status(response.status).json(data)

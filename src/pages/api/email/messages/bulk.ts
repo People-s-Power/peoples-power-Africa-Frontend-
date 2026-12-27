@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import { nylas } from "@/lib/nylas"
+import { authorizeEmailGrant } from "@/lib/email-grant-auth"
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
@@ -12,6 +13,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!grantId || typeof grantId !== "string") {
     return res.status(400).json({ message: "grantId is required" })
   }
+
+  if (!(await authorizeEmailGrant(req, res, grantId))) return
 
   if (!messageIds || !Array.isArray(messageIds) || messageIds.length === 0) {
     return res.status(400).json({ message: "messageIds array is required" })

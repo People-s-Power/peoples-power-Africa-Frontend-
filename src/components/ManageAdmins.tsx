@@ -278,9 +278,10 @@ const Manageadmin = ({ adminUserAccess }: { adminUserAccess: any }) => {
         <>
             <div className="w-full">
                 {/* Header Actions */}
-                <div className="flex items-center justify-between gap-4 mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className="relative w-full sm:w-72">
+                {/* People Power's Tailwind "sm" is max-width:700px, so phone rules are the defaults and md: is desktop. */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 mb-6">
+                    <div className="flex items-center gap-3 w-full md:w-auto min-w-0">
+                        <div className="relative flex-1 min-w-0 md:flex-none md:w-72">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#62756a]" />
                             <input
                                 type="text"
@@ -295,7 +296,7 @@ const Manageadmin = ({ adminUserAccess }: { adminUserAccess: any }) => {
                         </span>
                     </div>
                     <Link href={`/org/addprofessional?page=${query.page}`}>
-                        <button className="inline-flex items-center gap-2 bg-[#00401C] text-white rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-[#095a41] transition-colors shadow-sm">
+                        <button className="inline-flex w-full md:w-auto justify-center items-center gap-2 bg-[#00401C] text-white rounded-xl px-5 py-2.5 text-sm font-medium hover:bg-[#095a41] transition-colors shadow-sm">
                             <UserPlus className="h-4 w-4 text-white" />
                             Hire a Professional
                         </button>

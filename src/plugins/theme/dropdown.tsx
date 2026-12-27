@@ -1,7 +1,7 @@
 import React, { CSSProperties, createRef, useEffect, useRef, useState } from "react";
 import { AnimatedBlock, Block, Img, Span, String } from "./modules/F_ELEMENTS_v0.1";
 import { ZTModal_interface } from "./types/types";
-import { options, s2, serviceLogo, dropdown_services, ValuePiece, Value, duration_options, _ext, SERVER_URL_ztAPI } from "./modules/includes";
+import { options, s2, serviceLogo, dropdown_services, ValuePiece, Value, duration_options, _ext, SERVER_URL_ztAPI, DEFAULT_MEETINGS_HOST, ZOOM_MEETINGS_ENABLED } from "./modules/includes";
 // import "./styles/CSS.css";
 
 // install these packages or add them to your package.json and run npm install 
@@ -185,7 +185,7 @@ export function DropdownTheme(params: ZTModal_interface) {
     const [modalVisbility_, shouldModalBeVisible_] = useState(false);
     const [extraBlocks, showExtraBlocks] = useState(true);
     const [screenIndex, setScreenIndex] = useState(1);
-    const [meetingsHost, setMeetingsHost] = useState("zoom");
+    const [meetingsHost, setMeetingsHost] = useState(DEFAULT_MEETINGS_HOST);
     const classByScale = extraBlocks ? "focusByScale" : "blurByScale";
     const [zoomIN, setZoomIn] = useState("");
     const [teamsIN, setTeamsIn] = useState("");
@@ -398,7 +398,7 @@ export function DropdownTheme(params: ZTModal_interface) {
 
     useEffect(() => {
         // shouldModalBeVisible(true);
-        isUserSignedIn_zoomApi(params.userId, "startUp");
+        if (ZOOM_MEETINGS_ENABLED) isUserSignedIn_zoomApi(params.userId, "startUp");
         isUserSignedIn_teamApi(accounts);
 
         const currentTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });

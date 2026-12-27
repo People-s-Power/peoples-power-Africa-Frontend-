@@ -34,4 +34,4 @@ function TaskPage() {
 	)
 }
 
-export default withWorkspaceProviders(authGuard(TaskPage))
+export default withWorkspaceProviders(authGuard(TaskPage), { realtime: true })
