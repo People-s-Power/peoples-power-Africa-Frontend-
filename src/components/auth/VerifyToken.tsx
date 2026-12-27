@@ -7,6 +7,7 @@ import { UserAtom } from "atoms/UserAtom"
 import cookie from "js-cookie"
 import { TOKEN_NAME } from "utils/constants"
 import { friendlyError, isValidEmail, maskEmail, NEXT_KEY, OTP_LENGTH, PENDING_EMAIL_KEY, readSession, RESEND_SECONDS, safeNext, writeSession } from "utils/authFlow"
+import { ambassadorFallback } from "utils/ambassador"
 import AuthShell from "./AuthShell"
 import { FormAlert, OtpInput, PrimaryButton, TextButton, TextField, useCountdown } from "./fields"
 
@@ -48,7 +49,7 @@ const VerifyToken = (): JSX.Element => {
 			return
 		}
 		if (signedIn) {
-			window.location.href = safeNext(query?.next || readSession(NEXT_KEY))
+			window.location.href = ambassadorFallback(safeNext(query?.next || readSession(NEXT_KEY)))
 			return
 		}
 		window.location.href = `/login?mode=login&verified=1${email ? `&email=${encodeURIComponent(email)}` : ""}`

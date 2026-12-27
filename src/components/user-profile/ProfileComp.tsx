@@ -7,6 +7,7 @@ import styled from "styled-components";
 import ChangePasswordComp from "./ChangePasswordComp";
 import UpdateProfileComp from "./UpdateProfileComp";
 import SocialConnect from "./SocialConnect";
+import SmsSettings from "./SmsSettings";
 import { OrgPayoutPanel, OrgProfilePanel, PersonalOnlyNote } from "./OrgSettings";
 import useActiveAccount from "hooks/useActiveAccount";
 import CoverEditor from "components/profile-media/CoverEditor";
@@ -17,7 +18,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 /**
- * Settings page (/mycamp/profile). Sections: Profile, Social connect, Password & security, Account.
+ * Settings page (/mycamp/profile). Sections: Profile, Social connect, Password & security, SMS updates (personal only), Account.
  * Side menu on desktop, scrollable tabs on phones; the open section is kept in ?tab=.
  * Follows the account switch: while an organisation is active every section shows and saves the
  * organisation's data (logo, profile, payout account, social accounts, team); personal-only
@@ -27,6 +28,7 @@ const TABS = [
 	{ id: "profile", label: "Profile", icon: "fas fa-user", hint: "Name, photo, bio, location and payout account" },
 	{ id: "social", label: "Social connect", icon: "fas fa-share-alt", hint: "Connect your social accounts and auto-share petitions" },
 	{ id: "security", label: "Password & security", icon: "fas fa-lock", hint: "Change your password" },
+	{ id: "sms", label: "SMS updates", icon: "fas fa-sms", hint: "Text messages about your requests, letters and petitions" },
 	{ id: "account", label: "Account", icon: "fas fa-user-cog", hint: "Disable your account" },
 ];
 const ORG_TABS = [
@@ -53,6 +55,12 @@ const ProfileComp = (): JSX.Element => {
 	const q = String(router.query.tab || "profile");
 	const tab = tabs.find((t) => t.id === q) || tabs[0];
 	const go = (id: string) => router.replace({ pathname: router.pathname, query: { ...router.query, tab: id } }, undefined, { shallow: true });
+	// Phones: the section pills scroll sideways; keep the open one in view (e.g. ?tab=sms from a link).
+	useEffect(() => {
+		const el = document.querySelector(".set-nav .nav-btn.on") as HTMLElement | null;
+		const nav = el?.parentElement;
+		if (el && nav && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, nav.scrollLeft + el.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16);
+	}, [tab.id]);
 
 	// Picture and cover: pick → Adjust (crop/zoom, resized in the browser) → upload → header/menu refresh.
 	// Shared with the profile pages (components/profile-media).
@@ -201,6 +209,8 @@ const ProfileComp = (): JSX.Element => {
 							</div>
 						</div>
 					)}
+
+					{tab.id === "sms" && !isOrg && <SmsSettings />}
 
 					{tab.id === "account" && isOrg && (
 						<>

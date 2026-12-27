@@ -1,24 +1,32 @@
 import axios from "axios"
 import Link from "next/link"
 import { useRouter } from "next/router"
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
 import cookie from "js-cookie"
 import { HTTP_URI, TOKEN_NAME } from "utils/constants"
 import { GOOGLE_SIGN_IN_ENABLED } from "utils/siteConfig"
 import { friendlyError, isValidEmail, MIN_PASSWORD, NEXT_KEY, PENDING_EMAIL_KEY, safeNext, writeSession } from "utils/authFlow"
 import GoogleAuthComp from "../GoogleAuth"
+import { rememberAmbassadorIntent } from "utils/ambassador"
 import AuthShell from "../AuthShell"
 import { ConsentLinks, Divider, FormAlert, PasswordField, PrimaryButton, TextField } from "../fields"
 
 /** /login?mode=signup — step 1 of onboarding (Account). */
 const RegisterComp = (): JSX.Element => {
 	const { query } = useRouter()
-	const nextParam = query?.next ? `&next=${encodeURIComponent(safeNext(query.next))}` : ""
+	// "Apply now" on /ambassador: keep the flag (like experthubllc.com's VA=true) and say what happens next.
+	const ambassador = query?.ambassador === "true"
+	useEffect(() => rememberAmbassadorIntent(query), [query?.ambassador])
+	const nextParam = (query?.next ? `&next=${encodeURIComponent(safeNext(query.next))}` : "") + (ambassador ? "&ambassador=true" : "")
 	return (
 		<AuthShell
 			step={0}
-			title="Create your free account"
-			subtitle="Start, sign and share petitions, and follow NGOs and law organisations in your country."
+			title={ambassador ? "Create your account to apply" : "Create your free account"}
+			subtitle={
+				ambassador
+					? "First create your free People Power account. Then you'll fill in the Ambassador application."
+					: "Start, sign and share petitions, and follow NGOs and law organisations in your country."
+			}
 			below={
 				<>
 					Already have an account?{" "}

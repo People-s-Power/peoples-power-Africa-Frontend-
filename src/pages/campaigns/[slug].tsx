@@ -24,6 +24,7 @@ import { GoLiveButton } from "components/live/GoLive"
 import { print } from "graphql"
 import { SignupCom } from "components/auth/signup/Signup"
 import { LIKE } from "apollo/queries/generalQuery"
+import PetitionServicesBox from "components/services/PetitionServicesBox"
 
 // const io = socket(SERVER_URL, {
 // 	extraHeaders: {
@@ -258,6 +259,8 @@ const SingleCampaignPage = ({ repo, }: InferGetServerSidePropsType<typeof getSer
 											></div>
 										</div>
 									</div>
+
+									<PetitionServicesBox camp={camp} user={user} />
 
 									{likes?.length ? (
 										<p className="mb-4 bg-sky ps-1 py-2 fs-5 text-center rounded text-muted w-100 fw-bold">Endorsements</p>

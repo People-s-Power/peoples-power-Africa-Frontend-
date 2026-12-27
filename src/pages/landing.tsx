@@ -184,10 +184,10 @@ const LandingPage = (): JSX.Element => {
 								<Star className="text-[#18C73E]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-white md:text-4xl">Need more help? Go Premium.</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-white/90 md:text-lg">
-									Connect with professionals who can help with your issue. Coming soon: professional petition review, follow-up letters sent on your behalf, and SMS updates.
+									Connect with professionals who can help with your issue. Now available: Professional Petition Review, Legal Letters Sent on Your Behalf, and SMS Updates.
 								</p>
 							</div>
-							<Link href={user ? "/wallet" : SIGNUP_ROUTE}>
+							<Link href="/services">
 								<a className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#18C73E] px-7 py-4 text-lg font-bold text-gray-900 no-underline hover:bg-[#12A833] md:mt-0">
 									See plans <ArrowRight size={20} aria-hidden="true" />
 								</a>

@@ -11,6 +11,7 @@ import { UserAtom } from "atoms/UserAtom"
 import { CONNECTIONS, FOLLOW, UNFOLLOW } from "apollo/queries/generalQuery"
 import { SERVER_URL, TOKEN_NAME, states as NIGERIAN_STATES } from "utils/constants"
 import { friendlyError, hasCountry, NEXT_KEY, readSession, safeNext, squareImageDataUrl, writeSession } from "utils/authFlow"
+import { ambassadorFallback } from "utils/ambassador"
 import AuthShell from "components/auth/AuthShell"
 import { FormAlert, PrimaryButton, SecondaryButton, TextButton, TextField } from "components/auth/fields"
 import SEO from "components/SEO"
@@ -317,7 +318,8 @@ function Buildprofile(): React.ReactElement {
 
 	const finish = () => {
 		const saved = safeNext(readSession(NEXT_KEY))
-		const target = /^\/buildprofile/i.test(saved) ? "/feeds" : saved
+		// Came from "Apply now" on /ambassador without a kept ?next= (e.g. another tab): the application form.
+		const target = ambassadorFallback(/^\/buildprofile/i.test(saved) ? "/feeds" : saved)
 		writeSession(NEXT_KEY, null)
 		// Full load so the timeline reads the saved country, interests and follows.
 		window.location.href = target

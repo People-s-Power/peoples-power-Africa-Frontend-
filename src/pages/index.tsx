@@ -200,10 +200,10 @@ const LandingPage = (): JSX.Element => {
 								<Star className="text-[#18C73E]" size={32} aria-hidden="true" />
 								<h2 className="mb-0 mt-4 text-3xl font-extrabold text-white md:text-4xl">Need more help? Go Premium.</h2>
 								<p className="mb-0 mt-3 text-base leading-relaxed text-white/90 md:text-lg">
-									Connect with professionals who can help with your issue. Coming soon: professional petition review, follow-up letters sent on your behalf, and SMS updates.
+									Connect with professionals who can help with your issue. Now available: Professional Petition Review, Legal Letters Sent on Your Behalf, and SMS Updates.
 								</p>
 							</div>
-							<Link href={user ? "/wallet" : SIGNUP_ROUTE}>
+							<Link href="/services">
 								<a className="mt-6 inline-flex shrink-0 items-center gap-2 rounded-full bg-[#18C73E] px-7 py-4 text-lg font-bold text-gray-900 no-underline hover:bg-[#12A833] md:mt-0">
 									See plans <ArrowRight size={20} aria-hidden="true" />
 								</a>
@@ -258,14 +258,16 @@ const SecondRowComp = ({
 	text1,
 	text2,
 	link,
+	className,
 }: {
 	img: string;
 	text1: string;
 	text2: string;
 	link?: string;
+	className?: string;
 }): JSX.Element => {
 	return (
-		<div className="arrow second-row-cards">
+		<div className={`arrow second-row-cards ${className || ""}`}>
 			<div className="container _second-row-cards d-flex flex-column flex-md-row align-items-center">
 				<div>
 					<img src={`/images/${img}`} alt="" />
@@ -289,22 +291,59 @@ const secondRowContent = [
 	// 	link: "https://play.google.com/store/apps/details?id=com.gappsy.dashboard.www.android606daa4127835&hl=en",
 	// },
 	{
+		// Owner's sentence: "Have Professional Petition Review, Legal Letters Sent on Your Behalf, and receive SMS Updates."
 		img: "donor.svg",
-		text1: "Subscribe",
-		text2: "Human Rights Application",
-		link: "",
+		text1: "Have",
+		text2: "Professional Petition Review, Legal Letters Sent on Your Behalf, and receive SMS Updates.",
+		link: "/services",
+		className: "pp-services-item",
 	},
 	{
 		img: "Bulls eye.svg",
 		text1: "Become",
 		text2: "An Ambassador",
-		link: "/about#career",
+		link: "/ambassador",
 	},
 ];
 
 const HeroWrapper = styled.div`
 	.c-pointer {
 		cursor: pointer;
+	}
+	/* Black band: the services sentence is long, so it gets the wide slot and wraps in balanced lines. */
+	.second-row {
+		flex-wrap: wrap;
+		gap: 0.75rem 1.5rem;
+	}
+	.second-row-cards {
+		min-width: 0;
+	}
+	.pp-services-item {
+		flex: 1 1 100%;
+		max-width: 640px;
+		._second-row-cards {
+			gap: 0.25rem 0.75rem;
+		}
+		b {
+			display: block;
+			max-width: 34em;
+			font-size: 1.05rem !important;
+			line-height: 1.35;
+			text-align: center;
+			text-wrap: balance;
+		}
+	}
+	@media (min-width: 768px) {
+		.second-row {
+			flex-wrap: nowrap;
+		}
+		.pp-services-item {
+			flex: 0 1 640px;
+			b {
+				font-size: 1.15rem !important;
+				text-align: left;
+			}
+		}
 	}
 `
 

@@ -363,7 +363,7 @@ const HomePage = () => {
 										</div>
 									</div>
 								</a> */}
-								<Link href={"/about#career"}>
+								<Link href={"/ambassador"}>
 									<div className="flex justify-between my-2 sm:items-center sm:min-h-[48px]">
 										<div className="text-sm my-auto">Become an Ambassador</div>
 										<div className="text-center cursor-pointer">
