@@ -17,6 +17,8 @@ import "react-toastify/dist/ReactToastify.css"
 import { socket } from "pages/_app"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
 import { emitWithAck } from "utils/socketAck"
+import CategoryPicker, { CategorySelection, CategoryTags } from "components/CategoryPicker"
+import { categoryFor, canonicalCategory, canonicalSubcategories, categoryLabel, subcategoryLabel } from "utils/ppCategories"
 
 const MESSAGE_TEMPLATE = ""
 /** Server answers that mean nothing was sent (not your organisation, nobody matched, no country). */
@@ -55,13 +57,31 @@ function evidenceLines(post: any): string {
 	return urls.length ? `\n\nPhotos/video from my post:\n${urls.join("\n")}` : ""
 }
 
+/** "2 lawyers", "1 NGO member", "3 experts" — individual members who will receive the request. */
+const INDIVIDUALS: Record<string, [string, string]> = {
+	NGO: ["NGO member", "NGO members"],
+	law: ["lawyer", "lawyers"],
+	expert: ["expert", "experts"],
+	candidate: ["candidate", "candidates"],
+}
+const individualsLabel = (category: string, n: number) => {
+	const [one, many] = INDIVIDUALS[category] || ["person", "people"]
+	return n === 1 ? one : many
+}
+
 const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferProps<typeof FindExpartModalProp>): JSX.Element => {
 	const [screen, setScreen] = React.useState(1)
 	const [country, setCountry] = useState("")
 	const [countries, setCountries] = useState([])
 	const [cities, setCities] = useState([])
-	const [categoryValue, setCategoryValue] = React.useState("")
-	const [subCategoryValue, setSubCategoryValue] = React.useState("")
+	// Who should receive the message: a category (NGO, Lawyer, Expert, Candidate) + as many subcategories as you like.
+	const [selection, setSelection] = React.useState<CategorySelection>({ category: "", subcategories: [] })
+	const categoryValue = selection.category
+	/** First subcategory: still sent as `subCategory` for servers that only read one. */
+	const subCategoryValue = selection.subcategories[0] || ""
+	const subsKey = selection.subcategories.join("|")
+	// Matching organisations (public names) + how many individual experts, for the request as it stands.
+	const [preview, setPreview] = useState<{ orgs: { _id: string; name: string; image?: string; city?: string; country?: string; subCategory?: string[] }[]; users: number; total: number; orgCategoryFallback?: boolean } | null>(null)
 	const [city, setCity] = useState("")
 	const user = useRecoilValue(UserAtom)
 	const [loading, setLoading] = useState(false)
@@ -107,14 +127,16 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 			.then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
 			.then((res) => {
 				if (res?.message) setMessage(res.message + evidence)
-				if (res?.category) setCategoryValue(res.category)
-				if (res?.subCategory) setSubCategoryValue(res.subCategory)
+				if (res?.category || res?.subCategory) {
+					const cat = canonicalCategory(res?.category) || "law"
+					const subs = canonicalSubcategories([...(Array.isArray(res?.subCategories) ? res.subCategories : []), res?.subCategory], cat)
+					setSelection({ category: cat, subcategories: subs })
+				}
 				setSuggestion({ kind: res?.kind, why: res?.why })
 				setPostPlace(res?.location || {})
 			})
 			.catch(() => {
-				setCategoryValue("law")
-				setSubCategoryValue("human right awareness")
+				setSelection({ category: "law", subcategories: ["human right awareness"] })
 				toast.info("We copied your post into the message. Please check it and pick the expert type.")
 			})
 			.finally(() => setPreparing(false))
@@ -126,14 +148,14 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 		if (!open || !categoryValue || !subCategoryValue) return
 		let stop = false
 		axios
-			.get(`${HTTP_URI}/experts/availability`, { params: { category: categoryValue, subCategory: subCategoryValue, country: user?.country || "" } })
+			.get(`${HTTP_URI}/experts/availability`, { params: { category: categoryValue, subCategory: subCategoryValue, subCategories: selection.subcategories.join(","), country: user?.country || "" } })
 			.then(({ data }) => {
 				if (stop) return
 				const list: Place[] = data?.places || []
 				// Nobody registered under the suggested sub-category: move to the closest one that has experts.
-				if (fromPost && !pickedByUser && !list.length && SUB_FALLBACK[subCategoryValue] && !subFallbackFrom) {
+				if (fromPost && !pickedByUser && !list.length && selection.subcategories.length === 1 && SUB_FALLBACK[subCategoryValue] && !subFallbackFrom) {
 					setSubFallbackFrom(subCategoryValue)
-					setSubCategoryValue(SUB_FALLBACK[subCategoryValue])
+					setSelection((cur) => ({ ...cur, subcategories: canonicalSubcategories([...cur.subcategories, SUB_FALLBACK[subCategoryValue]], cur.category) }))
 					return
 				}
 				setPlaces(list)
@@ -155,7 +177,28 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 			stop = true
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [open, categoryValue, subCategoryValue, postPlace.country, postPlace.city])
+	}, [open, categoryValue, subsKey, postPlace.country, postPlace.city])
+
+	// Who would receive it right now (same matching as sending). Older servers without this
+	// endpoint just show no list.
+	useEffect(() => {
+		if (!open || !categoryValue || !country) {
+			setPreview(null)
+			return
+		}
+		let stop = false
+		const t = setTimeout(() => {
+			axios
+				.get(`${HTTP_URI}/experts/recipients`, { params: { category: categoryValue, subCategories: selection.subcategories.join(","), country, city } })
+				.then(({ data }) => !stop && setPreview(data && Array.isArray(data.orgs) ? data : null))
+				.catch(() => !stop && setPreview(null))
+		}, 250)
+		return () => {
+			stop = true
+			clearTimeout(t)
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [open, categoryValue, subsKey, country, city])
 
 	const reach = places ? places.filter((p) => same(p.country, country) && (!city || same(p.city, city))).reduce((n, p) => n + p.total, 0) : null
 	const otherPlaces = (places || []).filter((p) => !(same(p.country, country) && same(p.city, city))).slice(0, 4)
@@ -200,30 +243,14 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 	// 		user_id: user?.id,
 	// 	},
 	// })
-	const category = [
-		{ value: "NGO", label: "Non-Governmental Organization (NGO)" },
-		// { value: "coaching and mentoring", label: "Coaching and mentoring" },
-		// { value: "health", label: "Health" },
-		// { value: "leadership development", label: "Leadership development" },
-		{ value: "law", label: "Law" },
-		// { value: "information technology", label: "Information technology" },
-		// { value: "others", label: "Others" },
-	]
-	const subCategory = [
-		{ value: "human right awareness", label: "Human right awareness" },
-		{ value: "social policy", label: "Social Policy" },
-		{ value: "criminal justice", label: "Criminal Justice" },
-		{ value: "human right action", label: "Human Rights Action" },
-		{ value: "environment", label: "Environment" },
-		{ value: "health", label: "Health" },
-		{ value: "disability", label: "Disability" },
-		{ value: "equality", label: "Equality" },
-		{ value: "others", label: "Others" },
-	]
 	const handleSubmit = () => {
 		if (screen === 1) {
 			if (!categoryValue) {
-				toast.error("Please select the category of service provider.")
+				toast.error("Please choose who should receive your message (NGO, lawyer, expert or candidate).")
+				return
+			}
+			if (!selection.subcategories.length) {
+				toast.error("Please tick at least one subcategory, so your message reaches the right people.")
 				return
 			}
 			if (message.trim().length < 20) {
@@ -248,6 +275,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 				{
 					category: categoryValue,
 					subCategory: subCategoryValue,
+					subCategories: selection.subcategories,
 					country: country,
 					city: city,
 					userId: active.id || active._id,
@@ -268,8 +296,7 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 						toast.success(response)
 						handelClose()
 						setScreen(1)
-						setCategoryValue("")
-						setSubCategoryValue("")
+						setSelection({ category: "", subcategories: [] })
 						setMessage(MESSAGE_TEMPLATE)
 					},
 					onTimeout: () => {
@@ -344,8 +371,8 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 										) : (
 											<>
 												<div className="font-semibold">
-													Suggested: {categoryValue === "NGO" ? "an NGO" : "a lawyer"}
-													{subCategoryValue ? ` (${subCategory.find((c) => c.value === subCategoryValue)?.label || subCategoryValue})` : ""}
+													Suggested: {categoryValue === "NGO" ? "an NGO" : categoryValue === "law" ? "a lawyer" : categoryLabel(categoryValue, true).toLowerCase()}
+													{selection.subcategories.length ? ` (${selection.subcategories.map(subcategoryLabel).join(", ")})` : ""}
 													{suggestion?.kind ? ` for "${suggestion.kind}"` : ""}
 												</div>
 												{suggestion?.why ? <div className="mt-1">{suggestion.why}</div> : null}
@@ -367,30 +394,24 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 										)}
 									</div>
 								) : null}
-								<Select
-									className="mb-4"
-									classNamePrefix="select"
-									placeholder="Select Category of Service Provider"
-									value={category.find((c) => c.value === categoryValue) || null}
-									onChange={(val: any) => setCategoryValue(val?.value || "")}
-									isClearable={true}
-									isSearchable={true}
-									name="color"
-									options={category}
-								/>
-								{categoryValue ? (
-									<Select
-										className="mb-4"
-										classNamePrefix="select"
-										value={subCategory.find((c) => c.value === subCategoryValue) || null}
-										onChange={(val: any) => setSubCategoryValue(val?.value || "")}
-										placeholder="Select Sub-Category of Service Provider"
-										isClearable={true}
-										isSearchable={true}
-										name="color"
-										options={subCategory}
+								<div className="mb-4">
+									<CategoryPicker
+										id="find-expert"
+										value={selection}
+										onChange={(next) => {
+											setPickedByUser(true)
+											setSelection(next)
+										}}
+										kind="recipient"
+										categoryLabel="Who should receive your message?"
+										categoryPlaceholder="Click to choose: NGO, lawyer, expert or candidate"
+										subcategoryLabel="Subcategories"
+										subcategoryPlaceholder="Click to tick one or more"
+										required
+										portal
+										compact
 									/>
-								) : null}
+								</div>
 								{/* <Select
 									className="mb-4"
 									classNamePrefix="select"
@@ -428,7 +449,32 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 									}}
 									options={cities}
 								/>
-								{reach !== null && categoryValue && subCategoryValue && country ? (
+								{preview && categoryValue && country ? (
+									<div className="-mt-1 mb-3 rounded-lg border-[1px] border-[#bfe8cc] bg-[#f4fbf6] p-[10px] text-[13px]" aria-live="polite">
+										<div className="mb-1 font-semibold text-[#00401C]">
+											{preview.total
+												? `Your message will go to ${preview.orgs.length ? `${preview.orgs.length} organisation${preview.orgs.length === 1 ? "" : "s"}` : ""}${preview.orgs.length && preview.users ? " and " : ""}${preview.users ? `${preview.users} ${individualsLabel(categoryValue, preview.users)}` : ""}`
+												: `Nobody matches yet in ${placeLabel({ city, country })}. Try a wider location or other subcategories.`}
+										</div>
+										{preview.orgCategoryFallback ? <div className="mb-1 text-[12px] text-gray-600">No organisation here lists these subcategories, so all {categoryLabel(categoryValue, true)} organisations in the area are included.</div> : null}
+										{preview.orgs.length ? (
+											<ul className="m-0 list-none p-0">
+												{preview.orgs.slice(0, 5).map((o) => (
+													<li key={o._id} className="flex items-center border-t border-[#e3f3e8] py-[6px] first:border-t-0" style={{ gap: 8 }}>
+														{o.image ? <img src={o.image} alt="" className="h-7 w-7 flex-none rounded-full object-cover" /> : <span className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-full bg-[#e8f9ec] text-[11px] font-bold text-[#0B6E4F]">{(o.name || "?").slice(0, 2).toUpperCase()}</span>}
+														<span className="min-w-0 flex-1">
+															<span className="block truncate font-medium text-[#00401C]">{o.name}</span>
+															<CategoryTags subcategories={(o.subCategory || []).filter((v) => selection.subcategories.includes(canonicalSubcategories([v])[0]))} size="xs" max={3} />
+														</span>
+														<span className="flex-none text-[11.5px] text-gray-600">{placeLabel(o)}</span>
+													</li>
+												))}
+											</ul>
+										) : null}
+										{preview.orgs.length > 5 ? <div className="mt-1 text-[12px] text-gray-600">and {preview.orgs.length - 5} more</div> : null}
+									</div>
+								) : null}
+								{!preview && reach !== null && categoryValue && subCategoryValue && country ? (
 									<div className={`-mt-2 mb-3 text-xs ${reach ? "text-green-700" : "text-red-600"}`}>
 										{reach
 											? `${reach} expert${reach === 1 ? "" : "s"} in ${placeLabel({ city, country })} will receive your message.`
@@ -457,8 +503,10 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 						</div>
 					) : (
 						<div>
-							<div className="text-bold">{categoryValue}</div>
-							<div className="mb-6">{subCategoryValue}</div>
+							<div className="mb-1 text-[13px] text-gray-600">To: {categoryFor(categoryValue)?.label || categoryValue}{country ? ` in ${placeLabel({ city, country })}` : ""}</div>
+							<div className="mb-6">
+								<CategoryTags category={categoryValue} subcategories={selection.subcategories} max={12} />
+							</div>
 							<div style={{ whiteSpace: "pre-wrap" }}>{message}</div>
 						</div>
 					)}

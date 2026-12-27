@@ -12,7 +12,7 @@ export const RESEND_SECONDS = 60
 export const MIN_PASSWORD = 8
 
 /** The onboarding steps shown in the progress bar, in order. */
-export const ONBOARDING_STEPS = ["Account", "Verify", "Profile", "Location", "Interests", "Follow"] as const
+export const ONBOARDING_STEPS = ["Account", "Verify", "Profile", "Location", "Why you joined", "Follow"] as const
 export type OnboardingStep = typeof ONBOARDING_STEPS[number]
 
 /** Where the email typed at sign-up is kept for the verify step (this tab only). */

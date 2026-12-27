@@ -10,6 +10,8 @@ import { Sparkles } from "lucide-react"
 import { useRouter } from "next/router"
 import { apollo } from "apollo"
 import { GET_ORGANIZATION, UPDATE_ORG } from "@/workspace/apollo/queries/orgQuery"
+import CategoryPicker, { CategorySelection } from "components/CategoryPicker"
+import { readOrgSelection } from "utils/ppCategories"
 import { GET_ORGANIZATION_BANK_DETAILS, UPDATE_ORGANIZATION_BANK_DETAILS } from "@/workspace/apollo/queries/wallet"
 import { SERVER_URL } from "utils/constants"
 import SocialConnections from "@/components/user-profile/SocialConnections"
@@ -51,28 +53,6 @@ interface OrganizationSettingsPanelProps {
 	userId?: string
 	adminUserAccess: any
 }
-
-const categoryOptions = [
-	{ value: "NGO", label: "Non-Governmental Organization (NGO)" },
-	{ value: "coaching and mentoring", label: "Coaching and mentoring" },
-	{ value: "health", label: "Health" },
-	{ value: "leadership development", label: "Leadership development" },
-	{ value: "law", label: "Law" },
-	{ value: "information technology", label: "Information technology" },
-	{ value: "others", label: "Others" },
-]
-
-const subCategoryOptions = [
-	{ value: "human right awareness", label: "Human right awareness" },
-	{ value: "social policy", label: "Social Policy" },
-	{ value: "criminal justice", label: "Criminal Justice" },
-	{ value: "human right action", label: "Human Right Action" },
-	{ value: "environment", label: "Environment" },
-	{ value: "health", label: "Health" },
-	{ value: "disability", label: "Disability" },
-	{ value: "equality", label: "Equality" },
-	{ value: "others", label: "Others" },
-]
 
 const OrganizationSettingsPanel = ({ orgId, userId, adminUserAccess }: OrganizationSettingsPanelProps): JSX.Element => {
 	const router = useRouter()
@@ -145,8 +125,8 @@ const OrganizationSettingsPanel = ({ orgId, userId, adminUserAccess }: Organizat
     const [countryLocked, setCountryLocked] = useState(false)
 	const [orgFacebook, setOrgFacebook] = useState("")
 	const [orgCity, setOrgCity] = useState("")
-	const [categoryValue, setCategoryValue] = useState("")
-	const [subCategoryValue, setSubCategoryValue] = useState("")
+	// Category (NGO or Law) + as many subcategories as the organisation works on.
+	const [orgSelection, setOrgSelection] = useState<CategorySelection>({ category: "", subcategories: [] })
 	const [savingProfile, setSavingProfile] = useState(false)
 	const [savingBankDetails, setSavingBankDetails] = useState(false)
 	const [orgBankDetails, setOrgBankDetails] = useState<BankDetailsValue>({
@@ -230,6 +210,7 @@ const OrganizationSettingsPanel = ({ orgId, userId, adminUserAccess }: Organizat
 			setOrgInsta(org.instagram || "")
 			setOrgLinkedln(org.linkedln || "")
 			setOrgWeb(org.website || "")
+			setOrgSelection(readOrgSelection(org))
 		},
 		onError: () => toast.warn("Unable to load organization settings"),
 	})
@@ -454,7 +435,9 @@ const OrganizationSettingsPanel = ({ orgId, userId, adminUserAccess }: Organizat
 						country: orgCountry,
 						city: orgCity,
 						state: orgState,
-						category: categoryValue ? [categoryValue] : [],
+						// Only sent when chosen: an empty list used to wipe the category and hide the organisation.
+						...(orgSelection.category ? { category: [orgSelection.category] } : {}),
+						...(orgSelection.category && orgSelection.subcategories.length ? { subCategory: orgSelection.subcategories } : {}),
 					},
 				},
 			})
@@ -850,25 +833,18 @@ const OrganizationSettingsPanel = ({ orgId, userId, adminUserAccess }: Organizat
 									</div>
 								</div>
 
-								<div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-									<Select
-										classNamePrefix="select"
-										placeholder="Select category"
-										onChange={(val: any) => setCategoryValue(val?.value || "")}
-										isClearable
-										isSearchable
-										options={categoryOptions}
+								<div className="mt-4">
+									<CategoryPicker
+										id="org-settings-cat"
+										value={orgSelection}
+										onChange={setOrgSelection}
+										kind="org"
+										categoryLabel="Organisation category"
+										categoryPlaceholder="Click to choose NGO or Law"
+										subcategoryLabel="What your organisation works on"
+										subcategoryPlaceholder="Click to tick one or more"
 									/>
-									{categoryValue === "NGO" ? (
-										<Select
-											classNamePrefix="select"
-											onChange={(val: any) => setSubCategoryValue(val?.value || "")}
-											placeholder="Select NGO sub-category"
-											isClearable
-											isSearchable
-											options={subCategoryOptions}
-										/>
-									) : null}
+									<p className="mt-2 mb-0 text-[12.5px] text-gray-600">Messages from Find NGO/Lawyer reach organisations whose subcategories match the request.</p>
 								</div>
 
 								<div className="mt-4 flex justify-end">

@@ -13,18 +13,11 @@ import { GET_BANKS, VERIFY_BANK_ACCOUNT } from "apollo/queries/wallet"
 import { useMutation, useQuery } from "@apollo/client"
 import { apollo } from "apollo"
 import { print } from "graphql"
+import CategoryPicker, { CategorySelection } from "components/CategoryPicker"
+import { readUserSelection } from "utils/ppCategories"
 
-const INTERESTS = [
-	"human right awareness",
-	"social policy",
-	"criminal justice",
-	"environment justice",
-	"health",
-	"politics",
-	"discrimination",
-	"development",
-	"disability",
-] as const
+/** Subcategories that are also People Power causes are copied to `interests` (timeline + matching). */
+const CAUSE_INTERESTS = ["human right awareness", "criminal justice", "human right action", "social policy", "environment", "health", "disability", "equality", "discrimination", "development", "politics", "others"]
 
 const UpdateProfileComp = (): JSX.Element => {
 	const user = useRecoilValue(UserAtom)
@@ -41,6 +34,9 @@ const UpdateProfileComp = (): JSX.Element => {
 	const [code, setCode] = useState("")
 	const [accountName, setAccountName] = useState(user?.accountName || "")
 	const [accountNumber, setAccountNumber] = useState(user?.accountNumber || "")
+	// "Why are you creating an account?" — the same category + subcategories as at sign-up.
+	const [selection, setSelection] = useState<CategorySelection>(() => readUserSelection(user))
+	const [selectionTouched, setSelectionTouched] = useState(false)
 
 	const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
 		const { name, value } = e.target
@@ -53,6 +49,7 @@ const UpdateProfileComp = (): JSX.Element => {
 	useEffect(() => {
 		// The signed-in user loads after this form mounts: fill the form once it arrives.
 		if (user && (!info || !(info as any).id)) setInfo(user)
+		if (user && !selectionTouched) setSelection(readUserSelection(user))
 		if (user) {
 			if (!bank && user.bankName) setBank(user.bankName)
 			if (!accountName && user.accountName) setAccountName(user.accountName)
@@ -147,13 +144,19 @@ const UpdateProfileComp = (): JSX.Element => {
 		e.preventDefault()
 		setLoading(true)
 		try {
-			const newInterests = [...e.target.interests].map(intr => intr.checked).reduce((acc, cur, curIdx) => {
-				if (cur) {
-					acc.push(INTERESTS[curIdx]);
-				}
-				return acc;
-			}, []);
-			const { data } = await axios.put("/user/update", { ...info, country, state: city, interests: newInterests, bankCode: code, bankName: bank, accountName, accountNumber })
+			const newInterests = selection.subcategories.filter((v) => CAUSE_INTERESTS.includes(v))
+			const { data } = await axios.put("/user/update", {
+				...info,
+				country,
+				state: city,
+				interests: newInterests,
+				ppCategory: selection.category,
+				ppSubcategories: selection.subcategories,
+				bankCode: code,
+				bankName: bank,
+				accountName,
+				accountNumber,
+			})
 			console.log(data);
 			setLoading(false)
 			toast.success("Profile Updates Successfully!")
@@ -206,16 +209,20 @@ const UpdateProfileComp = (): JSX.Element => {
 			</div>
 
 			<div className="mb-4 mt-4">
-				<label className="form-label fw-bold mb-0">Interests</label>
-				<small className="d-block text-gray-500 mb-2">Pick the causes you care about. We use them to show you petitions and experts.</small>
-				<div className="flex flex-wrap gap-2">
-					{INTERESTS.map((interest) => (
-						<label key={interest} className="inline-flex items-center gap-2 px-3 py-1.5 border border-gray-200 rounded-full text-sm cursor-pointer bg-white hover:border-[#00401c]">
-							<input name="interests" className="rounded text-[#18C73E] ring-0 outline-none" type="checkbox" defaultChecked={user?.interests.includes(interest)} />
-							{interest}
-						</label>
-					))}
-				</div>
+				<label className="form-label fw-bold mb-0">Why you have an account</label>
+				<small className="d-block text-gray-500 mb-2">Choose a category and as many subcategories as you like. Messages, petitions and experts are matched to them.</small>
+				<CategoryPicker
+					id="settings-why"
+					value={selection}
+					onChange={(next) => {
+						setSelectionTouched(true)
+						setSelection(next)
+					}}
+					categoryLabel="I have an account as"
+					categoryPlaceholder="Click to choose a category"
+					subcategoryPlaceholder="Click to tick one or more"
+					compact
+				/>
 			</div>
 
 			{/* <div className="row g-md-4 mb-3 row-cols-1 g-2 row-cols-md-2">
