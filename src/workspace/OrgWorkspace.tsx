@@ -35,6 +35,7 @@ import "react-toastify/dist/ReactToastify.css"
 dayjs.extend(relativeTime)
 import { Dropdown } from "rsuite"
 import { useActiveProfile } from "@/hooks/use-active-profile"
+import usePPActiveAccount from "hooks/useActiveAccount"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { QueryProvider } from "@/context/react-query"
 import { Toaster } from "@/components/ui/sonner"
@@ -270,6 +271,7 @@ const MyCamp = ({ overview }: { overview?: React.ReactNode }): JSX.Element => {
 	const router = useRouter()
 	const searchParams = router.query
 	const { activeProfile, setActiveProfileEntity } = useActiveProfile()
+	const { switchTo: ppSwitchTo } = usePPActiveAccount()
 	const orgSwitcherRef = useRef<HTMLDivElement | null>(null)
 	const isPersonalDashboard = activeProfile?.type !== "org"
 
@@ -725,7 +727,15 @@ const MyCamp = ({ overview }: { overview?: React.ReactNode }): JSX.Element => {
 		if (!org?._id || org._id === query.page) return
 		setIsOrgSwitcherOpen(false)
 		setActiveProfileEntity(org, "org")
+		ppSwitchTo(org)
 		router.push(`/mycamp?page=${org._id}&tab=${active}`, undefined, { shallow: true })
+	}
+
+	// People Power: back to the member's personal dashboard (header picture, Settings and Wallet follow).
+	const handlePersonalSwitch = () => {
+		setIsOrgSwitcherOpen(false)
+		ppSwitchTo(null)
+		router.push("/mycamp")
 	}
 
 	const handlePostClick = () => setOpenPost((prev) => !prev)
@@ -1817,7 +1827,7 @@ const MyCamp = ({ overview }: { overview?: React.ReactNode }): JSX.Element => {
 											<div className={`${isSidebarCollapsed ? "hidden" : "min-w-0 flex-1"}`}>
 												<div className="flex items-center gap-2">
 													<div className="truncate text-sm font-semibold text-[#00401C]">{isPersonalDashboard ? (author?.name || "Personal Profile") : (currentOrg?.name || "Organization")}</div>
-													{!isPersonalDashboard && orgs.length > 1 ? (
+													{!isPersonalDashboard ? (
 														<span className="inline-flex rounded-full bg-[#edf4ef] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#4f6b5b]">
 															Switch
 														</span>
@@ -1839,9 +1849,21 @@ const MyCamp = ({ overview }: { overview?: React.ReactNode }): JSX.Element => {
 												className={`absolute z-30 mt-3 overflow-hidden rounded-2xl border border-[#d8e3db] bg-white shadow-[0_18px_45px_rgba(23,55,40,0.16)] ${isSidebarCollapsed ? "left-0 w-72" : "left-0 right-0"}`}
 											>
 												<div className="border-b border-[#edf3ee] bg-[#f8fbf9] px-4 py-3">
-													<div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7d9185]">Organizations</div>
+													<div className="text-xs font-semibold uppercase tracking-[0.16em] text-[#7d9185]">Switch dashboard</div>
 												</div>
 												<div className="max-h-80 overflow-y-auto p-2">
+													<button
+														type="button"
+														onClick={handlePersonalSwitch}
+														className="mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-[#f7faf8]"
+													>
+														<img className="h-10 w-10 rounded-full object-cover ring-1 ring-[#d7e3db]" src={author?.image || "/images/user.png"} alt="" />
+														<div className="min-w-0 flex-1">
+															<div className="truncate text-sm font-semibold text-[#00401C]">{author?.name || "My account"}</div>
+															<div className="truncate text-xs text-[#5f7267]">Personal dashboard</div>
+														</div>
+													</button>
+													<div className="mx-3 mb-1 mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d9185]">Organizations</div>
 													{orgs.map((org) => {
 														const isCurrent = org._id === query.page
 														return (
