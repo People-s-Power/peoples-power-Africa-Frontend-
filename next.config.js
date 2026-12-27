@@ -17,6 +17,11 @@ meta();
 
 const config = () => {
     return {
+        // SWC minifier (as on experthubllc.com): the organisation workspace pulls in packages that
+        // ship modern syntax (class static blocks) which the old Terser minifier cannot parse.
+        swcMinify: true,
+        // The organisation workspace makes /mycamp heavier; give page-data collection more time.
+        staticPageGenerationTimeout: 300,
         env: {
             SERVER_URL,
             BASE_URL: process.env.BASE_URL,

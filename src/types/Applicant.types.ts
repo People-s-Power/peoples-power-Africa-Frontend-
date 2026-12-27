@@ -24,6 +24,7 @@ export interface ViewerType {
 
 export interface IUser extends Document {
 	name: string
+	bankDetailsVerified?: boolean
 	accountType: AccountTypeEnum
 	image: string
 	firstName: string
@@ -59,7 +60,18 @@ export interface IUser extends Document {
 	interests: string[]
 }
 
+export interface OrgEmailAccount {
+	grantId: string
+	connectedEmail: string
+	provider: string
+	connectedBy: string
+	connectedAt: string
+	status: "connected" | "disconnected"
+	label?: string
+}
+
 export interface IOrg extends Document {
+	description?: string
 	author: string
 	name: string
 	linkedIn: string

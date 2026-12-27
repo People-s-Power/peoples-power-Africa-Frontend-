@@ -36,6 +36,18 @@ const ORG_TABS = [
 	{ id: "social", label: "Social connect", icon: "fas fa-share-alt", hint: "Connect the organisation's social accounts" },
 	{ id: "security", label: "Security", icon: "fas fa-lock", hint: "Who can sign in and act for the organisation" },
 	{ id: "account", label: "Account", icon: "fas fa-user-cog", hint: "Organisation account" },
+	{ id: "workspace", label: "Organisation settings", icon: "fas fa-sliders-h", hint: "Organisation profile, AI assistant, social connect, pipeline, contact types & tags, quick replies, chat widget and automation" },
+];
+// Sections of the organisation dashboard's Organization Settings (same as experthubllc.com).
+const WORKSPACE_SETTINGS = [
+	{ key: "profile", label: "Organization Profile", icon: "fas fa-building" },
+	{ key: "assistant", label: "AI Assistant", icon: "fas fa-robot" },
+	{ key: "social", label: "Social Connect", icon: "fas fa-share-alt" },
+	{ key: "pipeline", label: "Pipeline", icon: "fas fa-stream" },
+	{ key: "contactMeta", label: "Contact Types & Tags", icon: "fas fa-tags" },
+	{ key: "quickReplies", label: "Quick Replies", icon: "fas fa-reply" },
+	{ key: "chatWidget", label: "Chat Widget", icon: "fas fa-comment-dots" },
+	{ key: "automation", label: "Automation", icon: "fas fa-project-diagram" },
 ];
 
 const ProfileComp = (): JSX.Element => {
@@ -169,6 +181,23 @@ const ProfileComp = (): JSX.Element => {
 								</div>
 							)}
 						</>
+					)}
+
+					{tab.id === "workspace" && isOrg && (
+						<div className="panel">
+							<p className="muted">
+								These settings open in the organisation dashboard, next to the menu (Messages, Contacts, Pipeline, Automation, Forms…).
+							</p>
+							<div className="photo-btns" style={{ flexWrap: "wrap" }}>
+								{WORKSPACE_SETTINGS.map((w) => (
+									<Link key={w.key} href={`/mycamp?page=${orgId}&tab=settings&sub_tab=${w.key}`}>
+										<a className="btn-pp ghost link-btn">
+											<i className={w.icon}></i> {w.label}
+										</a>
+									</Link>
+								))}
+							</div>
+						</div>
 					)}
 
 					{tab.id === "social" && <SocialConnect key={orgId || "me"} orgId={isOrg ? orgId : undefined} orgName={isOrg ? account?.name : undefined} />}

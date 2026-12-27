@@ -9,20 +9,24 @@
     "baseUrl": "./src",
     "paths": {
       "@/components/*": [
-        "/src/components/*"
+        "./components/*"
       ],
       "@/styles/*": [
-        "/src/styles/*"
+        "./styles/*"
       ],
       "@/utils/*": [
-        "/src/utils/*"
+        "./utils/*"
       ],
       "@/pages/*": [
-        "/src/pages/*"
+        "./pages/*"
+      ],
+      "@/*": [
+        "./*"
       ]
     },
     "allowJs": true,
     "skipLibCheck": true,
+    "noImplicitAny": false,
     "strict": false,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
@@ -32,7 +36,8 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "preserve",
-    "incremental": true
+    "incremental": true,
+    "downlevelIteration": true
   },
   "include": [
     "next-env.d.ts",
