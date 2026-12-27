@@ -29,6 +29,15 @@ const UserMenu = (): JSX.Element => {
 		...(isOrg && user ? [{ ...user, _id: userId, __personal: true }] : []),
 		...(myOrgs || []).filter((o: any) => (o?._id || o?.id) !== accountId),
 	];
+	// On the Dashboard, switching also opens the chosen account's dashboard (personal or organisation).
+	const switchAccount = (o: any) => {
+		const target = o?.__personal ? null : o;
+		switchTo(target);
+		if (router.pathname.startsWith("/mycamp")) {
+			const id = target ? target._id || target.id : "";
+			router.push(id ? `/mycamp?page=${id}` : "/mycamp");
+		}
+	};
 	const logout = async () => {
 		reset();
 		Cookies.remove(TOKEN_NAME);
@@ -84,7 +93,7 @@ const UserMenu = (): JSX.Element => {
 							</Link>
 						)}
 						{/* Desktop website only (owner, 27 Dec 2026): Dashboard comes right before Settings. */}
-						<Link href="/mycamp">
+						<Link href={isOrg ? `/mycamp?page=${accountId}` : "/mycamp"}>
 							<a className="pp-item pp-desktop-only">
 								<span className="pp-ico"><i className="fas fa-th-large"></i></span>
 								<span>
@@ -125,7 +134,7 @@ const UserMenu = (): JSX.Element => {
 								<hr className="pp-sep" />
 								<div className="pp-label">Switch account</div>
 								{others.map((o: any) => (
-									<a key={o._id || o.id} className="pp-item pp-switch" role="button" onClick={() => switchTo(o)}>
+									<a key={o._id || o.id} className="pp-item pp-switch" role="button" onClick={() => switchAccount(o)}>
 										<img src={avatarSrc(o.image, o.__personal ? "user" : "org")} alt="" />
 										<span>
 											{o.name}

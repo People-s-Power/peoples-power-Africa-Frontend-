@@ -13,6 +13,7 @@ import CreatePost from "components/modals/CreatePost"
 import CreateEvent from "components/modals/CreateEvent"
 
 import DashboardHeader from "./DashboardHeader"
+import DashboardSwitcher from "./DashboardSwitcher"
 import DashboardTabs from "./DashboardTabs"
 import StatCards, { Stat } from "./StatCards"
 import PetitionSignatures from "./PetitionSignatures"
@@ -69,6 +70,7 @@ const PersonalDashboard = ({ user }: { user: any }): JSX.Element => {
 	return (
 		<>
 			<DashboardHeader account={user} isOrg={false} onPost={() => setOpenPost(true)} onEvent={() => setOpenEvent(true)} />
+			<DashboardSwitcher />
 			<DashboardTabs
 				tabs={[
 					{ key: "summary", label: "Summary" },
