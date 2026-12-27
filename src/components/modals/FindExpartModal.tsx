@@ -16,8 +16,11 @@ import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { socket } from "pages/_app"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
+import { emitWithAck } from "utils/socketAck"
 
 const MESSAGE_TEMPLATE = ""
+/** Server answers that mean nothing was sent (not your organisation, nobody matched, no country). */
+const NOT_SENT = /^(You can't send this as|No organisation or expert matches|Choose a country)/
 
 const FindExpartModalProp = {
 	author: PropTypes.shape({ image: PropTypes.string, name: PropTypes.string }).isRequired,
@@ -64,6 +67,9 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 	const [loading, setLoading] = useState(false)
 	const [active, setActive] = useState<any>(author)
 	const [message, setMessage] = React.useState(MESSAGE_TEMPLATE)
+	/** Cancels the wait for the server's answer to find_experts (a closed page must not update state). */
+	const cancelWait = useRef<null | (() => void)>(null)
+	useEffect(() => () => cancelWait.current?.(), [])
 
 	// ---- Prepared from a post: AI picks the expert type and rewrites the message; the location
 	// is chosen where matching experts actually are (the profile city first). ----
@@ -228,9 +234,16 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 			return
 		}
 		if (screen === 2 && categoryValue) {
+			if (loading) return
 			setLoading(true)
-			// console.log(message)
-			socket.emit(
+			// Send as the profile picked above: the member, or one of their organisations.
+			// The server checks that the member may act for that organisation.
+			const senderId = String(active?.id || active?._id || "")
+			const authorId = String((author as any)?.id || (author as any)?._id || "")
+			const asOrg = !!senderId && senderId !== authorId
+			cancelWait.current?.()
+			cancelWait.current = emitWithAck<string>(
+				socket,
 				"find_experts",
 				{
 					category: categoryValue,
@@ -238,16 +251,32 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 					country: country,
 					city: city,
 					userId: active.id || active._id,
+					actingAsType: asOrg ? "org" : "user",
+					actingAsId: senderId,
 					message: message,
 				},
-				(response) => {
-					toast.success(response)
-					handelClose()
-					setScreen(1)
-					setCategoryValue("")
-					setSubCategoryValue("")
-					setMessage(MESSAGE_TEMPLATE)
-					setLoading(false)
+				{
+					timeoutMs: 20000,
+					onAck: (response) => {
+						cancelWait.current = null
+						setLoading(false)
+						// Refusals and "nobody matched" keep the request open so it can be changed and sent again.
+						if (typeof response === "string" && NOT_SENT.test(response)) {
+							toast.error(response)
+							return
+						}
+						toast.success(response)
+						handelClose()
+						setScreen(1)
+						setCategoryValue("")
+						setSubCategoryValue("")
+						setMessage(MESSAGE_TEMPLATE)
+					},
+					onTimeout: () => {
+						cancelWait.current = null
+						setLoading(false)
+						toast.error("We couldn't confirm your message was sent. Check Messages before you send it again.")
+					},
 				}
 			)
 		}

@@ -21,6 +21,11 @@ import Online from "components/Online"
 import { IUser } from "types/Applicant.types"
 import CompactAssist, { lastLines } from "components/petition-assistant/CompactAssist"
 import { useAssistantStatus } from "components/petition-assistant/useAssistantStatus"
+import useActiveAccount from "hooks/useActiveAccount"
+import { announceMessagesChanged, emitWithAck, idOf } from "utils/socketAck"
+
+/** Conversations started by Find NGO/Lawyer carry `metadata.source: "find_experts"` on their messages. */
+const isFindExpertsDm = (dm: any) => (dm?.messages || []).some((m: any) => m?.metadata?.source === "find_experts")
 
 const messages = () => {
 	const user = useRecoilValue(UserAtom)
@@ -42,6 +47,26 @@ const messages = () => {
 	const [sigUser, setUser] = useState<IUser>()
 	const [typing, setTypingData] = useState("")
 	const ai = useAssistantStatus()
+	// The account the member switched to elsewhere on the site (personal or one of their organisations).
+	const { account, isOrg: accountIsOrg, orgId: accountOrgId } = useActiveAccount()
+
+	// Who this inbox belongs to right now: the member, or the organisation picked above.
+	const activeId = idOf(active)
+	const activeIsOrg = !!activeId && activeId !== idOf(user)
+	/** Sent with every inbox action so the server acts for the organisation, not the member. */
+	const acting = activeIsOrg ? { orgId: activeId } : {}
+	/** The other side of a conversation (whatever order the server stored the people in). */
+	const otherUser = (dm: any) => {
+		const list = dm?.users || []
+		return list.find((u: any) => u && String(u._id || u.id) !== activeId) || list[1] || list[0] || {}
+	}
+	const otherId = (dm: any): string => {
+		const ids = (dm?.participants || []).map((p: any) => String(p))
+		return ids.find((p: string) => p && p !== activeId) || String(otherUser(dm)?._id || "")
+	}
+	const isMine = (msg: any) => String(msg?.from || "") === activeId
+	const lastOf = (dm: any) => dm?.messages?.[dm.messages.length - 1]
+	const isUnread = (dm: any) => dm?.unread === true || (lastOf(dm)?.received === false && String(lastOf(dm)?.to || "") === activeId)
 
 	const handleImage = (e: React.ChangeEvent<HTMLInputElement>) => {
 		if (filesPreview.length < 1) {
@@ -94,6 +119,7 @@ const messages = () => {
 			socket.emit('delete_dm', {
 				dmId: id,
 				userId: active.id || active._id,
+				...acting,
 			}, response => {
 				console.log('delete_dm:', response)
 				getDm()
@@ -117,59 +143,76 @@ const messages = () => {
 		}).catch(() => {})
 	}
 
+	/** No answer from the server (refused, or the connection dropped): stop the spinner and keep the text. */
+	const sendTimedOut = () => {
+		setLoading(false)
+		console.warn("send_dm: no answer from the server")
+	}
+	const afterSend = (response: any) => {
+		setLoading(false)
+		// A refusal comes back as text (e.g. "User Blocked"): keep the conversation as it is.
+		if (!response || typeof response === "string") return false
+		setShow(response)
+		announceMessagesChanged()
+		if (query.page !== undefined) {
+			router.push("/messages")
+		}
+		return true
+	}
 	const sendFile = (id) => {
 		if (filesPreview.length > 0) {
+			if (!id) return
 			setLoading(true)
 			const payload = {
 				to: id,
-				from: active.id || active._id,
+				from: activeId,
 				type: "file",
 				file: filesPreview[0],
-				dmType: active?.__typename === undefined ? "consumer-to-consumer" : "consumer-to-org",
+				dmType: activeIsOrg ? "consumer-to-org" : "consumer-to-consumer",
+				...acting,
 			}
-			socket.emit("send_dm", payload, (response) => {
-				console.log(response)
-				setFilePreview([])
-				setShow(response)
-				setLoading(false)
-				if (query.page !== undefined) {
-					router.push("/messages")
-				}
+			emitWithAck(socket, "send_dm", payload, {
+				onAck: (response) => {
+					if (afterSend(response)) setFilePreview([])
+				},
+				onTimeout: sendTimedOut,
 			})
 		}
 	}
 	const sendDm = (id) => {
 		if (message !== "") {
+			if (!id) return
 			setLoading(true)
 			const payload = {
 				to: id,
-				from: active.id || active._id,
+				from: activeId,
 				type: "text",
 				text: message,
-				dmType: active?.__typename === undefined ? "consumer-to-consumer" : "consumer-to-org",
+				dmType: activeIsOrg ? "consumer-to-org" : "consumer-to-consumer",
+				...acting,
 			}
-			socket.emit("send_dm", payload, (response) => {
-				setMessage("")
-				setShow(response)
-				setLoading(false)
-				if (query.page !== undefined) {
-					router.push("/messages")
-				}
+			emitWithAck(socket, "send_dm", payload, {
+				onAck: (response) => {
+					if (afterSend(response)) setMessage("")
+				},
+				onTimeout: sendTimedOut,
 			})
 		}
 	}
 	useEffect(() => {
-		setActive(user)
+		// Open the inbox of the account the member is using (an organisation they switched to), else their own.
+		setActive(accountIsOrg && account ? account : user)
 		getSingle()
-	}, [user, socket])
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [user, socket, accountOrgId])
 
 	const getDm = () => {
-		if (true) { // socket.io queues the request until the connection is up
-			socket.emit("get_dms", active?.id || active?._id, (response) => {
-				setMessages(response.reverse())
-				console.log(response)
-			})
-		}
+		if (!activeId) return
+		// socket.io queues the request until the connection is up.
+		// An organisation's inbox is asked for by `orgId`; the member's own by their id (as before).
+		socket.emit("get_dms", activeIsOrg ? { orgId: activeId } : activeId, (response) => {
+			if (Array.isArray(response)) setMessages(response.reverse())
+		})
 	}
 
 	useEffect(() => {
@@ -191,6 +234,41 @@ const messages = () => {
 		getDm()
 	}, [show, active])
 
+	// Switching between the member and an organisation closes the open conversation:
+	// a reply must never go out from the other account.
+	useEffect(() => {
+		setShow(null)
+	}, [activeId])
+
+	// Live inbox: the server sends the whole conversation as `dm` when a message arrives for this
+	// member or an organisation they act for (normal messages and Find NGO/Lawyer requests alike).
+	const showRef = useRef<any>(null)
+	useEffect(() => {
+		showRef.current = show
+	}, [show])
+	useEffect(() => {
+		if (!activeId) return
+		const onDm = (dm: any) => {
+			if (!dm) return
+			const ids = (dm.participants || []).map((p: any) => String(p))
+			if (!ids.includes(activeId)) return // for another of the member's accounts
+			const cur = showRef.current
+			if (cur && dm.id && String(cur.id) === String(dm.id)) {
+				// The open conversation: show the new message (this also re-reads the list) and mark it read.
+				setShow(dm)
+				const last = dm.messages?.[dm.messages.length - 1]
+				if (last && last.received === false && String(last.to || "") === activeId) markRead(dm.id, last._id)
+			} else {
+				getDm()
+			}
+		}
+		socket.on("dm", onDm)
+		return () => {
+			socket.off("dm", onDm)
+		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [activeId, activeIsOrg])
+
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
 	}, [show])
@@ -202,7 +280,8 @@ const messages = () => {
 				"block_message",
 				{
 					messageId: id,
-					userId: active.id || active._id
+					userId: active.id || active._id,
+					...acting,
 				},
 				(response) => {
 					console.log("block_message:", response)
@@ -219,7 +298,8 @@ const messages = () => {
 				"unblock_message",
 				{
 					messageId: id,
-					userId: active.id || active._id
+					userId: active.id || active._id,
+					...acting,
 				},
 				(response) => {
 					console.log("unblock_message:", response)
@@ -236,9 +316,11 @@ const messages = () => {
 				messageId: msg,
 				dmId: id,
 				userId: active.id || active._id,
+				...acting,
 			}, (response) => {
 				console.log('read_message:', response),
 					getDm()
+				announceMessagesChanged()
 			}
 			);
 		}
@@ -250,6 +332,7 @@ const messages = () => {
 				messageId: msg,
 				dmId: id,
 				userId: active.id || active._id,
+				...acting,
 			}, response => {
 				console.log('delete_message:', response),
 					// getDm()
@@ -282,9 +365,11 @@ const messages = () => {
 			socket.emit('mark_as_unread', {
 				dmId: id,
 				userId: active.id || active._id,
+				...acting,
 			}, (response) => {
 				// console.log('mark_as_unread:', response)
 				getDm()
+				announceMessagesChanged()
 			})
 		}
 	}
@@ -293,6 +378,7 @@ const messages = () => {
 			socket.emit('mark_as_read', {
 				dmId: id,
 				userId: active.id || active._id,
+				...acting,
 			}, (response) => {
 				// console.log('mark_as_read:', response)
 				readMessage(id, msg)
@@ -304,7 +390,7 @@ const messages = () => {
 		if (value === "") return getDm()
 		const matchingStrings = []
 		for (const string of messages) {
-			if (string.users[0]._id === active.id ? string.users[1].name.toLowerCase().includes(value) : string.users[0].name.toLowerCase().includes(value)) {
+			if (String(otherUser(string)?.name || "").toLowerCase().includes(value)) {
 				matchingStrings.push(string);
 			}
 		}
@@ -315,6 +401,7 @@ const messages = () => {
 		if (socket.connected) {
 			socket.emit('typing', {
 				to: id,
+				dmId: show?.id,
 				userName: active.name
 			}, response =>
 				console.log('typing:', response),
@@ -322,19 +409,20 @@ const messages = () => {
 		}
 	}
 
-	const setTyping = () => {
-		if (socket.connected) {
-			socket.on('typing', function (data) {
-				console.log('typing', data);
-				setTypingData(data)
-				setTimeout(() => setTypingData(''), 4000)
-			});
-		}
-	}
-
+	// One "typing" listener for the page (it used to add another one on every render).
 	useEffect(() => {
-		setTyping()
-	})
+		let clear: ReturnType<typeof setTimeout> | undefined
+		const onTyping = (data) => {
+			setTypingData(data)
+			if (clear) clearTimeout(clear)
+			clear = setTimeout(() => setTypingData(''), 4000)
+		}
+		socket.on('typing', onTyping)
+		return () => {
+			socket.off('typing', onTyping)
+			if (clear) clearTimeout(clear)
+		}
+	}, [])
 
 	const speaker = (
 		<Popover>
@@ -383,38 +471,26 @@ const messages = () => {
 					)}
 					<input type="text" className="p-2 rounded-md w-full" onChange={(e) => search(e.target.value)} placeholder="Search Messages" />
 					{messages &&
-						messages.map((item, index) => item.type !== "consumer-to-consumer" && (
-							<div key={index} className={
-								item.type === "consumer-to-consumer" ? item.unread === true || item.messages[item.messages.length - 1]?.received === false && item.messages[item.messages.length - 1]?.to === active.id ? "flex p-3 bg-gray-100 cursor-pointer" : "flex p-3 hover:bg-gray-100 w-full cursor-pointer" : item.unread === true || item.messages[item.messages.length - 1].received === false && item.messages[item.messages.length - 1]?.to === active._id ? "flex p-3 bg-gray-100 cursor-pointer" : "flex p-3 hover:bg-gray-100 w-full cursor-pointer"}>
+						// Person-to-person chats stay hidden here as before, except Find NGO/Lawyer requests.
+						messages.map((item, index) => (item.type !== "consumer-to-consumer" || isFindExpertsDm(item)) && (
+							<div key={item.id || index} className={isUnread(item) ? "flex p-3 bg-gray-100 cursor-pointer" : "flex p-3 hover:bg-gray-100 w-full cursor-pointer"}>
 
-								<div onClick={() => { setShow(item); readMessage(item.id, item.messages[item.messages.length - 1]?._id); markRead(item.id, item.messages[item.messages.length - 1]?._id) }}
+								<div onClick={() => { setShow(item); readMessage(item.id, lastOf(item)?._id); markRead(item.id, lastOf(item)?._id) }}
 									className={"w-full flex"}
 								>
-									{
-										item.type === "consumer-to-consumer" ? <img src={item.users[0]._id === active.id ? item.users[1].image : item.users[0].image
-										} className="w-10 h-10 rounded-full my-auto" alt="" /> :
-											<img src={item.users[0]._id === active._id || active.id ? item.users[1].image : item.users[0].image
-											} className="w-10 h-10 rounded-full my-auto" alt="" />
-									}
+									<img src={otherUser(item).image} className="w-10 h-10 rounded-full my-auto" alt="" />
 
-									{
-										item.type === "consumer-to-consumer" ? <div className="w-6 my-auto mx-auto">
-											{item.unread === true || item.messages[item.messages.length - 1]?.received === false && item.messages[item.messages.length - 1]?.to === active.id ? <div className="bg-warning mx-auto w-2 h-2 my-auto rounded-full"></div> : null}
-										</div> : <div className="w-6 my-auto mx-auto">
-											{item.unread === true || item.messages[item.messages.length - 1].received === false && item.messages[item.messages.length - 1]?.to === active._id ? <div className="bg-warning mx-auto w-2 h-2 my-auto rounded-full"></div> : null}
-										</div>
-									}
+									<div className="w-6 my-auto mx-auto">
+										{isUnread(item) ? <div className="bg-warning mx-auto w-2 h-2 my-auto rounded-full"></div> : null}
+									</div>
 
 									<div className="w-[80%] ml-4">
 										<div className="flex">
-											<Online id={item.users[0]._id === active.id || active._id ? item.users[1]._id : item.users[0]._id} />
-											{
-												item.type === "consumer-to-consumer" ? <div className="text-base font-bold">{item.users[0]._id === active.id ? item.users[1].name : item.users[0].name}</div>
-													: <div className="text-base font-bold">{item.users[0]._id === active._id || active.id ? item.users[1].name : item.users[0].name}</div>
-											}
+											<Online id={otherUser(item)._id} />
+											<div className="text-base font-bold">{otherUser(item).name}</div>
 										</div>
 										<div>
-											<div className="text-sm"> <strong>{item.messages[item.messages.length - 1]?.type === "sponsored" ? "Expert Needed" : item.messages[item.messages.length - 1]?.type === "advert" ? "Promoted" : null} </strong> {item.messages[item.messages.length - 1]?.text?.substring(0, 50)} {item.messages[item.messages.length - 1]?.file ? "file" : ""}</div>
+											<div className="text-sm"> <strong>{lastOf(item)?.type === "sponsored" ? "Expert Needed" : lastOf(item)?.type === "advert" ? "Promoted" : null} </strong> {lastOf(item)?.text?.substring(0, 50)} {lastOf(item)?.file ? "file" : ""}</div>
 											<ReactTimeAgo date={new Date(item.updatedAt)} />
 										</div>
 									</div>
@@ -461,14 +537,9 @@ const messages = () => {
 							</div>
 							<div className="p-3">
 								<div className="flex mb-3">
-									{
-										show?.type === "consumer-to-consumer" ? <img src={show.users[0]._id === active.id ? show.users[1].image : show.users[0].image} className="w-12 h-12 rounded-full" alt="" /> :
-											<img src={show.users[0]._id === active._id ? show.users[1].image : show.users[0].image} className="w-12 h-12 rounded-full" alt="" />
-									}
+									<img src={otherUser(show).image} className="w-12 h-12 rounded-full" alt="" />
 									<div className="ml-4 my-auto">
-										{
-											show.type === "consumer-to-consumer" ? <div className="text-sm">{show.users[0]._id === active.id ? show.users[1].name : show.users[0].name}</div> : <div className="text-sm">{show.users[0]._id === active._id ? show.users[1].name : show.users[0].name}</div>
-										}
+										<div className="text-sm">{otherUser(show).name}</div>
 										<p className="text-sm text-center text-warning py-1">{typing}</p>
 										<div className="text-xs">
 											<ReactTimeAgo date={new Date(show.updatedAt)} />
@@ -476,7 +547,7 @@ const messages = () => {
 									</div>
 								</div>
 								{show.messages.map((item, index) =>
-									item.from === active.id || active._id ? (
+									isMine(item) ? (
 										<div key={index} className="flex">
 											<div className="text-xs my-2 p-1 bg-gray-200 w-[80%] ml-auto rounded-md flex justify-between">
 												{item.text}
@@ -520,7 +591,7 @@ const messages = () => {
 									<div id="pp-inbox-assist-notice" aria-live="polite" />
 									<div className="flex relative">
 										<textarea
-											onChange={(e) => { setMessage(e.target.value), sendTyping(show?.users[1]._id === active.id || active._id ? show.users[0]?._id : show?.users[1]?._id) }}
+											onChange={(e) => { setMessage(e.target.value), sendTyping(show ? otherId(show) : query.page) }}
 											className={`w-full h-32 text-sm ${ai.enabled ? "py-2 pl-2 pr-11" : "p-2"} border bg-gray-200 border-white`}
 											placeholder="Write a message"
 											value={message}
@@ -534,7 +605,7 @@ const messages = () => {
 											noticeSlotId="pp-inbox-assist-notice"
 											value={message}
 											onChange={setMessage}
-											context={{ messages: lastLines(show?.messages, active?.id || active?._id) }}
+											context={{ messages: lastLines(show?.messages, activeId) }}
 											profile={{ country: user?.country, city: (user as any)?.city }}
 										/>
 										<Dropdown placement="topEnd" title={<img className="h-6 w-6 text-sm" src="/images/edit.svg" alt="" />} noCaret>
@@ -642,10 +713,10 @@ const messages = () => {
 											</div>
 											{
 												filesPreview.length >= 1 ? (
-													<div onClick={() => sendFile(show?.participants[0] === active.id || active._id ? show.participants[1] || query.page : show?.participants[0] || query.page)} className="text-sm text-warning cursor-pointer">
+													<div onClick={() => sendFile(show ? otherId(show) || query.page : query.page)} className="text-sm text-warning cursor-pointer">
 														{loading ? <Loader /> : "Send"}
 													</div>) : (
-													<div onClick={() => sendDm(show?.participants[0] === active.id || active._id ? show.participants[1] || query.page : show?.participants[0] || query.page)} className="text-sm text-warning cursor-pointer">
+													<div onClick={() => sendDm(show ? otherId(show) || query.page : query.page)} className="text-sm text-warning cursor-pointer">
 														{loading ? <Loader /> : "Send"}
 													</div>
 												)
@@ -664,7 +735,7 @@ const messages = () => {
 								<button className="bg-warning px-4 text-white p-2 my-4 rounded-sm">chat with your clients</button>
 								{/* </Link> */}
 							</div>) :
-								<div className="text-center text-gray-400">This user has been blocked {show.blockedBy === active.id || active._id ? <span className="text-warning cursor-pointer" onClick={() => unblockUser(show?.id)}>Unblock</span> : null} </div>
+								<div className="text-center text-gray-400">This user has been blocked {String(show.blockedBy || "") === activeId ? <span className="text-warning cursor-pointer" onClick={() => unblockUser(show?.id)}>Unblock</span> : null} </div>
 					}
 				</div>
 				<CreateVictories open={victory} handelClick={makeTestimony} victory={null} />

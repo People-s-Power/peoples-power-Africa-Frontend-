@@ -9,6 +9,8 @@ import { Dropdown } from 'rsuite';
 // import { SERVER_URL } from "utils/constants"
 // import { io } from "socket.io-client"
 import { socket } from "pages/_app"
+import useActiveAccount from "hooks/useActiveAccount"
+import { MESSAGES_CHANGED_EVENT } from "utils/socketAck"
 import { TOKEN_NAME } from "utils/constants"
 import cookie from "js-cookie"
 import axios from "axios";
@@ -168,20 +170,48 @@ const Header = (): JSX.Element => {
 		}
 	}, [user])
 
+	// Unread messages: the member's own, plus the organisation's when they are using one of their
+	// organisations (switched in the picture menu). Refreshed when a message arrives (`dm`) and when
+	// the Messages page reads or marks a conversation.
+	const { isOrg: actingAsOrg, orgId: actingOrgId } = useActiveAccount()
 	useEffect(() => {
-
-		socket.emit('unread_count', user?.id, response =>
-			// console.log('unread_count:', response),
-			setMessageCount(response)
-		);
-
-		// socket.emit('unread_count', {
-		// 	user_id: user?.id
-		// }, (response) => {
-		// 	console.log('unread_count:', response)
-		// 	setMessageCount(response)
-		// });
-	}, [user])
+		if (!user?.id) return
+		let alive = true
+		let personal = 0
+		let org = 0
+		const show = () => alive && setMessageCount(personal + org)
+		const asNumber = (n: any) => (typeof n === "number" && isFinite(n) ? n : 0)
+		const load = () => {
+			socket.emit("unread_count", user?.id, (response) => {
+				personal = asNumber(response)
+				show()
+			})
+			// `orgId` makes the server count that organisation's inbox (it checks the member may act for it).
+			if (actingAsOrg && actingOrgId) {
+				socket.emit("unread_count", { orgId: actingOrgId }, (response) => {
+					org = asNumber(response)
+					show()
+				})
+			} else org = 0
+		}
+		let timer: ReturnType<typeof setTimeout> | undefined
+		// Several events can arrive together (a message plus a read): count once.
+		const reload = () => {
+			if (timer) clearTimeout(timer)
+			timer = setTimeout(load, 300)
+		}
+		load()
+		socket.on("connect", reload)
+		socket.on("dm", reload)
+		window.addEventListener(MESSAGES_CHANGED_EVENT, reload)
+		return () => {
+			alive = false
+			if (timer) clearTimeout(timer)
+			socket.off("connect", reload)
+			socket.off("dm", reload)
+			window.removeEventListener(MESSAGES_CHANGED_EVENT, reload)
+		}
+	}, [user, actingAsOrg, actingOrgId])
 
 	const { pathname, asPath } = useRouter();
 	const text = `People Power`
