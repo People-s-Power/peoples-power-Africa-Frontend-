@@ -37,7 +37,24 @@ export const CAUSES: { value: string; label: string }[] = [
 	{ value: "development", label: "Development" },
 	{ value: "disability", label: "Disability" },
 ]
-export const LANGUAGES = ["English", "Nigerian Pidgin", "Hausa", "Yoruba", "Igbo", "French"]
+/** Common languages for chips (global); anything else goes in the "Other languages" box. */
+export const LANGUAGES = [
+	"English",
+	"French",
+	"Spanish",
+	"Portuguese",
+	"Arabic",
+	"Swahili",
+	"Hindi",
+	"Chinese",
+	"Russian",
+	"Nigerian Pidgin",
+	"Hausa",
+	"Yoruba",
+	"Igbo",
+	"Amharic",
+	"Zulu",
+]
 export const HOURS = [
 	{ value: 2, label: "Up to 2 hours a week" },
 	{ value: 5, label: "3 to 5 hours a week" },

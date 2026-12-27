@@ -13,17 +13,20 @@ import { ArrowRight, FileCheck2, Mail, Smartphone } from "lucide-react"
 import Link from "next/link"
 import React, { useEffect, useState } from "react"
 import styled from "styled-components"
-import { loginHref, naira, ServiceType, signedIn, SMS_SETTINGS_HREF, Tier, turnaround } from "utils/ppServices"
+import { Currency, loginHref, money, ServiceType, signedIn, SMS_SETTINGS_HREF, Tier, turnaround } from "utils/ppServices"
 
-const REVIEW_STEPS = [
+/** How members pay: Paystack or the wallet in Nigeria (NGN), card checkout everywhere else (USD). */
+const payText = (cur: Currency | null | undefined): string =>
+	cur === "NGN" ? "Pay with Paystack or your People Power wallet." : cur === "USD" ? "Pay by card on a secure checkout page." : "Pay securely online."
+const reviewSteps = (cur: Currency | null | undefined) => [
 	["Pick your petition", "Choose one of your petitions and tell us anything you are unsure about. You can add up to 3 documents."],
-	["Pay securely", "Pay with Paystack or your People Power wallet. Your request goes to our team as soon as it is paid."],
+	["Pay securely", `${payText(cur)} Your request goes to our team as soon as it is paid.`],
 	["We review it", "A People Power reviewer checks your facts, who the petition is addressed to, your demands, the tone, and personal details that should not be public."],
 	["You decide", "You get a checklist, notes and suggested edits to the title, aim and text. Accept the edits with one tap, or ask for one revision."],
 ]
-const LETTER_STEPS = [
+const letterSteps = (cur: Currency | null | undefined) => [
 	["Tell us who and what", "Who the letter is for, what you want them to do, the facts, and any deadline. Link it to your petition if you have one."],
-	["Pay securely", "Pay with Paystack or your People Power wallet."],
+	["Pay securely", payText(cur)],
 	["We draft the letter", "Our team writes a clear, formal letter for you to read."],
 	["You approve it", "Approve the letter or ask for changes. Nothing is sent until you approve it."],
 	["We send it", "We email it from mail@peoplespower.live in your name, with you in copy. The letter says it is sent by People Power at your request."],
@@ -57,11 +60,12 @@ const ServicesPage = (): JSX.Element => {
 			<ul className="prices">
 				{(["standard", "urgent"] as Tier[]).map((tier) => {
 					const it = cat.find(type, tier)
-					if (!it) return null
+					const p = cat.priceOf(it)
+					if (!it || !p) return null
 					return (
 						<li key={tier}>
 							<span className="tname">{tier === "urgent" ? "Urgent" : "Standard"}</span>
-							<span className="tprice">{naira(it.priceKobo)}</span>
+							<span className="tprice">{money(p.minor, p.currency)}</span>
 							<span className="ttime">{turnaround(it.turnaroundHours)}</span>
 						</li>
 					)
@@ -151,7 +155,7 @@ const ServicesPage = (): JSX.Element => {
 										<a className="pbtn dark">Get my petition reviewed</a>
 									</Link>
 								</div>
-								<Steps steps={REVIEW_STEPS} />
+								<Steps steps={reviewSteps(cat.currency)} />
 							</div>
 						</section>
 
@@ -171,7 +175,7 @@ const ServicesPage = (): JSX.Element => {
 										<a className="pbtn dark">Send a letter</a>
 									</Link>
 								</div>
-								<Steps steps={LETTER_STEPS} />
+								<Steps steps={letterSteps(cat.currency)} />
 							</div>
 						</section>
 

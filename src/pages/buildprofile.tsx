@@ -55,7 +55,6 @@ const INTEREST_LABELS: Record<string, string> = {
 	"human right awareness": "Human rights awareness",
 	"environment justice": "Environmental justice",
 }
-const DEFAULT_COUNTRY = "Nigeria"
 const BIO_MAX = 280
 
 type Step = "profile" | "location" | "interests" | "follow" | "done"
@@ -157,12 +156,13 @@ function Buildprofile(): React.ReactElement {
 			.catch(() => setError("We couldn't load the list of countries. Please refresh the page."))
 	}, [])
 
-	// Default country: the one saved on the account (detected at sign-up), otherwise Nigeria.
+	// Default country: the one saved on the account (detected at sign-up), otherwise none (People Power is global:
+	// the member picks their country; the step can't be saved without one).
 	useEffect(() => {
 		if (!ready || !countries.length || country) return
 		const saved = hasCountry(user?.country) ? (user?.country || "").trim().toLowerCase() : ""
 		const match = countries.find((c) => c.value.toLowerCase() === saved)
-		setCountry(match ? match.value : countries.find((c) => c.value === DEFAULT_COUNTRY)?.value || "")
+		setCountry(match ? match.value : "")
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ready, countries])
 

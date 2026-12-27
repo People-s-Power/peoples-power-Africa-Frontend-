@@ -9,13 +9,14 @@ import Cookies from "js-cookie"
 import { print } from "graphql"
 import { gql } from "@apollo/client"
 import { HTTP_URI, SERVER_URL, TOKEN_NAME } from "utils/constants"
+import { isNigeria } from "utils/countries"
 
 export const CONSENT_VERSION = "pp-services-consent-v1"
 export const CONSENT_TEXT =
 	"I agree to the People Power Terms of Use and Privacy Policy. I understand that People Power is not a law firm and that reviews and letters are not legal advice."
 export const LETTER_AUTH_TEXT = "I authorise People Power to send this letter in my name after I approve the final text."
 export const DISCLAIMER =
-	"People Power is not a law firm. Reviews and letters are not legal advice. Letters are sent at your request, in your name, and only after you approve them."
+	"People Power is not a law firm. Reviews and letters are not legal advice, and letters are not sent by a lawyer unless stated. Letters are sent at your request, in your name, and only after you approve them."
 export const PAY_CALLBACK_URL = "https://peoplespower.live/services/pay/callback"
 export const SMS_SETTINGS_HREF = "/mycamp/profile?tab=sms"
 
@@ -40,14 +41,21 @@ export type RequestStatus =
 	| "refunded"
 	| "cancelled"
 
+/** Prices are shown in NGN to members in Nigeria and in USD to everyone else (and to signed-out visitors). */
+export type Currency = "NGN" | "USD"
+export type PayMethod = "paystack" | "wallet" | "stripe"
+
 export interface CatalogItem {
 	code: string
 	type: ServiceType
 	tier: Tier
 	name: string
 	description?: string
-	priceKobo: number
-	currency: string
+	/** Minor units (kobo / cents) in `currency`. Older API answers only have priceKobo (NGN). */
+	price?: number
+	priceKobo?: number
+	currency?: string
+	prices?: Partial<Record<Currency, number>>
 	turnaroundHours: number
 }
 
@@ -77,8 +85,10 @@ export interface ServiceRequest {
 	attachments?: Attachment[]
 	consent?: { acceptedAt?: string; textVersion?: string; letterAuthorisation?: boolean }
 	priceKobo?: number
+	/** Minor units in `currency` (newer API); priceKobo is kept for NGN requests. */
+	priceMinor?: number
 	currency?: string
-	payment?: { method?: "paystack" | "wallet"; reference?: string; paidAt?: string; status?: "pending" | "paid" | "refunded" }
+	payment?: { method?: PayMethod; reference?: string; sessionId?: string; paidAt?: string; status?: "pending" | "paid" | "refunded" }
 	status: RequestStatus
 	assignee?: { adminId?: string; name?: string }
 	dueAt?: string
@@ -121,7 +131,9 @@ export function apiError(e: any, fallback = "Something went wrong. Please try ag
 	return fallback
 }
 
-export const getCatalog = async (): Promise<CatalogItem[]> => (await axios.get(api("/catalog"))).data?.items || []
+/** Catalog in the viewer's currency. The token (if any) lets the API pick the currency from the profile too. */
+export const getCatalog = async (currency?: Currency): Promise<CatalogItem[]> =>
+	(await axios.get(api("/catalog"), { params: currency ? { currency } : undefined, headers: auth() })).data?.items || []
 export const createRequest = async (body: {
 	type: ServiceType
 	tier: Tier
@@ -136,11 +148,14 @@ export const uploadAttachments = async (id: string, files: { name: string; dataU
 	(await axios.post(api(`/requests/${encodeURIComponent(id)}/attachments`), { files }, { headers: auth() })).data?.request
 export const payRequest = async (
 	id: string,
-	method: "paystack" | "wallet",
-): Promise<{ authorization_url?: string; reference?: string; request?: ServiceRequest }> =>
+	method: PayMethod,
+): Promise<{ authorization_url?: string; reference?: string; checkout_url?: string; sessionId?: string; request?: ServiceRequest }> =>
 	(await axios.post(api(`/requests/${encodeURIComponent(id)}/pay`), { method, callbackUrl: PAY_CALLBACK_URL }, { headers: auth() })).data
-export const verifyPayment = async (reference: string): Promise<{ status: "paid" | "pending" | "failed"; request?: ServiceRequest }> =>
-	(await axios.get(api(`/payments/verify`), { params: { reference }, headers: auth() })).data
+/** Paystack returns with ?reference=, Stripe Checkout with ?session_id=. */
+export const verifyPayment = async (
+	ref: string | { reference?: string; session_id?: string },
+): Promise<{ status: "paid" | "pending" | "failed"; request?: ServiceRequest }> =>
+	(await axios.get(api(`/payments/verify`), { params: typeof ref === "string" ? { reference: ref } : ref, headers: auth() })).data
 export type RespondAction = "accept_edits" | "request_revision" | "approve_letter" | "request_letter_changes" | "cancel"
 export const respond = async (id: string, action: RespondAction, note?: string): Promise<ServiceRequest> =>
 	(await axios.post(api(`/requests/${encodeURIComponent(id)}/respond`), note ? { action, note } : { action }, { headers: auth() })).data?.request
@@ -211,8 +226,53 @@ export const getWalletKobo = async (userId: string): Promise<number> => Math.rou
 
 /* ---------- display helpers ---------- */
 
-export const naira = (kobo?: number | null): string =>
-	typeof kobo === "number" && isFinite(kobo) ? "₦" + (kobo / 100).toLocaleString("en-NG", { maximumFractionDigits: 2 }) : ""
+/** NGN for members whose profile country is Nigeria; USD for every other country and for signed-out visitors. */
+export const currencyFor = (country?: string | null): Currency => (isNigeria(country) ? "NGN" : "USD")
+
+const LOCALE: Record<string, string> = { NGN: "en-NG", USD: "en-US" }
+/** Formats minor units (kobo, cents) as money with Intl.NumberFormat: ₦5,000 / $5 / $12.50. */
+export function money(minor?: number | null, currency: string = "NGN"): string {
+	if (typeof minor !== "number" || !isFinite(minor)) return ""
+	const cur = String(currency || "NGN").toUpperCase()
+	const major = minor / 100
+	try {
+		return new Intl.NumberFormat(LOCALE[cur] || "en", {
+			style: "currency",
+			currency: cur,
+			currencyDisplay: "narrowSymbol",
+			minimumFractionDigits: Number.isInteger(major) ? 0 : 2,
+			maximumFractionDigits: 2,
+		}).format(major)
+	} catch {
+		return `${cur} ${major.toLocaleString("en", { maximumFractionDigits: 2 })}`
+	}
+}
+/** Old helper kept for existing callers: NGN amounts in kobo. */
+export const naira = (kobo?: number | null): string => money(kobo, "NGN")
+
+/**
+ * The price to show for a catalog item in the wanted currency. Newer API: `prices[wanted]`, else `price` + `currency`.
+ * Older API (NGN only, no `price`): priceKobo in NGN, i.e. what the page showed before.
+ */
+export function itemPrice(it: CatalogItem | undefined, wanted?: Currency): { minor: number; currency: string } | null {
+	if (!it) return null
+	if (wanted && typeof it.prices?.[wanted] === "number") return { minor: it.prices[wanted] as number, currency: wanted }
+	if (typeof it.price === "number" && it.currency) return { minor: it.price, currency: String(it.currency).toUpperCase() }
+	if (typeof it.priceKobo === "number") return { minor: it.priceKobo, currency: "NGN" }
+	return null
+}
+/** The amount a request costs, in its own currency (set by the server when the request was made). */
+export function requestPrice(r?: ServiceRequest | null): { minor: number; currency: string } | null {
+	if (!r) return null
+	const cur = String(r.currency || "NGN").toUpperCase()
+	if (typeof r.priceMinor === "number") return { minor: r.priceMinor, currency: cur }
+	if (typeof r.priceKobo === "number") return { minor: r.priceKobo, currency: cur === "NGN" ? "NGN" : cur }
+	return null
+}
+export const requestMoney = (r?: ServiceRequest | null): string => {
+	const p = requestPrice(r)
+	return p ? money(p.minor, p.currency) : ""
+}
 
 export function turnaround(hours?: number | null): string {
 	if (!hours || !isFinite(hours)) return ""
@@ -264,7 +324,11 @@ export function fmtDate(iso?: string | null, withTime = false): string {
 	if (!iso) return ""
 	const d = new Date(iso)
 	if (isNaN(d.getTime())) return ""
-	return d.toLocaleString("en-GB", withTime ? { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", year: "numeric" })
+	// No timeZone option: the viewer's own (device) time zone; times also name the zone ("14:05 GMT+1").
+	return d.toLocaleString(
+		"en-GB",
+		withTime ? { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" } : { day: "numeric", month: "short", year: "numeric" },
+	)
 }
 
 /** Checks a picked file against the contract (pdf/jpg/png/webp/docx, <= 3 MB). Returns an error or "". */
