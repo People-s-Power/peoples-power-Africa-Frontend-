@@ -2,7 +2,7 @@
  * /services/request?type=review|letter&petition=<id>
  * Step 1: the request form (review: one of MY petitions, tier, note, files; letter: optional petition, recipient,
  * demand, facts, deadline, files, tier) with the consent checkbox(es).
- * Step 2: after POST /pp-services/requests (+ file uploads), the pay screen (Paystack or wallet).
+ * Step 2: after POST /pp-services/requests (+ file uploads), the pay screen (NGN: Paystack or wallet; USD: card via Stripe).
  * Sign-in required (server-side redirect to /login?mode=login&next=...).
  */
 import { UserAtom } from "atoms/UserAtom"
@@ -27,7 +27,7 @@ import {
 	getPetitionById,
 	LETTER_AUTH_TEXT,
 	loginHref,
-	naira,
+	money,
 	PetitionLite,
 	readDataUrl,
 	ServiceRequest,
@@ -195,15 +195,16 @@ const RequestPage = (): JSX.Element => {
 			<div className="tiers" role="radiogroup" aria-label="Speed">
 				{(["standard", "urgent"] as Tier[]).map((t) => {
 					const it = type ? cat.find(type, t) : undefined
+					const p = cat.priceOf(it)
 					return (
 						<label key={t} className={`tier ${tier === t ? "on" : ""}`}>
 							<input type="radio" name="tier" checked={tier === t} onChange={() => setTier(t)} />
 							<b>{t === "urgent" ? "Urgent" : "Standard"}</b>
 							{cat.loading ? (
 								<span className="skel" style={{ display: "block", width: "60%" }} />
-							) : it ? (
+							) : it && p ? (
 								<>
-									<span className="price">{naira(it.priceKobo)}</span>
+									<span className="price">{money(p.minor, p.currency)}</span>
 									<small>{turnaround(it.turnaroundHours)}</small>
 								</>
 							) : (

@@ -6,7 +6,7 @@
 import AmbassadorStatusCard from "components/ambassador/AmbassadorStatusCard"
 import FieldAssist from "components/petition-assistant/FieldAssist"
 import { ErrorBox, Shell } from "components/services/ServicesUi"
-import { toE164 } from "components/user-profile/SmsSettings"
+import PhoneInput from "components/services/PhoneInput"
 import { UserAtom } from "atoms/UserAtom"
 import cookie from "cookie"
 import FrontLayout from "layout/FrontLayout"
@@ -29,6 +29,8 @@ import {
 	SOCIAL_FIELDS,
 } from "utils/ambassador"
 import { TOKEN_NAME } from "utils/constants"
+import { COUNTRIES, findCountry } from "utils/countries"
+import { countryOfNumber, phoneProblem, toE164 } from "utils/phone"
 import { apiError, loginHref } from "utils/ppServices"
 
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
@@ -53,6 +55,7 @@ const ApplyPage = (): JSX.Element => {
 	const user = useRecoilValue(UserAtom) as any
 	const [existing, setExisting] = useState<AmbassadorApplication | null | undefined>(undefined)
 	const [phone, setPhone] = useState("")
+	const [phoneCountry, setPhoneCountry] = useState("")
 	const [country, setCountry] = useState("")
 	const [state, setState] = useState("")
 	const [city, setCity] = useState("")
@@ -80,10 +83,18 @@ const ApplyPage = (): JSX.Element => {
 	// Prefill from the profile once it loads (only empty boxes).
 	useEffect(() => {
 		if (!user) return
-		if (hasText(user.country)) setCountry((v) => v || user.country)
+		const profileCountry = findCountry(user.country)
+		if (profileCountry) {
+			setCountry((v) => v || profileCountry.name)
+			setPhoneCountry((v) => v || profileCountry.code)
+		}
 		if (hasText(user.state)) setState((v) => v || user.state)
 		if (hasText(user.city)) setCity((v) => v || user.city)
-		if (hasText(user.phone)) setPhone((v) => v || user.phone)
+		if (hasText(user.phone)) {
+			setPhone((v) => v || user.phone)
+			const fromNumber = String(user.phone).trim().startsWith("+") ? countryOfNumber(String(user.phone).replace(/[^\d+]/g, ""))?.code : ""
+			if (!profileCountry && fromNumber) setPhoneCountry((v) => v || fromNumber)
+		}
 		if (Array.isArray(user.interests)) setCauses((v) => (v.length ? v : user.interests.filter((i: string) => CAUSES.some((c) => c.value === i)).slice(0, 5)))
 	}, [user?.id])
 
@@ -92,10 +103,11 @@ const ApplyPage = (): JSX.Element => {
 
 	const validate = () => {
 		const e: Record<string, string> = {}
-		const p = toE164(phone)
-		if (!/^\+\d{8,15}$/.test(p)) e.phone = "Enter your mobile number, e.g. 0803 123 4567."
+		const p = toE164(phone, phoneCountry)
+		const problem = phoneProblem(p, phoneCountry)
+		if (problem) e.phone = problem
 		if (!clean(country)) e.country = "Which country do you live in?"
-		if (!clean(state)) e.state = "Which state or region?"
+		if (!clean(state)) e.state = "Which state, province or region?"
 		if (!clean(city)) e.city = "Which city or town?"
 		if (!causes.length) e.causes = "Pick at least one cause."
 		if (!languages.length && !clean(otherLang)) e.languages = "Which languages do you speak?"
@@ -119,7 +131,7 @@ const ApplyPage = (): JSX.Element => {
 			SOCIAL_FIELDS.forEach((f) => clean(social[f.key] || "") && (socialLinks[f.key] = clean(social[f.key])))
 			const langs = [...languages, ...otherLang.split(",").map(clean).filter(Boolean)]
 			const app = await applyAmbassador({
-				phone: toE164(phone),
+				phone: toE164(phone, phoneCountry),
 				country: clean(country),
 				state: clean(state),
 				city: clean(city),
@@ -208,18 +220,46 @@ const ApplyPage = (): JSX.Element => {
 									<h2 className="ct">Where are you?</h2>
 									<div className="field">
 										<label htmlFor="ph">Mobile number</label>
-										<input id="ph" type="tel" inputMode="tel" autoComplete="tel" className="inp" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0803 123 4567" />
-										<p className="help">Only our team sees it. Outside Nigeria, start with + and your country code.</p>
+										<PhoneInput
+											id="ph"
+											country={phoneCountry}
+											onCountry={(c) => {
+												setPhoneCountry(c)
+												const picked = COUNTRIES.find((x) => x.code === c)
+												if (picked && !clean(country)) setCountry(picked.name)
+											}}
+											value={phone}
+											onChange={setPhone}
+										/>
+										<p className="help">Only our team sees it. Pick your country, then type your number the way you normally dial it.</p>
 										{err("phone")}
 									</div>
 									<div className="g3">
 										<div className="field">
 											<label htmlFor="co">Country</label>
-											<input id="co" className="inp" autoComplete="country-name" value={country} onChange={(e) => setCountry(e.target.value)} />
+											<select
+												id="co"
+												className="inp"
+												autoComplete="country-name"
+												value={country}
+												onChange={(e) => {
+													setCountry(e.target.value)
+													const picked = COUNTRIES.find((x) => x.name === e.target.value)
+													if (picked && !phone.trim()) setPhoneCountry(picked.code)
+												}}
+											>
+												<option value="">Choose your country</option>
+												{country && !COUNTRIES.some((x) => x.name === country) && <option value={country}>{country}</option>}
+												{COUNTRIES.map((x) => (
+													<option key={x.code} value={x.name}>
+														{x.name}
+													</option>
+												))}
+											</select>
 											{err("country")}
 										</div>
 										<div className="field">
-											<label htmlFor="stt">State</label>
+											<label htmlFor="stt">State, province or region</label>
 											<input id="stt" className="inp" value={state} onChange={(e) => setState(e.target.value)} />
 											{err("state")}
 										</div>

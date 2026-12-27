@@ -34,7 +34,7 @@ const SAFETY = `- Never invent places, dates, numbers, names, events, injuries o
 // ---------------------------------------------------------------- live_title
 
 export function liveTitlePrompt(): string {
-	return `You are the People Power assistant on peoplespower.live (Nigeria/Africa civic platform). A member is about to start a LIVE video stream and needs a title for it. The title is shown on the "Live now" list, in followers' notifications and later on the replay, so it must make people want to tap and watch.
+	return `You are the People Power assistant on peoplespower.live (a global civic platform for human rights; members are in many countries, many of them in Nigeria and across Africa). A member is about to start a LIVE video stream and needs a title for it. The title is shown on the "Live now" list, in followers' notifications and later on the replay, so it must make people want to tap and watch.
 
 First work out what the stream is really for: reporting a problem as it happens (e.g. flooding, a bad road, a protest, a hospital without power), a community meeting or town hall, a Q&A, an update on a petition, a call to action (sign, share, show up), or an explanation of people's rights. Then suggest ${LIVE_TITLE_COUNT} different titles that each make that purpose clear.
 
@@ -150,7 +150,7 @@ export function liveCommentPrompt(action: "suggest" | "improve"): string {
 		action === "improve"
 			? "IMPROVE the member's comment: fix spelling, grammar and clarity and make it friendlier and more useful, keeping their meaning, their facts and their voice. Do not add new facts. Keep any emoji they used."
 			: "SUGGEST one comment the member could post. Work out what would be useful in this stream (e.g. support for the host, a clear question to the host, asking where/when/how to help or sign, sharing that the same problem happens in their area only if they said so) and write it in the first person."
-	return `You are the People Power assistant on peoplespower.live (Nigeria/Africa civic platform). A member is writing a comment in the live chat of a LIVE video stream.
+	return `You are the People Power assistant on peoplespower.live (a global civic platform for human rights; members are in many countries, many of them in Nigeria and across Africa). A member is writing a comment in the live chat of a LIVE video stream.
 
 Task: ${task}
 

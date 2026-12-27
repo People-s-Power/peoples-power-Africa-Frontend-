@@ -18,9 +18,9 @@ import update from "pages/org/update";
  * Top bar (owner's layout).
  * PHONES ONLY (below Bootstrap md, < 768px): logo · Home · Messages · Notifications · Apps (3x3 grid, opens the
  *   app launcher) · profile picture (UserMenu). Desktop (>= 768px) keeps the original header: Home / My Profile /
- *   My Network links, Explore, Get help (Nigeria, /services), Messages, bell and the profile picture.
- * The app launcher holds My Network, Dashboard (/mycamp), Petitions, Events and, for members in Nigeria,
- * Get help (/services: petition review, letters, SMS updates). Home lives in the bar and Profile in the picture
+ *   My Network links, Explore, Get help (/services, every country), Messages, bell and the profile picture.
+ * The app launcher holds My Network, Dashboard (/mycamp), Petitions, Events and Get help (/services: petition
+ * review, letters, SMS updates; shown to members in every country). Home lives in the bar and Profile in the picture
  * menu, so neither is in the launcher. (Get help replaced the old Human Rights Action link, a dead third-party
  * host that was sent the sign-in cookie.)
  * Signed-out visitors: Explore + Join on desktop (original), the ☰ menu (Explore + Join) on phones.
@@ -236,7 +236,7 @@ const Header = (): JSX.Element => {
 		{ title: "Dashboard", link: "/mycamp", icon: <DashboardIcon /> },
 		{ title: "Petitions", link: "/campaigns", icon: <PetitionIcon /> },
 		{ title: "Events", link: "/events", icon: <EventIcon /> },
-		...(user?.country === "Nigeria" ? [{ title: "Get help", link: "/services", icon: <RightsIcon /> }] : []),
+		{ title: "Get help", link: "/services", icon: <RightsIcon /> },
 	]
 	const appsActive = appItems.some((a) => pathname === a.link)
 
@@ -390,7 +390,7 @@ const Header = (): JSX.Element => {
 								</Dropdown.Item>
 							</Dropdown>
 						</li>
-						{user?.country === "Nigeria" && <li className="nav-item cursor-pointer pt-2">
+						{user && <li className="nav-item cursor-pointer pt-2">
 							<Link href="/services">
 								<a className="nav-link">Get help</a>
 							</Link>

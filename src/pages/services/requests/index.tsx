@@ -8,7 +8,7 @@ import Head from "next/head"
 import Link from "next/link"
 import { useRouter } from "next/router"
 import React, { useEffect, useState } from "react"
-import { apiError, fmtDate, listRequests, loginHref, naira, ServiceRequest, TYPE_SHORT } from "utils/ppServices"
+import { apiError, fmtDate, listRequests, loginHref, requestMoney, ServiceRequest, TYPE_SHORT } from "utils/ppServices"
 import { requireSignIn } from "utils/ppServicesSsr"
 
 export const getServerSideProps = requireSignIn
@@ -99,7 +99,7 @@ const MyRequests = (): JSX.Element => {
 														{r.type === "letter" && r.intake?.recipientName ? `${r.ref} · ` : ""}
 														{fmtDate(r.createdAt)}
 														{r.dueAt && !["sent", "delivered", "closed", "refunded", "cancelled"].includes(r.status) ? ` · Due ${fmtDate(r.dueAt)}` : ""}
-														{r.status === "awaiting_payment" && typeof r.priceKobo === "number" ? ` · ${naira(r.priceKobo)} to pay` : ""}
+														{r.status === "awaiting_payment" && requestMoney(r) ? ` · ${requestMoney(r)} to pay` : ""}
 													</span>
 												</span>
 												<ChevronRight size={18} aria-hidden="true" style={{ color: "#9CA3AF", flex: "none" }} />

@@ -1,10 +1,16 @@
 /**
- * Settings > SMS updates (/mycamp/profile?tab=sms). Phone number (Nigeria default +234) -> Send code -> Verify,
+ * Settings > SMS updates (/mycamp/profile?tab=sms). Phone number with a country picker (every country; default =
+ * the member's profile country, else the country of the saved number, else none) -> Send code -> Verify,
  * then the opt-in switch and which events to text about. Routes: /pp-services/sms/phone/start|verify and
  * GET/PUT /pp-services/sms/prefs (contract). Every switch saves straight away and rolls back if the save fails.
  */
+import { UserAtom } from "atoms/UserAtom"
+import PhoneInput from "components/services/PhoneInput"
 import React, { useEffect, useRef, useState } from "react"
+import { useRecoilValue } from "recoil"
 import styled from "styled-components"
+import { findCountry } from "utils/countries"
+import { countryOfNumber, phoneProblem, toE164 } from "utils/phone"
 import { apiError, smsGetPrefs, smsSavePrefs, SmsPrefs, smsStart, smsVerify } from "utils/ppServices"
 
 const EVENTS: { k: keyof SmsPrefs["prefs"]; label: string; hint: string }[] = [
@@ -15,17 +21,6 @@ const EVENTS: { k: keyof SmsPrefs["prefs"]; label: string; hint: string }[] = [
 ]
 const DEFAULT_PREFS: SmsPrefs["prefs"] = { requests: true, letters: true, petitionUpdates: false, victories: false }
 
-/** Nigerian numbers may be typed as 0803..., 803..., 234803... ; anything starting with + is left as typed. */
-export function toE164(raw: string): string {
-	const s = raw.replace(/[\s()-]/g, "")
-	if (!s) return ""
-	if (s.startsWith("+")) return "+" + s.slice(1).replace(/\D/g, "")
-	const d = s.replace(/\D/g, "")
-	if (d.startsWith("234")) return "+" + d
-	if (d.startsWith("0")) return "+234" + d.slice(1)
-	return "+234" + d
-}
-const looksValid = (e164: string) => /^\+\d{8,15}$/.test(e164) && (!e164.startsWith("+234") || /^\+234[789]\d{9}$/.test(e164))
 const masked = (p?: string) => (p && p.length > 6 ? p.slice(0, 4) + " " + p.slice(4, 7) + " *** " + p.slice(-4) : p || "")
 
 const Switch = ({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) => (
@@ -35,9 +30,12 @@ const Switch = ({ on, onChange, disabled, label }: { on: boolean; onChange: (v: 
 )
 
 const SmsSettings = (): JSX.Element => {
+	const user = useRecoilValue(UserAtom) as any
 	const [data, setData] = useState<SmsPrefs | null>(null)
 	const [loadErr, setLoadErr] = useState("")
 	const [phone, setPhone] = useState("")
+	const [country, setCountry] = useState("")
+	const countryTouched = useRef(false)
 	const [editing, setEditing] = useState(false)
 	const [codeSentTo, setCodeSentTo] = useState("")
 	const [code, setCode] = useState("")
@@ -57,6 +55,14 @@ const SmsSettings = (): JSX.Element => {
 		load()
 		return () => clearInterval(timer.current)
 	}, [])
+	// Default country: the member's profile country, else the country of the number already saved.
+	useEffect(() => {
+		if (countryTouched.current) return
+		const fromProfile = findCountry(user?.country)?.code
+		const fromSaved = data?.phone ? countryOfNumber(data.phone)?.code : ""
+		const pick = fromProfile || fromSaved || ""
+		if (pick) setCountry(pick)
+	}, [user?.country, data?.phone])
 	const startCountdown = () => {
 		setWait(60)
 		clearInterval(timer.current)
@@ -64,11 +70,12 @@ const SmsSettings = (): JSX.Element => {
 	}
 
 	const sendCode = async () => {
-		const e164 = toE164(phone)
+		const e164 = toE164(phone, country)
 		setErr("")
 		setOk("")
-		if (!looksValid(e164)) {
-			setErr("Enter a valid mobile number, e.g. 0803 123 4567.")
+		const problem = phoneProblem(e164, country)
+		if (problem) {
+			setErr(problem)
 			return
 		}
 		setBusy("send")
@@ -161,16 +168,16 @@ const SmsSettings = (): JSX.Element => {
 						Mobile number
 					</label>
 					<div className="phone">
-						<span className="cc">+234</span>
-						<input
+						<PhoneInput
 							id="sms-phone"
-							type="tel"
-							inputMode="tel"
-							autoComplete="tel"
-							placeholder="0803 123 4567"
+							country={country}
+							onCountry={(c) => {
+								countryTouched.current = true
+								setCountry(c)
+							}}
 							value={phone}
-							onChange={(e) => setPhone(e.target.value)}
-							onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), sendCode())}
+							onChange={setPhone}
+							onEnter={sendCode}
 						/>
 					</div>
 					<button type="button" className="btn-pp" disabled={!!busy || !phone.trim()} onClick={sendCode}>
@@ -181,7 +188,7 @@ const SmsSettings = (): JSX.Element => {
 							Cancel
 						</button>
 					)}
-					<p className="hint">Outside Nigeria? Start with + and your country code.</p>
+					<p className="hint">Pick your country, then type your number the way you normally dial it.</p>
 				</div>
 			) : (
 				<div className="row">
@@ -267,37 +274,10 @@ const Box = styled.div`
 	}
 	.phone {
 		display: flex;
-		align-items: stretch;
-		flex: 1 1 220px;
+		flex: 1 1 240px;
 		min-width: 0;
-		max-width: 320px;
-		border: 1px solid #d1d5db;
-		border-radius: 10px;
-		overflow: hidden;
-		background: #fff;
-		&:focus-within {
-			border-color: #18c73e;
-			box-shadow: 0 0 0 3px rgba(24, 199, 62, 0.18);
-		}
-		.cc {
-			display: flex;
-			align-items: center;
-			padding: 0 10px;
-			background: #f3f4f6;
-			color: #374151;
-			font-size: 14px;
-			font-weight: 600;
-			border-right: 1px solid #e5e7eb;
-		}
-		input {
-			flex: 1;
-			min-width: 0;
-			border: 0;
-			outline: none;
-			padding: 9px 10px;
-			font-size: 15px;
-			color: #111827;
-		}
+		max-width: 360px;
+		padding: 0; /* a global .phone rule adds side padding */
 	}
 	.code {
 		width: 120px;
