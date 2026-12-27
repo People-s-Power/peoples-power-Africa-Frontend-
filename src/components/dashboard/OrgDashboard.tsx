@@ -30,7 +30,16 @@ import { followersOf, newestFirst, totalSignatures } from "./dashboardUtils"
  * plus the organisation tools (team / admins, tasks, activity log, social connect).
  * `fallback` is the active-account record shown until the organisation has loaded.
  */
-const OrgDashboard = ({ orgId, fallback }: { orgId: string; fallback?: any }): JSX.Element => {
+const OrgDashboard = ({
+	orgId,
+	fallback,
+	embedded,
+}: {
+	orgId: string
+	fallback?: any
+	/** Shown as the Summary item of the organisation workspace menu: no tabs (the menu has them). */
+	embedded?: boolean
+}): JSX.Element => {
 	const [active, setActive] = useState("summary")
 	const [openTask, setOpenTask] = useState(false)
 	const [openPost, setOpenPost] = useState(false)
@@ -99,6 +108,8 @@ const OrgDashboard = ({ orgId, fallback }: { orgId: string; fallback?: any }): J
 		{ label: "Admins", value: roles.length || null, icon: "fas fa-user-shield" },
 	]
 
+	const goToWorkspaceTab = (tab: string) => router.push(`/mycamp?page=${orgId}&tab=${tab}`, undefined, { shallow: true })
+
 	const onTab = (key: string) => {
 		if (key === "user") router.push(`/addadmin?page=${orgId}`)
 		else setActive(key)
@@ -113,6 +124,7 @@ const OrgDashboard = ({ orgId, fallback }: { orgId: string; fallback?: any }): J
 				onEvent={() => setOpenEvent(true)}
 				extra={[["Organisation page", `/org?page=${orgId}`, "fas fa-building"]]}
 			/>
+			{embedded ? null : (
 			<DashboardTabs
 				tabs={[
 					{ key: "summary", label: "Summary" },
@@ -124,6 +136,7 @@ const OrgDashboard = ({ orgId, fallback }: { orgId: string; fallback?: any }): J
 				active={active}
 				onChange={onTab}
 			/>
+			)}
 			<div className="mt-4 md:mt-5">
 				{active === "summary" ? (
 					<div className="space-y-4 md:space-y-5">
@@ -134,9 +147,9 @@ const OrgDashboard = ({ orgId, fallback }: { orgId: string; fallback?: any }): J
 								<ActivityLog activities={activities} />
 							</div>
 							<div className="space-y-4 md:space-y-5">
-								<TasksPanel tasks={tasks} operators={operators} compact onSeeAll={() => setActive("tasks")} />
+								<TasksPanel tasks={tasks} operators={operators} compact onSeeAll={() => (embedded ? goToWorkspaceTab("tasks") : setActive("tasks"))} />
 								<TeamPanel operators={operators} roles={roles} orgId={orgId} />
-								<AdvertsPanel adverts={newestFirst(adverts)} onSeeAll={() => setActive("content")} />
+								<AdvertsPanel adverts={newestFirst(adverts)} onSeeAll={() => (embedded ? goToWorkspaceTab("calendar") : setActive("content"))} />
 							</div>
 						</div>
 					</div>

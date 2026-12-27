@@ -1,0 +1,245 @@
+/*
+ * Organisation workspace (left menu, CRM and organisation settings ported from experthubllc.com).
+ * Colour tokens for src/components/ui, set to People Power colours:
+ * dark green #0B6E4F / #095a41, bright green #18C73E, text #00401C.
+ * Only CSS variables and workspace-specific classes live here, so the rest of the site is unchanged.
+ */
+:root {
+  --background: 0 0% 100%;
+  --foreground: 146.2 100% 12.5%;
+  --card: 0 0% 100%;
+  --card-foreground: 146.2 100% 12.5%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 146.2 100% 12.5%;
+  --primary: 161.2 81.8% 23.7%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 150 33.3% 95%;
+  --secondary-foreground: 146.2 100% 12.5%;
+  --muted: 150 20% 96%;
+  --muted-foreground: 150 8% 40%;
+  --accent: 150 33.3% 92.9%;
+  --accent-foreground: 146.2 100% 12.5%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 150 16% 87%;
+  --input: 150 16% 87%;
+  --ring: 161.2 81.8% 23.7%;
+  --chart-1: 161.2 81.8% 23.7%;
+  --chart-2: 133 78.5% 43.7%;
+  --chart-3: 146.2 100% 12.5%;
+  --chart-4: 43 74% 66%;
+  --chart-5: 197 37% 24%;
+  --radius: 0.5rem;
+}
+
+.pp-workspace *,
+.pp-workspace *::before,
+.pp-workspace *::after {
+  border-color: hsl(var(--border));
+}
+
+.appointment-calendar .calendar-day-unavailable {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.appointment-calendar .calendar-day-unavailable:hover {
+  background: transparent;
+}
+
+.react-date-picker {
+  width: 100%;
+}
+
+.react-date-picker__wrapper {
+  border: 1px solid #d8e3db;
+  border-radius: 12px;
+  padding: 6px 10px;
+  background: #ffffff;
+}
+
+.appointment-calendar {
+  border: 1px solid #e3ece6;
+  border-radius: 14px;
+  padding: 8px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 64, 28, 0.06);
+}
+
+.appointment-calendar--borderless,
+.appointment-calendar--borderless.react-calendar {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.appointment-calendar--compact {
+  width: 100%;
+  max-width: 420px;
+}
+
+.appointment-calendar--compact .react-calendar__navigation button {
+  font-size: 0.9rem;
+  padding: 6px 8px;
+}
+
+.appointment-calendar--compact .react-calendar__month-view__weekdays {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.appointment-calendar--compact .react-calendar__tile {
+  padding: 10px 6px;
+  font-size: 0.85rem;
+}
+
+.appointment-calendar .react-calendar__navigation button {
+  border-radius: 10px;
+  color: #00401c;
+}
+
+.appointment-calendar .react-calendar__tile {
+  border-radius: 10px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.appointment-calendar .react-calendar__tile:enabled:hover,
+.appointment-calendar .react-calendar__tile:enabled:focus {
+  background: #e7f3ed;
+}
+
+.appointment-calendar .react-calendar__tile--active {
+  background: #0b6e4f;
+  color: #ffffff;
+}
+
+.appointment-calendar .react-calendar__tile--now {
+  background: #f0f8f3;
+  color: #00401c;
+}
+
+@keyframes halo-pulse {
+  0% {
+    box-shadow: 0 0 0 0px rgba(24, 199, 62, 0.4);
+    border-color: rgba(24, 199, 62, 0.8);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(24, 199, 62, 0);
+    border-color: rgba(24, 199, 62, 0.5);
+  }
+  100% {
+    box-shadow: 0 0 0 0px rgba(24, 199, 62, 0);
+    border-color: inherit;
+  }
+}
+
+.animate-halo {
+  animation: halo-pulse 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-halo-once {
+  animation: halo-pulse 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.picker-dialog-bg {
+  z-index: 1000000 !important;
+}
+.picker-dialog {
+  z-index: 1000001 !important;
+}
+.picker-dialog,
+.picker-dialog-bg,
+.picker-dialog-content,
+.picker-dialog iframe,
+iframe[src*="docs.google.com/picker"] {
+  pointer-events: auto !important;
+}
+
+/* Messaging (from experthubllc.com styles/messaging.css) */
+/* Glassmorphism & Core Messaging Styles */
+.glass-panel {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+}
+
+.messaging-float-trigger {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: float 3.5s ease-in-out infinite;
+}
+
+.messaging-float-trigger:hover {
+    transform: scale(1.06) translateY(-3px);
+    box-shadow: 0 10px 25px rgba(24, 199, 62, 0.4);
+}
+
+.messaging-float-trigger:focus-visible {
+    outline: 2px solid #0f5132;
+    outline-offset: 2px;
+}
+
+@keyframes float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+    100% { transform: translateY(0px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .messaging-float-trigger {
+        animation: none;
+    }
+}
+
+/* Chat Bubbles */
+.chat-bubble-sent {
+    background: #18C73E; /* Amber $primary */
+    color: #000;
+    border-radius: 18px 18px 4px 18px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+
+.chat-bubble-received {
+    background: #f1f5f9;
+    color: #1a1a1a;
+    border-radius: 18px 18px 18px 4px;
+    border: 1px solid #e2e8f0;
+}
+
+/* Transitions */
+.panel-enter {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+}
+.panel-enter-active {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transition: opacity 300ms, transform 300ms;
+}
+.panel-exit {
+    opacity: 1;
+}
+.panel-exit-active {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+    transition: opacity 200ms, transform 200ms;
+}
+
+/* Custom Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}

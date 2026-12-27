@@ -20,6 +20,15 @@ export enum CampaignMessage {
 
 export const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || ""
 
+// Organisation workspace (CRM, messaging, email) - same services as experthubllc.com.
+// NYLAS_API_KEY is a server-side secret (used only by /api/email/* routes); set it in Vercel.
+export const NYLAS_API_KEY = process.env.NYLAS_API_KEY || ""
+export const NYLAS_API_URI = process.env.NYLAS_API_URI || "https://api.us.nylas.com"
+// Public Meta / Twilio ids for WhatsApp embedded sign-up (not secrets).
+export const FACEBOOK_APP_ID = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || "858683683564635"
+export const FACEBOOK_CONFIGURATION_ID = process.env.NEXT_PUBLIC_FACEBOOK_CONFIGURATION_ID || "2109082879907304"
+export const TWILIO_SOLUTION_ID = process.env.NEXT_PUBLIC_TWILIO_SOLUTION_ID || "1823128271700911"
+
 export enum IEnvironments {
 	GOOGLE_CLIENT_ID = "GOOGLE_CLIENT_ID",
 	FX_ACCESS_KEY = "FX_ACCESS_KEY",
