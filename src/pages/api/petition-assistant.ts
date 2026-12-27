@@ -21,6 +21,10 @@
  *
  *   POST /api/petition-assistant  (Go Live modes: mode 'live_title' | 'live_comment', see utils/liveAssist.ts)
  *
+ *   POST /api/petition-assistant  (inbox suggested-reply chips: mode 'inbox-suggest', see utils/inboxSuggest.ts)
+ *        { messages: [{ role: 'mine'|'theirs', text }], account?: { type, name?, category? }, profile?, lang? }
+ *        -> { suggestions: string[] }  (up to 3, each <= 220 chars)
+ *
  *   POST /api/petition-assistant  (expert mode, used by "Find Expert" on a feed post)
  *        { mode: 'expert_from_post', text: string, media?, profile?: { country?, city? } }
  *        -> { message, category: 'law'|'NGO', subCategory, kind, why, location: { country, city } }
@@ -53,6 +57,7 @@ import {
 } from "utils/petitionAssistantPrompt"
 import { handlePostEventAssist, isPostEventMode } from "utils/postEventAssist"
 import { handleReplyAssist, isReplyMode } from "utils/replyAssist"
+import { handleInboxSuggest, isInboxSuggestMode } from "utils/inboxSuggest"
 
 const MAX_MESSAGES = 20
 const MAX_MESSAGE_CHARS = 4000
@@ -323,6 +328,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	if (isPostEventMode(req.body)) return handlePostEventAssist(req, res, key)
 	// Feed comments/replies and inbox messages (modes "comment" and "message"): utils/replyAssist.ts
 	if (isReplyMode(req.body)) return handleReplyAssist(req, res, key)
+	// Inbox suggested-reply chips (mode "inbox-suggest"): utils/inboxSuggest.ts
+	if (isInboxSuggestMode(req.body)) return handleInboxSuggest(req, res, key)
 
 	// ---- Go Live modes (live_title, live_comment): own module utils/liveAssist.ts; same key check, rate limit and cap.
 	if (isLiveMode(req.body)) return handleLiveAssist(req, res, key, upstreamFailure)
