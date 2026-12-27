@@ -2,6 +2,7 @@ import React, { CSSProperties, createRef, useEffect, useState } from "react";
 import { meetings_interface } from "./theme/types/types";
 import { DropdownTheme } from "./theme/dropdown";
 import { ModalTheme } from "./theme/modal";
+import MsalProvider from "./theme/modules/MsalProvider";
 export { _ext as _ext } from "./theme/modules/includes";
 
 
@@ -12,11 +13,14 @@ export { _ext as _ext } from "./theme/modules/includes";
 
 export function ViewBox(params: meetings_interface) {
   const { theme, setShowModal } = params;
+  // The Teams option uses useMsal(), which needs an MsalProvider (ExpertHub has one in _app).
   return (
-    theme === "dropdowm" ?
-      <DropdownTheme {...params} setShowModal={true} />
-      :
-      <ModalTheme {...params} setShowModal={setShowModal} />
+    <MsalProvider>
+      {theme === "dropdowm" ?
+        <DropdownTheme {...params} setShowModal={true} />
+        :
+        <ModalTheme {...params} setShowModal={setShowModal} />}
+    </MsalProvider>
   )
 }
 

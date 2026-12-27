@@ -147,7 +147,7 @@ const AppointmentModal = ({
 
     const paystackConfig = useMemo(() => ({
         reference: pendingPayment?.reference || new Date().getTime().toString(),
-        email: pendingPayment?.email || user?.email || "customer@experthub.com",
+        email: pendingPayment?.email || user?.email || "customer@peoplespower.live",
         amount: Math.round(Number(pendingPayment?.paymentAmount || 0) * 100),
         publicKey: PAYSTACK_PUBLIC_KEY,
         metadata: {
@@ -552,7 +552,7 @@ const AppointmentModal = ({
                 setPendingPayment({
                     appointmentId: payment.appointmentId || appointment?._id || appointment?.id,
                     orgId: payload.to,
-                    email: user?.email || "customer@experthub.com",
+                    email: user?.email || "customer@peoplespower.live",
                     paymentAmount: Number(payment.paymentAmount || 0),
                     paymentCurrency: payment.paymentCurrency || "NGN",
                     paymentDescription: payment.paymentDescription || "Appointment booking fee",

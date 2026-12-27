@@ -414,7 +414,7 @@ const ExternalBookingPage = () => {
 
     const paystackConfig = useMemo(() => ({
         reference: pendingPayment?.reference || new Date().getTime().toString(),
-        email: pendingPayment?.email || guestEmail || "customer@experthub.com",
+        email: pendingPayment?.email || guestEmail || "customer@peoplespower.live",
         amount: Math.round(Number(pendingPayment?.paymentAmount || 0) * 100),
         publicKey: PAYSTACK_PUBLIC_KEY,
         metadata: {
@@ -565,7 +565,7 @@ const ExternalBookingPage = () => {
                 setPendingPayment({
                     appointmentId: payment.appointmentId || appointment?._id || appointment?.id,
                     orgId,
-                    email: guestEmail.trim() || "customer@experthub.com",
+                    email: guestEmail.trim() || "customer@peoplespower.live",
                     paymentAmount: Number(payment.paymentAmount || 0),
                     paymentCurrency: payment.paymentCurrency,
                     paymentDescription: payment.paymentDescription || "Appointment booking fee",

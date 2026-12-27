@@ -6,6 +6,7 @@ import dayjs from "dayjs"
 
 import { SERVER_URL } from "utils/constants"
 import { useRouter } from "next/router"
+import { widgetColorOrDefault } from "@/lib/widget-color"
 
 interface WidgetConfig {
   orgId: string
@@ -46,7 +47,7 @@ export default function EmbedWidget({ config, orgSlug }: { config: WidgetConfig;
   const bottomRef = useRef<HTMLDivElement | null>(null)
   const typingTimer = useRef<any>(null)
 
-  const color = config?.primaryColor || "#18C73E"
+  const color = widgetColorOrDefault(config?.primaryColor)
   const isLight = isLightColor(color)
   const textOnColor = isLight ? "#000000" : "#ffffff"
 

@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next"
 import nylas from "@/lib/nylas"
+import { authorizeEmailGrant } from "@/lib/email-grant-auth"
 
 export const config = {
   api: {
@@ -14,14 +15,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(405).json({ error: "Method not allowed" })
   }
 
-  const grantId = (req.headers["x-grant-id"] as string) || (req.query.grantId as string)
+  const grantId = String(
+    (req.headers["x-grant-id"] as string) ||
+      (Array.isArray(req.query.grantId) ? req.query.grantId[0] : req.query.grantId) ||
+      "",
+  ).trim()
 
   if (!grantId) {
     return res.status(400).json({ error: "Grant ID required" })
   }
 
+  if (!(await authorizeEmailGrant(req, res, grantId))) return
+
   try {
-    const { to, cc, bcc, subject, body, replyToMessageId, attachments } = req.body
+    const { to, cc, bcc, subject, body, replyToMessageId, attachments } = req.body ?? {}
+    if (!Array.isArray(to) || to.length === 0) {
+      return res.status(400).json({ error: "At least one recipient is required" })
+    }
 
     const normalizedAttachments = Array.isArray(attachments)
       ? attachments

@@ -36,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     })
 
     // 4. Fetch Email Accounts
-    const emailAccReq = fetch(`${SERVER_URL}/organization/details/with-credentials?orgId=${orgId}`, {
+    const emailAccReq = fetch(`${BASE}/organization/details/with-credentials?orgId=${encodeURIComponent(orgId)}`, {
       headers: { Authorization: authHeader }
     })
 

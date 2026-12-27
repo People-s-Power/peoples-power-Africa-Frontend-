@@ -287,7 +287,7 @@ export const billingErrorMessage = (error: any, fallback = "Something went wrong
 	const message = Array.isArray(raw) ? raw.join(" ") : typeof raw === "string" ? raw : ""
 	if (status === 401) return "Your session has ended. Please log in again."
 	if (message) return message
-	if (!error?.response) return "We couldn't reach ExpertHub. Check your connection and try again."
+	if (!error?.response) return "We couldn't reach People Power. Check your connection and try again."
 	return fallback
 }
 

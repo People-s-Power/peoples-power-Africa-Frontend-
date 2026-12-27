@@ -2158,7 +2158,7 @@ const LeadDetailPage = (): JSX.Element => {
 							</div>
 						</div>
 
-						<div className="flex items-center gap-3">
+						<div className="flex flex-wrap items-center gap-3">
 							<div className="flex items-center gap-1.5 px-1.5 py-1 bg-slate-50 rounded-2xl border border-slate-200">
 								<Button
 									variant="ghost"
@@ -4161,4 +4161,4 @@ function LeadCalendarModal({
 	)
 }
 
-export default withWorkspaceProviders(authGuard(LeadDetailPage))
+export default withWorkspaceProviders(authGuard(LeadDetailPage), { realtime: true })

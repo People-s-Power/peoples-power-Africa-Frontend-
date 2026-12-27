@@ -610,13 +610,10 @@ export async function crmUpdatePipeline(
     return updated
   }
 
+  // Backend: PATCH /api/v5/crm/pipelines/:pipelineId (name, order).
   const updatedRaw = await tryProxyRequest<any>([
     {
       url: `/crm/pipelines/${encodeURIComponent(pipelineId)}`,
-      options: { method: "PATCH", body: JSON.stringify(patch), headers: { "Content-Type": "application/json", ...actingAs(orgId) } },
-    },
-    {
-      url: `/crm/pipelines/${encodeURIComponent(pipelineId)}/update`,
       options: { method: "PATCH", body: JSON.stringify(patch), headers: { "Content-Type": "application/json", ...actingAs(orgId) } },
     },
   ])

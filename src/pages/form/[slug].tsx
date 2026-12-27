@@ -78,7 +78,7 @@ function PublicContactForm(): JSX.Element {
 
   const paystackConfig: any = {
     reference: new Date().getTime().toString(),
-    email: formData.email || "customer@experthub.com",
+    email: formData.email || "customer@peoplespower.live",
     amount: Math.round(Number(selectedPaymentOption?.amount || 0) * 100),
     publicKey: PAYSTACK_PUBLIC_KEY,
     metadata: {
@@ -104,7 +104,7 @@ function PublicContactForm(): JSX.Element {
     setShowPayment(false)
     setSubmitted(true)
     /*
-          `âœ… Payment of ${params.amount} ${params.currency || 'NGN'} received via ${params.gateway === "stripe" ? "Stripe" : "Paystack"}. Ref: ${params.reference}`
+          `✅ Payment of ${params.amount} ${params.currency || 'NGN'} received via ${params.gateway === "stripe" ? "Stripe" : "Paystack"}. Ref: ${params.reference}`
     */
   }
 
@@ -119,7 +119,7 @@ function PublicContactForm(): JSX.Element {
         paymentOptionId: String(selectedPaymentOption?.id || ""),
         opportunityId: submissionResult.opportunityId ? String(submissionResult.opportunityId) : undefined,
         payerName: String(formData.name || "Form Respondent"),
-        payerEmail: String(formData.email || "customer@experthub.com"),
+        payerEmail: String(formData.email || "customer@peoplespower.live"),
       })
       const payload = verifyRes.data || {}
       await completePostPayment({
@@ -171,7 +171,7 @@ function PublicContactForm(): JSX.Element {
     try {
       const init = await axios.post(`${SERVER_URL}/api/v5/crm-forms/initiate-payment`, {
         slug: String(slug),
-        email: String(formData.email || "customer@experthub.com"),
+        email: String(formData.email || "customer@peoplespower.live"),
         name: String(formData.name || "Form Respondent"),
         country: browserCountry,
         orgId: submissionResult.orgId,

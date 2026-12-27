@@ -1,5 +1,6 @@
 "use client"
 import React, { useState, useEffect } from "react"
+import { createPortal } from "react-dom"
 import {
   Phone, PhoneOff, PhoneIncoming, PhoneCall,
   Mic, MicOff, Hash, X, Minus,
@@ -93,7 +94,7 @@ export function GlobalFloatingPhone(): JSX.Element | null {
 
   if (!isVisible && !activeCall && !incomingCall) return null
 
-  return (
+  const floating = (
     <div className="fixed bottom-6 right-6 z-[9999] flex flex-col items-end gap-3">
       <AnimatePresence>
         {isDialerOpen && (
@@ -417,4 +418,10 @@ export function GlobalFloatingPhone(): JSX.Element | null {
       </motion.div>
     </div>
   )
+
+  // Render on <body> so the fixed button is always placed against the viewport and can
+  // never widen the page, even when a workspace ancestor is transformed or overflows
+  // (the Team page measured 557px wide on a 390px phone).
+  if (typeof document === "undefined") return floating
+  return createPortal(<div className="pp-workspace">{floating}</div>, document.body)
 }
