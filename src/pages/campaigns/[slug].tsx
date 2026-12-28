@@ -4,7 +4,7 @@ import { apollo } from "apollo"
 import axios from "axios"
 import { UserAtom } from "atoms/UserAtom"
 import LoginModal from "components/auth/login/modal/LoginModal"
-import EndorseCampaignComp from "components/campaign-comp/EndorseCampaignComp"
+import SignPetitionBox from "components/campaign-comp/SignPetitionBox"
 import Endorsements from "components/campaign-comp/Endorsements"
 import FrontLayout from "layout/FrontLayout"
 import Head from "next/head"
@@ -16,14 +16,14 @@ import styled from "styled-components"
 import { ICampaign, IEndorsement } from "types/Applicant.types"
 import Link from "next/link"
 import router, { useRouter } from "next/router"
-import { SINGLE_PETITION } from "apollo/queries/petitionQuery"
+import { PETITION_SIGNATURES, SINGLE_PETITION } from "apollo/queries/petitionQuery"
 import AddUpdates from "components/modals/AddUpdates"
 import type { InferGetServerSidePropsType, GetServerSideProps } from 'next'
 import { SERVER_URL } from "utils/constants"
 import { GoLiveButton } from "components/live/GoLive"
 import { print } from "graphql"
-import { SignupCom } from "components/auth/signup/Signup"
-import { LIKE } from "apollo/queries/generalQuery"
+import useActiveAccount from "hooks/useActiveAccount"
+import { fetchSignatures, Signature } from "utils/petitionSigning"
 import PetitionServicesBox from "components/services/PetitionServicesBox"
 
 // const io = socket(SERVER_URL, {
@@ -49,29 +49,46 @@ export enum AssetEnum {
 }
 
 
-export const getServerSideProps: GetServerSideProps<{ repo: ICampaign }> = async (ctx) => {
+type SignatureData = { count: number; signatures: Signature[] } | null
+
+export const getServerSideProps: GetServerSideProps<{ repo: ICampaign; signatureData: SignatureData }> = async (ctx) => {
 	const slug = ctx?.query?.slug
-	const { data } = await axios.post(SERVER_URL + "/graphql", {
-		query: print(SINGLE_PETITION),
-		variables: {
-			slug
-		},
-	})
+	const [main, sigs] = await Promise.all([
+		axios.post(SERVER_URL + "/graphql", { query: print(SINGLE_PETITION), variables: { slug } }).catch(() => null),
+		// Separate request so the page still renders if the signature fields are unavailable.
+		axios.post(SERVER_URL + "/graphql", { query: print(PETITION_SIGNATURES), variables: { slug } }).catch(() => null),
+	])
+	const repo = main?.data?.data?.getPetition
+	if (!repo) return { notFound: true }
+	const p = sigs?.data?.data?.getPetition
+	const signatureData: SignatureData = p
+		? {
+				count: typeof p.endorsementCount === "number" ? p.endorsementCount : (p.endorsements || []).length,
+				signatures: p.endorsements || [],
+		  }
+		: null
 	return {
 		props: {
-			repo: data.data.getPetition
+			repo,
+			signatureData,
 		},
 	};
 }
 
-const SingleCampaignPage = ({ repo, }: InferGetServerSidePropsType<typeof getServerSideProps>): JSX.Element => {
+const SingleCampaignPage = ({ repo, signatureData }: InferGetServerSidePropsType<typeof getServerSideProps>): JSX.Element => {
 	// console.log(repo)
 	const [endorsements, setEndorsements] = useState<IEndorsement[]>([])
 	const [isLiked, setIsLiked] = useState(false)
 	const [showEndorsement, setShowEndorsement] = useState(false)
 	const [showLogin, setShowLogin] = useState(false)
-	const { query } = useRouter()
+	const { query, replace, asPath } = useRouter()
 	const user = useRecoilValue(UserAtom)
+	const { account, isOrg, orgId } = useActiveAccount()
+	// Signatures (= endorsements). Count and list update as soon as someone signs.
+	const [signatureCount, setSignatureCount] = useState<number>(signatureData?.count ?? 0)
+	const [signatures, setSignatures] = useState<Signature[]>(signatureData?.signatures || [])
+	const [countUnknown, setCountUnknown] = useState(!signatureData)
+	const [resume, setResume] = useState(false)
 	const [update, setUpdate] = useState<Update[]>([])
 	const [open, setOpen] = useState(false)
 	const [camp, setCamp] = useState<any>(null)
@@ -93,28 +110,40 @@ const SingleCampaignPage = ({ repo, }: InferGetServerSidePropsType<typeof getSer
 	useEffect(() => {
 		// console.log(repo)
 		setCamp(repo)
-		setEndorsements(repo.comments)
-		setUpdate(repo.updates)
-		setLikes(repo.likes)
+		setEndorsements(repo.comments || [])
+		setUpdate(repo.updates || [])
+		setLikes(repo.likes || [])
 	}, [])
 
-	const endorse = async ({ user }) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(LIKE),
-				variables: {
-					authorId: user,
-					itemId: camp._id,
-				},
-			})
-			router.push(`/promote?slug=${camp.slug}`)
+	// The page may come from a cache: refresh the count in the browser.
+	useEffect(() => {
+		if (!repo?.slug) return
+		fetchSignatures(repo.slug).then((d) => {
+			if (!d) return
+			setSignatureCount(d.count)
+			setSignatures(d.signatures)
+			setCountUnknown(false)
+		})
+	}, [repo?.slug])
 
-		} catch (e) {
-			console.log(e)
-		}
+	// ?sign=1: back from sign-up / log-in to finish a signature.
+	useEffect(() => {
+		if (query?.sign === "1") setResume(true)
+	}, [query?.sign])
+
+	const clearResumeFlag = () => {
+		setResume(false)
+		if (query?.sign) replace(asPath.replace(/([?&])sign=1(&|$)/, (_m, a, b) => (b ? a : "")).replace(/[?&]$/, ""), undefined, { shallow: true }).catch(() => null)
 	}
 
-	const isAuthor = (e) => e.authorId === user.id
+	const actorId = String(isOrg ? orgId : user?.id || (user as any)?._id || "")
+	const actor = { id: actorId, isOrg: !!isOrg, name: isOrg ? account?.name : user?.name, orgId: isOrg ? orgId : undefined }
+
+	const onSigned = (signature: Signature, count: number | null) => {
+		setSignatures((list) => [signature, ...list.filter((s) => s.id !== signature?.id)])
+		setSignatureCount((n) => (typeof count === "number" ? count : n + 1))
+		setCountUnknown(false)
+	}
 
 	// const handleLike = async () => {
 	// 	// io.emit("likeCampaign", { id: camp?.id });
@@ -243,55 +272,23 @@ const SingleCampaignPage = ({ repo, }: InferGetServerSidePropsType<typeof getSer
 								</div>
 
 								<aside className="sec-2 align-items-center flex-column d-flex right">
-									<div>
-										<p className="mt-0 font-bold text-xl">
-											{Number(likes?.length) + 1} {Number(likes?.length) + 1 <= 1 ? "has" : "have"} endorsed this campaign, Lets get it to{" "}
-											{Number(likes?.length) >= target ? " " + target + 100 : target}
-										</p>
-										<div className="h-4 mt-2 relative max-w-xl rounded-full overflow-hidden w-full">
-											<div className="w-full h-full bg-gray-200 absolute"></div>
-											<div
-												id="bar"
-												className={"h-full bg-warning relative w-4"}
-												style={{
-													width: Number(likes?.length) < 150 ? +10 + "px" : Number(likes?.length) >= 300 ? +500 + "px" : +50 + "px",
-												}}
-											></div>
-										</div>
-									</div>
+									<SignPetitionBox
+										camp={camp || repo}
+										user={user}
+										actor={actor}
+										count={signatureCount}
+										signatures={signatures}
+										countUnknown={countUnknown}
+										resume={resume}
+										onSigned={onSigned}
+										onResumeHandled={clearResumeFlag}
+									/>
 
 									<PetitionServicesBox camp={camp} user={user} />
 
-									{likes?.length ? (
-										<p className="mb-4 bg-sky ps-1 py-2 fs-5 text-center rounded text-muted w-100 fw-bold">Endorsements</p>
-									) : camp?.author?._id === user?.id ? null : (
-										<div className="px-3">
-											<p className="py-2 fs-5 text-center rounded text-muted w-100 px-2">Be the first to endorse this campaign</p>
-										</div>
-									)}
-
-									{
-										user ? camp?.author?._id === user?.id ? null : endorsements.length >= 1 ? (
-											<div>
-												{endorsements.some(isAuthor) ? (
-													<div>
-														<div>
-															Thank you {user.firstName} for endorsing this campaign. Let's now make this campaign get to other supporters on Peoples Power by
-															promoting it.
-														</div>
-														<Link href={`/promote?slug=${camp.slug}`}>
-															<a className="btn btn-warning btn-sm  rounded-pill px-3 fw-bold my-3 text-center mx-auto">Promote Campaign</a>
-														</Link>
-													</div>
-												) : <EndorseCampaignComp camp={camp} />
-												}
-											</div>
-										) : <EndorseCampaignComp camp={camp} /> :
-											<div className="">
-												{/* <h4 className="text-xl text-center my-4">Sign this Petition</h4> */}
-												<SignupCom text="Sign this Petition" onSucess={(d) => router.reload()} />
-											</div>
-									}
+									{endorsements?.length ? (
+										<p className="mb-2 mt-4 w-100 text-sm font-bold text-[#00401C]">Comments</p>
+									) : null}
 									<div className="mb-3 w-100">
 										{endorsements?.map((endorsement, i) => (
 											<Endorsements endorsement={endorsement} key={i} />

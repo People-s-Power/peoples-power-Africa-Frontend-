@@ -9,7 +9,11 @@ dayjs.extend(relativeTime)
  * so the signature count of a petition is `endorsements.length`.
  */
 export const signaturesOf = (petition: any): number =>
-	Array.isArray(petition?.endorsements) ? petition.endorsements.length : 0
+	typeof petition?.endorsementCount === "number"
+		? petition.endorsementCount
+		: Array.isArray(petition?.endorsements)
+		? petition.endorsements.length
+		: 0
 
 export const totalSignatures = (petitions: any[]): number =>
 	(petitions || []).reduce((sum, p) => sum + signaturesOf(p), 0)

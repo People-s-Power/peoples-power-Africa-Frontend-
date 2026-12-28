@@ -4,7 +4,7 @@ import router from "next/router"
 import Link from "next/link"
 
 import { apollo } from "apollo"
-import { MY_PETITION } from "apollo/queries/petitionQuery"
+import { MY_PETITION, MY_SIGNED_PETITIONS } from "apollo/queries/petitionQuery"
 import { MY_EVENT } from "apollo/queries/eventQuery"
 import { GET_USER_POSTS } from "apollo/queries/postQuery"
 import { MY_VICTORIES } from "apollo/queries/victories"
@@ -18,6 +18,7 @@ import DashboardTabs from "./DashboardTabs"
 import StatCards, { Stat } from "./StatCards"
 import PetitionSignatures from "./PetitionSignatures"
 import EndorseCTA from "./EndorseCTA"
+import SignedPetitions from "./SignedPetitions"
 import RecentActivity from "./RecentActivity"
 import ContentManager from "./ContentManager"
 import { followersOf, followingOf, newestFirst, totalSignatures } from "./dashboardUtils"
@@ -39,6 +40,8 @@ const PersonalDashboard = ({ user }: { user: any }): JSX.Element => {
 	const postQ = useQuery(GET_USER_POSTS, opts)
 	const eventQ = useQuery(MY_EVENT, opts)
 	const victoryQ = useQuery(MY_VICTORIES, opts)
+	// Petitions this member has signed (personal account: no orgId).
+	const signedQ = useQuery(MY_SIGNED_PETITIONS, { client: apollo, skip: !uid, fetchPolicy: "cache-and-network" })
 	// Only for the "post / create event as" picker in the existing modals.
 	const orgsQ = useQuery(GET_ORGANIZATIONS, { client: apollo, variables: { ID: uid }, skip: !uid })
 
@@ -46,6 +49,7 @@ const PersonalDashboard = ({ user }: { user: any }): JSX.Element => {
 	const post: any[] = postQ.data?.myPosts || []
 	const events: any[] = eventQ.data?.authorEvents || []
 	const victories: any[] = victoryQ.data?.myVictories || []
+	const signed: any[] = signedQ.data?.mySignedPetitions || []
 	const myOrgs: any[] = orgsQ.data?.getUserOrganizations || []
 	const loading = !!uid && petitionQ.loading
 
@@ -60,6 +64,13 @@ const PersonalDashboard = ({ user }: { user: any }): JSX.Element => {
 			icon: "fas fa-signature",
 			highlight: true,
 			hint: petition.length ? "Endorsements on your petitions" : undefined,
+		},
+		{
+			label: "Petitions I signed",
+			// Hidden (null) if the list can't be loaded, rather than showing a wrong 0.
+			value: signedQ.error && !signedQ.data ? null : signed.length,
+			icon: "fas fa-check",
+			hint: signed.length ? "Your signatures" : undefined,
 		},
 		{ label: "Posts", value: post.length, icon: "fas fa-pen" },
 		{ label: "Events", value: events.length, icon: "fas fa-calendar" },
@@ -85,8 +96,9 @@ const PersonalDashboard = ({ user }: { user: any }): JSX.Element => {
 					<div className="space-y-4 md:space-y-5">
 						<StatCards stats={stats} loading={loading} />
 						<div className="grid gap-4 md:gap-5 lg:grid-cols-3">
-							<div className="lg:col-span-2">
+							<div className="space-y-4 md:space-y-5 lg:col-span-2">
 								<PetitionSignatures petitions={petitionsNewest} loading={loading} />
+								<SignedPetitions items={signed} loading={!!uid && signedQ.loading && !signedQ.data} unavailable={!!signedQ.error && !signedQ.data} />
 							</div>
 							<div className="space-y-4 md:space-y-5">
 								<EndorseCTA />
