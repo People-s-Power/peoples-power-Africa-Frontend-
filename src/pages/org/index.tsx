@@ -14,7 +14,8 @@ import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Slider from "../../components/camp-slider/Slider"
 import router, { useRouter } from "next/router"
-import { GET_ORGANIZATION, GET_ORGANIZATIONS, DELETE_ORG } from "apollo/queries/orgQuery"
+import { GET_ORGANIZATION, GET_ORGANIZATIONS, DELETE_ORG, GET_ORG_REQUESTS } from "apollo/queries/orgQuery"
+import { notTakingRequests } from "components/inbox/aiSettings"
 import { ToastContainer, toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { SERVER_URL } from "utils/constants"
@@ -109,6 +110,15 @@ const org = () => {
 			if (/NGO and law/i.test(err?.message || "")) setNotOnPP(true)
 		},
 	})
+
+	// "Taking requests" switched off by the organisation (old servers: the query fails quietly, nothing shows).
+	const { data: requestsData } = useQuery(GET_ORG_REQUESTS, {
+		variables: { ID: query.page },
+		skip: !query.page,
+		client: apollo,
+		errorPolicy: "ignore",
+	})
+	const pausedRequests = notTakingRequests(requestsData?.getOrganzation)
 
 	useQuery(GET_ORGANIZATIONS, {
 		variables: { ID: author?.id },
@@ -295,6 +305,13 @@ const org = () => {
 											<div className="pt-1 text-sm">
 												{user?.city}, {user?.country}
 											</div>
+											{pausedRequests && (
+												<div className="pt-1">
+													<span className="inline-block rounded-full border border-gray-300 bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">
+														Not taking requests right now
+													</span>
+												</div>
+											)}
 										</div>
 										{
 											user?.author === author?.id &&

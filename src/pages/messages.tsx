@@ -16,6 +16,8 @@ import useActiveAccount from "hooks/useActiveAccount"
 import { announceMessagesChanged, emitWithAck, idOf, setOpenConversation } from "utils/socketAck"
 import styles from "components/inbox/Inbox.module.scss"
 import SuggestedReplies, { useSuggestedReplies } from "components/inbox/SuggestedReplies"
+import AiControl, { Spark, useAutoReply, useSuggestPref, useTakingRequests } from "components/inbox/AiControl"
+import { isAiReply } from "components/inbox/aiSettings"
 import { clockTime, groupByDay, initials, isSystemMessage, linkParts, listTime, msgTime, needsReply, previewText, suggestLines } from "components/inbox/inboxUtils"
 import {
 	addOptimistic,
@@ -629,8 +631,14 @@ const messages = () => {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [isPeerTyping])
 
-	// AI suggested replies: only when the latest message is an enquiry from the other side.
-	const suggestKey = show && lastMsg && needsReply(lastMsg, isMine) ? `${activeId}:${showId}:${lastMsg._id || lastMsg.createdAt || show.messages.length}` : null
+	// AI settings (one "AI" button in the conversation header): the organisation's auto-reply switch (owner/team
+	// only; the server says who may see it) and suggested replies on/off for this account.
+	const autoReply = useAutoReply(activeIsOrg ? activeId : null)
+	// "Taking requests" (same panel): off = left out of Find NGO/Lawyer; existing chats continue.
+	const takingRequests = useTakingRequests(activeIsOrg ? activeId : null)
+	const suggestPref = useSuggestPref(activeIsOrg, activeId)
+	// AI suggested replies: only when the latest message is an enquiry from the other side, and switched on.
+	const suggestKey = suggestPref.on && show && lastMsg && needsReply(lastMsg, isMine) ? `${activeId}:${showId}:${lastMsg._id || lastMsg.createdAt || show.messages.length}` : null
 	const lines = useMemo(() => (show ? suggestLines(show.messages, isMine) : []), [show, activeId]) // eslint-disable-line react-hooks/exhaustive-deps
 	const suggest = useSuggestedReplies({
 		cacheKey: suggestKey,
@@ -735,6 +743,17 @@ const messages = () => {
 							{activeIsOrg && (
 								<div className={styles.actingNote}>
 									Inbox of <b>{accountName}</b>. Replies go out as the organisation.
+									{autoReply.state.status === "ready" && autoReply.state.on && (
+										<span className={styles.aiOnPill} title="AI answers new messages automatically. Change it with the AI button in a conversation.">
+											<i aria-hidden="true" />
+											AI reply on
+										</span>
+									)}
+									{takingRequests.state.status === "ready" && !takingRequests.state.on && (
+										<span className={styles.notTakingPill} title="Find NGO/Lawyer requests are paused. Change it with the AI button in a conversation.">
+											Not taking requests
+										</span>
+									)}
 								</div>
 							)}
 							<div className={styles.searchWrap}>
@@ -833,7 +852,8 @@ const messages = () => {
 								</div>
 								<p className={styles.emptyTitle}>Your conversations</p>
 								<p className={styles.emptyText}>
-									{activeIsOrg ? `Pick a conversation to reply as ${accountName}.` : "Pick a conversation on the left to read and reply."} Suggested replies appear above the message box when someone asks you something.
+									{activeIsOrg ? `Pick a conversation to reply as ${accountName}.` : "Pick a conversation on the left to read and reply."}{" "}
+									{suggestPref.on ? "Suggested replies appear above the message box when someone asks you something." : "Suggested replies are off. Turn them on with the AI button in a conversation."}
 								</p>
 							</div>
 						) : (
@@ -854,6 +874,16 @@ const messages = () => {
 											)}
 										</span>
 									</div>
+									<AiControl
+										orgName={accountName}
+										isOrg={activeIsOrg}
+										auto={autoReply.state}
+										onAuto={autoReply.toggle}
+										suggestOn={suggestPref.on}
+										onSuggest={suggestPref.set}
+										requests={takingRequests.state}
+										onRequests={takingRequests.toggle}
+									/>
 									{show && !isPlaceholder(show) && (
 										<div className={styles.menuWrap}>
 											<button type="button" className={styles.iconBtn} aria-label="Conversation options" onClick={() => setConvMenu(!convMenu)}>
@@ -941,6 +971,11 @@ const messages = () => {
 															>
 																{item.type === "sponsored" && <span className={styles.label}>Expert needed</span>}
 																{item.type === "advert" && <span className={styles.label}>Promoted</span>}
+												{isAiReply(item) && (
+													<span className={styles.aiLabel} title="Sent automatically by the organisation's AI">
+														<Spark size={12} /> AI reply
+													</span>
+												)}
 														{mTags && (
 															<span className={`${styles.catTags} ${styles.bubbleTags}`}>
 																<CategoryTags category={mTags.category} subcategories={mTags.subcategories} size="xs" max={4} />

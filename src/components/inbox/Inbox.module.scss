@@ -1368,3 +1368,213 @@ $border: #e3ebe6;
 		opacity: 0.6;
 	}
 }
+
+// ---------- AI control (one button for every AI feature: auto-reply + suggested replies) ----------
+.aiBtn {
+	position: relative;
+	height: 36px;
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 0 12px;
+	border: 1px solid $border;
+	border-radius: 999px;
+	background: #fff;
+	color: $muted;
+	cursor: pointer;
+	svg,
+	svg * {
+		color: inherit;
+	}
+	&:hover {
+		background: $soft;
+	}
+}
+.aiBtnOn {
+	border-color: $line;
+	background: $tint;
+	color: $deep;
+	&:hover {
+		background: $tint;
+	}
+}
+.aiBtnText {
+	font-size: 13px !important;
+	font-weight: 700;
+	color: inherit !important;
+	line-height: 1;
+}
+.aiBtnOn .aiBtnText {
+	color: $deep !important;
+}
+.aiDot {
+	position: absolute;
+	top: 3px;
+	right: 4px;
+	width: 8px;
+	height: 8px;
+	border-radius: 999px;
+	background: $green;
+	box-shadow: 0 0 0 2px #fff;
+}
+.aiPanel {
+	position: absolute;
+	right: 0;
+	top: calc(100% + 6px);
+	z-index: 41;
+	width: min(320px, calc(100vw - 24px));
+	padding: 12px;
+	background: #fff;
+	border: 1px solid $border;
+	border-radius: 16px;
+	box-shadow: 0 14px 34px rgba(15, 31, 23, 0.16);
+}
+.aiPanelHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 4px;
+}
+.aiPanelTitle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 14px !important;
+	font-weight: 700;
+	color: $ink !important;
+	svg,
+	svg * {
+		color: $deep;
+	}
+}
+.aiRow {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 2px;
+	border-top: 1px solid $border;
+}
+.aiRowText {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.aiRowTitle {
+	font-size: 14px !important;
+	font-weight: 600;
+	color: $ink !important;
+}
+.aiRowSub {
+	font-size: 12px !important;
+	line-height: 1.35;
+	color: $muted !important;
+}
+.aiSwitch {
+	position: relative;
+	flex: none;
+	width: 44px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: #d1d5db;
+	cursor: pointer;
+	transition: background 0.15s ease;
+	&:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
+	&:focus-visible {
+		outline: 2px solid $deep;
+		outline-offset: 2px;
+	}
+}
+.aiSwitchOn {
+	background: $green;
+}
+.aiKnob {
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 20px;
+	height: 20px;
+	border-radius: 999px;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	transition: transform 0.15s ease;
+}
+.aiSwitchOn .aiKnob {
+	transform: translateX(18px);
+}
+.aiError {
+	margin: -4px 2px 8px;
+	font-size: 12px !important;
+	color: #c62828 !important;
+}
+.aiFoot {
+	padding: 8px 2px 0;
+	border-top: 1px solid $border;
+	font-size: 11px !important;
+	line-height: 1.4;
+	color: $muted !important;
+}
+// "AI auto-reply on" indicator in the organisation inbox note
+.aiOnPill {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-left: 6px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: #fff;
+	border: 1px solid $line;
+	font-size: 11px !important;
+	font-weight: 700;
+	color: $deep !important;
+	white-space: nowrap;
+	vertical-align: 1px;
+	i {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: $green;
+	}
+}
+// "Not taking requests" indicator in the organisation inbox note (neutral grey)
+.notTakingPill {
+	display: inline-flex;
+	align-items: center;
+	margin-left: 6px;
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: #f1f3f2;
+	border: 1px solid #d9dedb;
+	font-size: 11px !important;
+	font-weight: 700;
+	color: #5f6b66 !important;
+	white-space: nowrap;
+	vertical-align: 1px;
+}
+// "AI reply" label on messages the organisation's AI sent
+.aiLabel {
+	display: flex !important;
+	width: fit-content;
+	align-items: center;
+	gap: 4px;
+	margin-bottom: 4px;
+	font-size: 11px !important;
+	font-weight: 700;
+	color: $deep !important;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	svg,
+	svg * {
+		color: $deep;
+	}
+}
+.bubbleMine .aiLabel {
+	color: $deep !important;
+}
