@@ -32,6 +32,13 @@ export function emitWithAck<T = any>(
 /** Same id the pages use everywhere: users carry `id`, organisations `_id`. */
 export const idOf = (x: any): string => String(x?.id || x?._id || "")
 
+/** The conversation open on the Messages page right now ("" = none), so the header doesn't count it as unread. */
+let openConversationId = ""
+export const setOpenConversation = (id?: string | null) => {
+	openConversationId = id ? String(id) : ""
+}
+export const getOpenConversation = () => openConversationId
+
 /** Tells the header to re-read the unread messages count (after reading or a new message). */
 export const MESSAGES_CHANGED_EVENT = "pp:messages-changed"
 export const announceMessagesChanged = () => {
