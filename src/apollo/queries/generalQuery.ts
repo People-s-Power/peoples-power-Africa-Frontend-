@@ -151,6 +151,7 @@ export const GET_ALL = gql`
 				numberOfPaidEndorsementCount
 				numberOfPaidViewsCount
 				promoted
+				sponsored
 				slug
 				status
 				target

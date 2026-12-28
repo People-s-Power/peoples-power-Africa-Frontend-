@@ -138,6 +138,11 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 					<div className="text-sm my-1">{petition.author.description?.slice(0, 70)} {petition.author.description?.length > 100 && '...'}</div>
 				</div>
 				<div className="p-2 sm:!px-0">
+					{petition?.sponsored && (
+						<span className="inline-flex items-center gap-1 rounded-full px-2 py-[2px] mt-1 text-[12px] font-bold" style={{ background: "#e2f4ea", color: "#0B6E4F" }} data-testid="promoted-label">
+							<span style={{ color: "#0B6E4F" }}>Promoted</span>
+						</span>
+					)}
 					<p className="text-lg sm:leading-snug sm:font-semibold">{petition.title}</p>
 					<ImageCarousel image={petition.asset} />
 					<div className="text-sm p-2 leading-loose sm:text-base sm:!px-0">{petition.excerpt}...</div>

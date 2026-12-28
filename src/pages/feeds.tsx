@@ -215,7 +215,13 @@ const HomePage = () => {
 			]
 
 			const randomizedItems = general.sort(() => Math.random() - 0.5)
-			const sortedItems = randomizedItems.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+			const byDate = randomizedItems.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+			// Paid promotions the server targeted at this account go near the top (1st and 5th place),
+			// whatever their date; the server shows each one to a member once.
+			const sponsored = byDate.filter((x: any) => x?.__typename === "Petition" && x?.sponsored)
+			const sortedItems = byDate.filter((x: any) => !(x?.__typename === "Petition" && x?.sponsored))
+			if (sponsored[0]) sortedItems.splice(0, 0, sponsored[0])
+			if (sponsored[1]) sortedItems.splice(Math.min(4, sortedItems.length), 0, sponsored[1])
 
 			let newArray = []
 			for (let i = 0; i < sortedItems.length; i++) {
