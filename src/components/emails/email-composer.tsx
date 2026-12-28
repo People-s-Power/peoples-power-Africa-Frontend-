@@ -46,6 +46,7 @@ import type { EmailMessage, EmailParticipant } from "@/types/email"
 import type { SendCampaignPayload } from "@/types/email-campaign"
 import { useEmailLists } from "@/hooks/use-email-campaign"
 import { toast } from "sonner"
+import { InboxSuggestions, type InboxAi } from "@/components/inbox/InboxAi"
 
 export type ComposeMode = "new" | "reply" | "replyAll" | "forward"
 
@@ -80,6 +81,8 @@ interface EmailComposerProps {
   initialRecipients?: string[]
   orgId?: string
   activeGrantId?: string | null
+  /** The email inbox's AI (Suggested replies above the reply box). */
+  ai?: InboxAi
 }
 
 const MAX_ATTACHMENT_SIZE = 10 * 1024 * 1024 // 10MB limit per attachment
@@ -208,6 +211,7 @@ export function EmailComposer({
   initialRecipients = [],
   orgId,
   activeGrantId,
+  ai,
 }: EmailComposerProps): JSX.Element {
   const [to, setTo] = useState("")
   const [cc, setCc] = useState("")
@@ -816,6 +820,19 @@ export function EmailComposer({
               </Tooltip>
             </div>
           </TooltipProvider>
+
+          {/* Suggested replies (replies only): tapping one puts it in the box to edit; nothing is sent. */}
+          {ai && (mode === "reply" || mode === "replyAll") && originalMessage ? (
+            <div className="px-4">
+              <InboxSuggestions
+                ai={ai}
+                onPick={(text) => {
+                  editor?.commands.setContent(plainTextToHtml(text))
+                  editor?.commands.focus("end")
+                }}
+              />
+            </div>
+          ) : null}
 
           {/* Editor Content */}
           <div className="min-h-[250px]">

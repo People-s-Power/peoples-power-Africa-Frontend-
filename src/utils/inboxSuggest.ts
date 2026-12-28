@@ -5,7 +5,8 @@
  *        { mode: 'inbox-suggest',
  *          messages: [{ role: 'mine'|'theirs', text: string }],   // last <= 10 text messages, oldest first
  *          account?: { type: 'member'|'organisation', name?: string, category?: string },
- *          profile?: { country?, city? }, lang?: string }          // lang = optional hint only (e.g. 'fr', 'pcm')
+ *          profile?: { country?, city? }, lang?: string,           // lang = optional hint only (e.g. 'fr', 'pcm')
+ *          channel?: 'whatsapp'|'sms'|'email'|'telegram'|'messenger'|'instagram'|'twitter' }  // inbox the reply goes to
  *        -> { suggestions: [string, string, string] }              // each <= 220 chars
  *
  * The inbox shows the three answers as tappable chips above the composer; tapping one only puts the text into the
@@ -34,8 +35,40 @@ export type InboxSuggestInput = {
 	lang: string
 	country: string
 	city: string
+	/** Inbox channel the reply is sent through ("" = People Power Messages). Unknown values are ignored. */
+	channel: InboxChannel | ""
 }
 type Invalid = { ok: false; error: string }
+
+/** Channels the organisation workspace inboxes send replies through (People Power Messages = no channel). */
+export const INBOX_CHANNELS = ["whatsapp", "sms", "email", "telegram", "messenger", "instagram", "twitter"] as const
+export type InboxChannel = (typeof INBOX_CHANNELS)[number]
+
+const CHANNEL_STYLE: Record<InboxChannel, string> = {
+	whatsapp: "a WhatsApp message: short and conversational, plain text",
+	sms: "an SMS text message: plain text, ideally under 160 characters, no links unless the conversation already has them",
+	email: "the body of an email reply: complete sentences, it may open with a short greeting (\"Hello,\" or the person's name if they signed with it); no subject line and no signature",
+	telegram: "a Telegram chat message: short and conversational, plain text",
+	messenger: "a Messenger chat message: short and conversational, plain text",
+	instagram: "an Instagram direct message: short and conversational, plain text",
+	twitter: "an X (Twitter) direct message: short and conversational, plain text",
+}
+
+const CHANNEL_NAME: Record<InboxChannel, string> = {
+	whatsapp: "WhatsApp",
+	sms: "SMS",
+	email: "email",
+	telegram: "Telegram",
+	messenger: "Messenger",
+	instagram: "Instagram",
+	twitter: "X (Twitter)",
+}
+
+/** "" for People Power Messages or anything unknown; otherwise the channel name. */
+export const inboxChannelOf = (v: unknown): InboxChannel | "" => {
+	const c = typeof v === "string" ? v.trim().toLowerCase() : ""
+	return (INBOX_CHANNELS as readonly string[]).includes(c) ? (c as InboxChannel) : ""
+}
 
 export function isInboxSuggestMode(body: any): boolean {
 	return !!body && typeof body === "object" && body.mode === INBOX_SUGGEST_MODE
@@ -71,6 +104,7 @@ export function validateInboxSuggest(body: any): InboxSuggestInput | Invalid {
 		lang,
 		country: oneLine(body.profile?.country, 60),
 		city: oneLine(body.profile?.city, 60),
+		channel: inboxChannelOf(body.channel),
 	}
 }
 
@@ -97,6 +131,7 @@ Output format: respond ONLY with a single JSON object, no markdown fences: {"sug
 export function inboxSuggestUserMessage(v: InboxSuggestInput): string {
 	const lines: string[] = [locationLine(v.country, v.city), ""]
 	if (v.lang) lines.push(`Language hint from the app: ${v.lang} (the latest message's own language wins).`, "")
+	if (v.channel) lines.push(`Channel: this conversation is on ${CHANNEL_NAME[v.channel]}. Write each reply as ${CHANNEL_STYLE[v.channel]}.`, "")
 	lines.push("The conversation (oldest first):")
 	v.messages.forEach((m) => lines.push(`${m.role === "mine" ? "USER" : "OTHER PERSON"}: <msg>${m.text}</msg>`))
 	lines.push("", `Write the three replies to the OTHER PERSON's latest message now. Reply with {"suggestions": [...]} only.`)

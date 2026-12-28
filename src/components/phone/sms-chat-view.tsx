@@ -1,8 +1,9 @@
 "use client"
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { ComposerInputWithTemplates } from "@/components/omnichannel/ComposerInputWithTemplates"
 import { SendHorizontal, X, Check, CheckCheck, AlertCircle, Loader2 } from "lucide-react"
-import { MagicAIToggle } from "@/components/ai/MagicAIToggle"
+import { AiReplyTag, InboxAiButton, InboxSuggestions, useInboxAi } from "@/components/inbox/InboxAi"
+import { toChatItems } from "@/components/inbox/inboxUtils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSmsMessages, useSendSms } from "@/hooks/use-phone"
 import type { SmsConversation, PhoneNumber, SmsMessage } from "@/types/phone"
@@ -44,6 +45,13 @@ export function SmsChatView({
 
   const messages = data?.messages ?? []
   const displayName = conversation.contactName || conversation.contactPhone
+
+  // The one ✨ AI button (SMS auto-reply for this organisation + Suggested replies) and its chips.
+  const aiItems = useMemo(
+    () => toChatItems(messages, { id: (m) => resolveId(m) || m?.twilioSid, text: (m) => m?.body, mine: (m) => m?.direction === "outbound" }),
+    [messages],
+  )
+  const ai = useInboxAi({ orgId: orgId || null, accountId: orgId, channel: "sms", conversationKey: conversationId ? String(conversationId) : null, items: aiItems })
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -118,7 +126,7 @@ export function SmsChatView({
               via {selectedNumber.label || selectedNumber.phoneNumber}
             </div>
           </div>
-          <MagicAIToggle orgId={orgId} channel="sms" size="sm" />
+          <InboxAiButton ai={ai} />
           <button
             onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#d8e3db] bg-white transition hover:bg-[#f4f8f5]"
@@ -189,6 +197,7 @@ export function SmsChatView({
                       ))}
                     </div>
                   )}
+                  <AiReplyTag msg={msg} />
                   {msg.body && <div className="mb-1 leading-6">{msg.body}</div>}
                   <div className="mt-0.5 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-[#6c8074]">
@@ -217,6 +226,7 @@ export function SmsChatView({
       </div>
 
       <div className="shrink-0 border-t border-[#d8e3db] bg-white/95 px-4 py-3 backdrop-blur">
+        <InboxSuggestions ai={ai} onPick={(text) => setBody(text)} />
         <div className="flex items-end gap-3">
           <div className="relative flex-1">
             <ComposerInputWithTemplates

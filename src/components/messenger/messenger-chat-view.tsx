@@ -15,6 +15,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Send, Loader2, User, AlertCircle, X, Clock, UserPlus } from "lucide-react"
 import { formatMessageTime, formatMessageTimeFull } from "@/utils/format-message-time"
 import { cn } from "@/lib/utils"
+import { AiReplyTag, InboxAiButton, InboxSuggestions, useInboxAi } from "@/components/inbox/InboxAi"
+import { toChatItems } from "@/components/inbox/inboxUtils"
 import AssignOperatorModal from "@/components/assign-operator-modal"
 
 interface Props {
@@ -109,10 +111,27 @@ export function MessengerChatView({ orgId, channel, conversation, onClose }: Pro
 
   const displayName = conversation.customerName || "Unknown"
 
+  // The one ✨ AI button (Suggested replies; auto-reply too once the server supports this channel) and its chips.
+  // Messages still sending count as ours, so the chips go away as soon as a reply is sent.
+  const aiItems = useMemo(
+    () =>
+      toChatItems([...messages, ...pendingMessages.map((p) => ({ id: p.tempId, body: p.body, direction: "outbound" }))], {
+        id: (m) => m?.id,
+        text: (m) => m?.body,
+        mine: (m) => m?.direction === "outbound",
+      }),
+    [messages, pendingMessages],
+  )
+  const ai = useInboxAi({ orgId: orgId || null, accountId: orgId, channel: (channel === "instagram" ? "instagram" : "messenger"), conversationKey: conversation?.id ? String(conversation.id) : null, items: aiItems })
+  const pickSuggestion = (text: string) => {
+    setInputText(text)
+    setTimeout(() => textareaRef.current?.focus(), 0)
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#eef4ef] dark:bg-zinc-950 lg:rounded-2xl lg:border lg:border-[#d8e3db] dark:lg:border-zinc-800">
-      <div className="z-10 flex items-center justify-between border-b border-[#d8e3db] bg-white/95 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-center gap-3 flex-1 min-w-0">
+      <div className="z-10 flex flex-wrap items-center justify-between gap-y-2 border-b border-[#d8e3db] bg-white/95 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex items-center gap-3 flex-1 min-w-[10rem]">
           <Avatar className="h-10 w-10 border border-border">
             <AvatarImage src={conversation.customerProfilePicUrl || undefined} />
             <AvatarFallback className="bg-primary/10 text-primary">
@@ -121,7 +140,8 @@ export function MessengerChatView({ orgId, channel, conversation, onClose }: Pro
           </Avatar>
           <h3 className="font-semibold text-sm leading-tight truncate">{displayName}</h3>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <InboxAiButton ai={ai} />
           <Button
             size="sm"
             className={`h-8 gap-1.5 ${assignedOperatorId ? "bg-rose-600 text-white hover:bg-rose-700" : "bg-[#18C73E] text-[#00401C] hover:bg-[#095a41]"}`}
@@ -166,6 +186,7 @@ export function MessengerChatView({ orgId, channel, conversation, onClose }: Pro
                     {msg.mediaUrls?.length > 0 && (
                       <img src={msg.mediaUrls[0]} alt="" className="mb-1 max-h-64 rounded-lg object-contain" />
                     )}
+                    <AiReplyTag msg={msg} />
                     <p className="whitespace-pre-wrap">{msg.body}</p>
                     <div className="mt-1 flex items-center justify-end gap-1">
                       <span className="text-[10px] text-muted-foreground/70" title={formatMessageTimeFull(msg.timestamp)}>
@@ -219,12 +240,13 @@ export function MessengerChatView({ orgId, channel, conversation, onClose }: Pro
             </div>
           )}
           {!withinWindow && (
-            <div className="mb-2 p-2 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-xs text-amber-700">
+            <div className="mb-2 p-2 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-xs text-red-700">
               <Clock className="h-3.5 w-3.5 shrink-0" />
               Outside the 24-hour window — {channel === "facebook" ? "Messenger" : "Instagram"} only allows
               replies within 24 hours of the customer&apos;s last message.
             </div>
           )}
+          <InboxSuggestions ai={ai} onPick={pickSuggestion} />
           <form onSubmit={handleSend} className="relative flex w-full min-w-0 items-end gap-2">
             <Textarea
               ref={textareaRef}

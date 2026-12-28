@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import type { EmailMessage } from "@/types/email"
 import EmailContentIframe from "./email-content-iframe"
+import { InboxAiButton, type InboxAi } from "@/components/inbox/InboxAi"
 
 interface EmailViewerProps {
   message: EmailMessage | null
@@ -19,6 +20,8 @@ interface EmailViewerProps {
   onToggleStar: () => void
   onConvertToOpportunity?: () => void
   canConvertToOpportunity?: boolean
+  /** The organisation inbox's one ✨ AI button (email auto-reply + Suggested replies). */
+  ai?: InboxAi
 }
 
 export function EmailViewer({
@@ -32,6 +35,7 @@ export function EmailViewer({
   onToggleStar,
   onConvertToOpportunity,
   canConvertToOpportunity = false,
+  ai,
 }: EmailViewerProps): JSX.Element {
   if (!message) {
     return (
@@ -59,14 +63,19 @@ export function EmailViewer({
     <div className="flex-1 flex flex-col bg-background">
       {/* Header */}
       <div className="border-b border-border p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex min-w-0 items-center gap-2">
             <Button variant="ghost" size="icon" onClick={onClose} className="md:hidden">
               <X className="w-4 h-4" />
             </Button>
             <h2 className="text-lg font-semibold truncate">{message.subject || "(No subject)"}</h2>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
+            {ai ? (
+              <span className="mr-1">
+                <InboxAiButton ai={ai} />
+              </span>
+            ) : null}
             {canConvertToOpportunity && onConvertToOpportunity ? (
               <Button variant="secondary" size="sm" className="mr-2" onClick={onConvertToOpportunity}>
                 <FolderKanban className="w-4 h-4 mr-2" />
@@ -74,7 +83,7 @@ export function EmailViewer({
               </Button>
             ) : null}
             <Button variant="ghost" size="icon" onClick={onToggleStar}>
-              <Star className={cn("w-4 h-4", message.starred && "fill-yellow-500 text-yellow-500")} />
+              <Star className={cn("w-4 h-4", message.starred && "fill-[#18C73E] text-[#0B6E4F]")} />
             </Button>
             <Button variant="ghost" size="icon" onClick={onArchive}>
               <Archive className="w-4 h-4" />
