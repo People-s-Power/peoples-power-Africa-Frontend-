@@ -1,49 +1,54 @@
+/**
+ * /promote?slug=<petition slug or id>            promotion page: the petition, why promote, recent promoters
+ * /promote?slug=...&view=true | &endorse=true    the promotion steps (audience, package, payment)
+ * Older links (`&views`, `&message=true`) still work: both open the views promotion (promotion to
+ * inboxes is not offered any more).
+ */
 import { gql, useQuery } from "@apollo/client"
-import { UserAtom } from "atoms/UserAtom"
-import PromoteModalComp from "components/PromoteModalComp"
-import ChoosePromotion from "components/ChoosePromotion"
-import Cookies from "js-cookie"
-import FrontLayout from "layout/FrontLayout"
-import router, { useRouter } from "next/router"
-import React, { useEffect, useMemo, useState } from "react"
-import { PaystackButton, usePaystackPayment } from "react-paystack"
-import { PaystackProps } from "react-paystack/dist/types"
-import { useRecoilValue } from "recoil"
-import styled from "styled-components"
-import { ICampaign } from "types/Applicant.types"
-import { PaymentPurposeEnum } from "types/payment.interface"
-import { IEnvironments } from "utils/constants"
-import { checkFX, formateMoney } from "utils/formateMoney"
-import Link from "next/link"
-import axios from "axios"
 import { apollo } from "apollo"
-import ReactTimeAgo from "react-time-ago"
-import { SINGLE_PETITION } from "apollo/queries/petitionQuery"
-import { Modal } from "rsuite"
-import Select from "react-select"
-import ImageCarousel from "components/ImageCarousel"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { UserAtom } from "atoms/UserAtom"
+import ChoosePromotion from "components/ChoosePromotion"
+import PromoteModalComp from "components/PromoteModalComp"
+import PromoteFlow from "components/promote/PromoteFlow"
+import PromoterCarousel from "components/promote/PromoterCarousel"
+import { PromoteShell } from "components/promote/PromoteStyles"
+import FrontLayout from "layout/FrontLayout"
+import Head from "next/head"
+import Link from "next/link"
+import { useRouter } from "next/router"
+import React, { useEffect, useMemo, useState } from "react"
+import { useRecoilValue } from "recoil"
+import { count, getRecentPromoters, Promoter, PromotionKind } from "utils/promotions"
 
-
-export const GET_CAMPAIGN = gql`
-	query ($slug: String) {
-		getCampaign(slug: $slug) {
-			title
-			id
-			image
-			slug
-			target
-		}
+const PETITION_FIELDS = `
+	_id
+	title
+	slug
+	target
+	image
+	asset { url type }
+	endorsementCount
+	numberOfPaidViewsCount
+	promoted
+	status
+`
+export const PROMOTE_PETITION = gql`
+	query promotePetition($slug: String) {
+		getPetition(slug: $slug) { ${PETITION_FIELDS} }
+	}
+`
+export const PROMOTE_PETITION_ID = gql`
+	query promotePetitionById($id: ID!) {
+		getPetitionByID(id: $id) { ${PETITION_FIELDS} }
 	}
 `
 
 export enum AudienceEnum {
-	EVERYONE = 'EVERYONE',
-	INTEREST = 'INTEREST',
-	LOCATION = 'LOCATION'
+	EVERYONE = "EVERYONE",
+	INTEREST = "INTEREST",
+	LOCATION = "LOCATION",
 }
-
+/** Kept for utils/formateMoney. The promotion currency is now chosen by the server (NGN or USD). */
 export enum CurrencyListEnum {
 	NGN = "NGN",
 	GHS = "GHS",
@@ -55,419 +60,203 @@ export interface ITransactions {
 	length: number
 }
 
-const PromoteComp = (): JSX.Element => {
-	const user = useRecoilValue(UserAtom)
-	const [campaign, setCampaign] = useState<ICampaign>()
-	const { query } = useRouter()
-	const [showModal, setShowModal] = useState(false)
-	const [showModalClose, setShowModalClose] = useState(false)
-	const [transactions, setTransactions] = useState<ITransactions[]>([])
-
-	const { error, data } = useQuery(SINGLE_PETITION, {
-		client: apollo,
-		variables: { slug: query.slug },
-		skip: !(query.slug),
-		onCompleted: (data) => {
-			setCampaign(data.getCampaign)
-		},
-		onError: (err) => console.log(err),
-	})
-
-	let view = useMemo(() => {
-		const initialView = Boolean(query?.view)
-		return initialView
-	}, [query])
-
-	const endorse = useMemo(() => {
-		const initialEndorse = Boolean(query?.endorse)
-		// console.log(initialEndorse)
-		return initialEndorse
-	}, [query])
-
-	const message = useMemo(() => {
-		const initialMessage = Boolean(query?.message)
-		// console.log(initialEndorse)
-		return initialMessage
-	}, [query])
-
-	useEffect(() => {
-		query.slug === undefined ? (view = true) : null
-		if (!error && query.slug !== undefined) {
-			setCampaign(data?.getPetition)
-			console.log(data)
-		}
-		axios
-			.get("/transaction")
-			.then(function (response) {
-				// console.log(response.data);
-				setTransactions(response.data)
-			})
-			.catch(function (error) {
-				console.log(error)
-			})
-	}, [data, error])
-
-
-
-	return (
-		<div>
-			{/* <PromoteForm campaign={query.slug} /> */}
-			{view || endorse || message ? (
-				<PromoteForm campaign={campaign} view={view} endorse={endorse} message={message} />
-			) : (
-				<FrontLayout showFooter={false}>
-
-					<Wrapper className="container">
-						<PromoteModalComp show={showModalClose} onHide={() => setShowModalClose(false)} />
-						<ChoosePromotion show={showModal} onHide={() => setShowModal(false)} />
-						<div className="inner-wrapper">
-							<div>
-								<div className="card">
-									<div className="card-Image">
-										<ImageCarousel image={campaign?.asset} />
-										{/* <img src={campaign?.asset[0].url} className="w-full h-1/2 object-cover" alt="" /> */}
-									</div>
-									<div className="card-body">
-										<h4 className="fw-bold">{campaign?.title}</h4>
-										<p>
-											<b className="text-primary">Campaign Target</b>: {campaign?.target}
-										</p>
-									</div>
-								</div>
-								<div className="promotion mt-5">
-									<p>Hello {user?.firstName}, let our Community of Supporters know about this campaign for support and more endorsements by promoting it.</p>
-
-									<ul className="nav flex-column">
-										<li className="nav-item mb-2 ms-3">
-											Promoting this campaign will help push it to interested supporters who will endorse it and enable you reach your campaign goal.
-										</li>
-										<li className="nav-item mb-2 ms-3">
-											Our community of supporters can also help you promote this campaign and spare in some cash if this campaign is promoted to them.
-										</li>
-									</ul>
-									<div>
-										{transactions && transactions?.length > 1
-											? transactions.slice(0, 6).map((item: any, i) => (
-												<div key={i} className="mx-auto bg-gray-50 text-center my-2 p-2">
-													{item?.message + " "}
-													<ReactTimeAgo date={item?.paid_at} locale="en-US" />
-												</div>
-											))
-											: null}
-									</div>
-									<div className="my-5 text-center promote-btn ">
-										<button onClick={() => setShowModal(true)} className="btn btn-warning ">
-											Promote Now
-										</button>
-										<div className="text-center">
-											<a className="btn" onClick={() => setShowModalClose(true)}>
-												I Will Promote later
-											</a>
-										</div>
-									</div>
-								</div>
-							</div>
-						</div>
-					</Wrapper>
-				</FrontLayout>
-			)}
-		</div>
-	)
+const isObjectId = (v: string) => /^[a-f0-9]{24}$/i.test(v)
+const firstImage = (p: any): string => {
+	const a = (p?.asset || []).find((x: any) => x?.type !== "video" && /^https?:/.test(String(x?.url || "")))
+	if (a) return a.url
+	const i = Array.isArray(p?.image) ? p.image[0] : p?.image
+	return /^https?:/.test(String(i || "")) ? i : ""
 }
 
-export default PromoteComp
-
-const Wrapper = styled.div`
-	h1 {
-		font-size: 2.25rem;
-		font-weight: bold;
-	}
-	.nav {
-		list-style: circle;
-	}
-	.promote-btn {
-		a {
-			text-decoration: none;
-		}
-	}
-	.bulk {
-		&-option {
-			cursor: pointer;
-			margin-bottom: 1rem;
-		}
-	}
-	.inner-wrapper {
-		width: 100%;
-		max-width: 600px;
-		margin: auto;
-		.card {
-			box-shadow: 0px 10px 19px rgba(0, 0, 0, 0.06);
-			border-radius: 15px;
-			border-width: 0;
-			Image {
-				width: 100%;
-				height: 226px;
-				object-fit: cover;
-			}
-		}
-		select {
-			/* appearance: unset; */
-			background-color: rgba(245, 246, 250, 1);
-			border: none;
-			outline: none;
-			&:focus {
-				border: none;
-				outline: none;
-			}
-		}
-		input {
-			all: unset;
-			border-bottom: 2px solid rgba(0, 64, 28, 1);
-
-			margin: 0 1rem;
-		}
-	}
-`
-
-const PromoteForm = ({ campaign, view, endorse, message }: { campaign: any; view: boolean; endorse: boolean; message: boolean }) => {
+const PromoteComp = (): JSX.Element => {
 	const user = useRecoilValue(UserAtom)
-	const [views, setViews] = useState<any>(10)
-	const [amount, setAmount] = useState<any>(20)
-	const [loadingPrice, setLoadingPrice] = useState(false)
-	const [currency, setCurrency] = useState<CurrencyListEnum>(CurrencyListEnum.NGN)
-	const { query } = useRouter()
-	const [audience, setAudience] = useState("")
-	const [open, setOpen] = useState(true)
-	const [location, setLocation] = useState("")
-	const [country, setCountry] = useState("")
-	const [countries, setCountries] = useState([])
-	const [cities, setCities] = useState([])
-	const [city, setCity] = useState("")
-	const [myInterest, setMyInterest] = useState<string[]>([])
-	const router = useRouter()
+	const { query, isReady } = useRouter()
+	const slug = String(query.slug || "").trim()
+	const byId = isObjectId(slug)
+	const [showChoose, setShowChoose] = useState(false)
+	const [showLater, setShowLater] = useState(false)
+	const [promoters, setPromoters] = useState<Promoter[]>([])
+	const [petitionScoped, setPetitionScoped] = useState(true)
+	const [loadingPromoters, setLoadingPromoters] = useState(true)
+
+	const bySlug = useQuery(PROMOTE_PETITION, { client: apollo, variables: { slug }, skip: !slug || byId })
+	const byIdQ = useQuery(PROMOTE_PETITION_ID, { client: apollo, variables: { id: slug }, skip: !slug || !byId })
+	const petition: any = byId ? byIdQ.data?.getPetitionByID : bySlug.data?.getPetition
+	const loadingPetition = byId ? byIdQ.loading : bySlug.loading
+
+	const kind: PromotionKind | null = useMemo(() => {
+		if (query.endorse !== undefined && query.endorse !== "false") return "endorsements"
+		if ((query.view !== undefined && query.view !== "false") || query.views !== undefined || (query.message !== undefined && query.message !== "false")) return "views"
+		return null
+	}, [query])
 
 	useEffect(() => {
-		// Get countries
-		axios
-			.get(window.location.origin + "/api/getCountries")
-			.then((res) => {
-				const calculated = res.data.map((country: any) => ({ label: country, value: country }))
-				setCountries(calculated)
-			})
-			.catch((err) => console.log(err))
-	}, [])
-
-
-	useEffect(() => {
-		// Get countries
-		if (country) {
-			axios
-				.get(`${window.location.origin}/api/getState?country=${country}`)
-				.then((res) => {
-					const calculated = res.data.map((state: any) => ({ label: state, value: state }))
-					setCities(calculated)
-				})
-				.catch((err) => console.log(err))
+		if (!isReady || kind) return
+		let alive = true
+		setLoadingPromoters(true)
+		;(async () => {
+			try {
+				const mine = slug ? await getRecentPromoters(slug) : []
+				if (mine.length) {
+					if (alive) {
+						setPromoters(mine)
+						setPetitionScoped(true)
+					}
+					return
+				}
+				const all = await getRecentPromoters()
+				if (alive) {
+					setPromoters(all)
+					setPetitionScoped(false)
+				}
+			} catch {
+				if (alive) setPromoters([])
+			} finally {
+				if (alive) setLoadingPromoters(false)
+			}
+		})()
+		return () => {
+			alive = false
 		}
-	}, [country])
+	}, [isReady, slug, kind])
 
-
-	// const paystack_config: PaystackProps = {
-	// 	reference: new Date().getTime().toString(),
-	// 	email: user?.email,
-	// 	amount: amount.toFixed(2) * 100,
-	// 	firstname: user?.firstName,
-	// 	lastname: user?.lastName,
-	// 	currency,
-	// 	publicKey: "pk_live_13530a9fee6c7840c5f511e09879cbb22329dc28",
-	// 	metadata: {
-	// 		purpose: location === "inbox" ? PaymentPurposeEnum.MESSAGE : null,
-	// 		key: query.slug,
-	// 		numberOfViews: views,
-	// 		name: user?.name,
-	// 		audience: audience === "Everyone" ? AudienceEnum.EVERYONE : audience === "Interest" ? AudienceEnum.INTEREST : audience === "Location" ? AudienceEnum.LOCATION : null,
-	// 		custom_fields: [
-	// 			{
-	// 				display_name: view === true ? PaymentPurposeEnum.VIEWS : endorse === true ? PaymentPurposeEnum.ENDORSE : PaymentPurposeEnum.MESSAGE,
-	// 				value: campaign,
-	// 				variable_name: "title",
-	// 			},
-	// 		],
-	// 	},
-	// }
-
-	// const initializePayment = usePaystackPayment(paystack_config)
-	// const onSuccess = async () => {
-	// 	console.log(paystack_config)
-	// 	router.push(`/mycamp`)
-	// }
-	// const onClose = () => {
-	// 	console.log("")
-	// }
-
-	const promote = async () => {
-		try {
-			const { data } = await axios.post('/transaction/promote', {
-				userId: user.id,
-				amount,
-				_id: query.slug,
-				audience: audience === "Everyone" ? AudienceEnum.EVERYONE : audience === "Interest" ? AudienceEnum.INTEREST : audience === "Location" ? AudienceEnum.LOCATION : null,
-				purpose: view === true ? PaymentPurposeEnum.VIEWS : endorse === true ? PaymentPurposeEnum.ENDORSE : PaymentPurposeEnum.MESSAGE,
-				numberOfViews: views,
-				userType: "user"
-			})
-			console.log(data)
-			toast.success("Promotion Successfull!")
-			router.push(`/mycamp`)
-		} catch (e) {
-			toast.warn(e.response.data.message)
-			// console.log(e.response.data.message)
-		}
-	}
-
-	useEffect(() => {
-		// const convert = async () => {
-		// 	try {
-		// 		setLoadingPrice(true)
-		// 		const unit = await checkFX(currency)
-		// 		console.log(unit)
-		// 		const result = unit * 20
-
-		// 		setAmount(parseInt(views) * result)
-		// 	} catch (error) {
-		// 		console.log(error)
-		// 	} finally {
-		// 		setLoadingPrice(false)
-		// 	}
-		// }
-		// convert()
-
-		setAmount(parseInt(views) * 20)
-	}, [currency, views])
-
-	const continuePayment = () => {
-		if (audience === "") return
-		setOpen(false)
-	}
-	const interest = [
-		"human right awareness",
-		"social policy",
-		"criminal justice",
-		"environment justice",
-		"health",
-		"politics",
-		"discrimination",
-		"development",
-		"disability",
-	]
+	const image = firstImage(petition)
+	const title = petition?.title
 
 	return (
-		<FrontLayout showFooter={false} >
-			<Wrapper className="container">
-				<div className="md:w-[506px] m-auto">
-					<div className="cursor-pointer text-sm text-blue-700" onClick={() => window.history.back()}>
-						Go back
-					</div>
-					<p className="my-4 text-center fw-bold">How do you want to promote your campaign?</p>
-
-					<form>
-						<div className="form-group text-center">
-							<label className="">
-								<i className="fas fa-eye"></i> Views
-							</label>
-							<input type="number" value={views} onChange={(e) => setViews(e.target.value)} style={{ width: "4rem", appearance: "none" }} />
-							<i className="fas fa-exchange-alt"></i>
-							<input type="text" value={loadingPrice ? "calculating..." : formateMoney(amount, currency)} disabled />
-							<select className="" onChange={(e) => setCurrency(e.target.value as CurrencyListEnum)}>
-								<option>{CurrencyListEnum.NGN}</option>
-								<option>{CurrencyListEnum.GHS}</option>
-								<option>{CurrencyListEnum.ZAR}</option>
-								<option>{CurrencyListEnum.USD}</option>
-							</select>
+		<FrontLayout showFooter={false}>
+			<>
+				<Head>
+					<title>{title ? `Promote: ${title} | People Power` : "Promote a petition | People Power"}</title>
+				</Head>
+				<PromoteShell className="pp-promote">
+					{kind ? (
+						<div className="narrow">
+							{loadingPetition ? (
+								<div className="card pad">Loading petition…</div>
+							) : petition ? (
+								<PromoteFlow petition={{ _id: petition._id, slug: petition.slug, title, image }} initialKind={kind} />
+							) : (
+								<NoPetition />
+							)}
 						</div>
-					</form>
-					<div className="text-center">
-						<button className="btn btn-warning my-4" onClick={() => promote()}>
-							Click to pay
-						</button>
-					</div>
-				</div>
-				<Modal open={open}>
-					<Modal.Header>
-						<div className="border-b border-gray-200 p-3 w-full">
-							<Modal.Title>Promote</Modal.Title>
-						</div>
-					</Modal.Header>
-					<Modal.Body>
-						<div className="w-full mx-auto my-10 text-sm">
-							<div className="my-4">
-								<p className="text-base text-center my-2">Your campaign is being promoted to your timeline. Tick below if you also want this to be promoted to user inbox:</p>
-								<div className="flex justify-evenly">
-									{/* <div className="border py-2 rounded-md text-sm px-8 cursor-pointer">Promote to Timeline</div> */}
-									<div onClick={() => setLocation("inbox")} className={location === "inbox" ? "border border-warning py-2 text-warning rounded-md text-sm px-8 cursor-pointer" : "border py-2 rounded-md text-sm px-8 cursor-pointer"}> <input type="radio" className="mx-2" /> Promote to Inbox</div>
-								</div>
-							</div>
-							<div className="my-4">
-								<div className="text-base my-1">Select your Target audience</div>
-								<select onChange={(e) => setAudience(e.target.value)} name="" id="" className="w-full border border-gray-700 text-sm">
-									<option value="">Select your target audience</option>
-									<option value="Everyone">Everyone</option>
-									{/* <option value="Followers">Followers</option> */}
-									<option value="Interest">Interest</option>
-									<option value="Location">Location</option>
-								</select>
-							</div>
-							{audience === "Interest" ? (
-								interest.map((single, index) =>
-									<div key={index} className="flex my-3">
-										{/* <input onChange={(e) => setMyInterest([...myInterest, e.target.value])} type="checkbox" value={single} className="p-2 rounded-full" /> */}
-										<input
-											onChange={(e) => {
-												if (e.target.checked) {
-													setMyInterest([...myInterest, e.target.value])
-												} else {
-													const newInterests = [...myInterest]
-													const idx = newInterests.findIndex((x) => x === e.target.value)
-													newInterests.splice(idx, 1)
-													setMyInterest(newInterests)
-												}
-											}}
-											type="checkbox"
-											value={single}
-											name="interests_spec"
-											className="interests p-2 rounded-full"
-										/>
-										<div className="my-auto mx-4 capitalize">{single}</div>
-									</div>
-								)
-							) : null}
-							{audience === "Location" ? (
-								<div className="lg:flex justify-between">
-									<div className="w-[45%] my-1">
-										<div className="text-sm">Country</div>
-										<div>
-											{/* <input onChange={(e) => setCountry(e.target.value)} type="text" className="rounded-sm" placeholder="Nigeria" /> */}
-											<Select options={countries} onChange={(e: any) => setCountry(e?.value)} />
+					) : (
+						<div className="wrap">
+							<ChoosePromotion show={showChoose} onHide={() => setShowChoose(false)} />
+							<PromoteModalComp show={showLater} onHide={() => setShowLater(false)} />
+							{!slug ? (
+								<NoPetition />
+							) : (
+								<>
+									<span className="eyebrow">📣 Promote</span>
+									<h1 className="pt">Get more people behind this petition</h1>
+									<p className="sub">Show it to the right people on People Power, by country, region or cause. Pay from your wallet or by card.</p>
+									<div className="grid">
+										<div className="card" data-testid="petition-card">
+											<div className="petition-media">
+												{/* eslint-disable-next-line @next/next/no-img-element */}
+												{image ? <img src={image} alt="" /> : <img src="/images/logo.svg" alt="" style={{ objectFit: "contain", padding: 40 }} />}
+											</div>
+											<div className="pad">
+												<h2 className="petition-title">{loadingPetition ? "Loading…" : title || "Petition not found"}</h2>
+												{petition?.target && (
+													<p className="meta">
+														<b>Campaign target:</b> {petition.target}
+													</p>
+												)}
+												{petition && (
+													<div className="stats">
+														<div className="stat">
+															<b>{count(petition.endorsementCount || 0)}</b>signatures
+														</div>
+														<div className="stat">
+															<b>{count(petition.numberOfPaidViewsCount || 0)}</b>promoted views bought
+														</div>
+														{petition.promoted && (
+															<div className="stat" style={{ background: "#e2f4ea" }}>
+																<b style={{ color: "#0B6E4F" }}>● Live</b>being promoted
+															</div>
+														)}
+													</div>
+												)}
+											</div>
+										</div>
+										<div className="card pad" data-testid="promote-panel">
+											<p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>Hello {user?.firstName || user?.name?.split(" ")[0] || "there"},</p>
+											<p className="sub" style={{ margin: "4px 0 0" }}>
+												let our community of supporters know about this campaign for support and more endorsements by promoting it.
+											</p>
+											<ul className="bullets">
+												<li>
+													<span className="tick">✓</span>
+													<span>Promoting pushes it to interested supporters who will endorse it and help you reach your campaign goal.</span>
+												</li>
+												<li>
+													<span className="tick">✓</span>
+													<span>Our community of supporters can also help: anyone can promote a campaign they care about.</span>
+												</li>
+												<li>
+													<span className="tick">✓</span>
+													<span>Pay in Naira (wallet or Paystack) in Nigeria, or in US dollars (wallet or card via Stripe) anywhere else.</span>
+												</li>
+											</ul>
+											<div className="actions">
+												<button type="button" className="btn primary block" onClick={() => setShowChoose(true)} disabled={!petition}>
+													Promote now
+												</button>
+												<button type="button" className="btn link" onClick={() => setShowLater(true)}>
+													I will promote later
+												</button>
+											</div>
 										</div>
 									</div>
-									<div className="w-[45%] my-1">
-										<div className="text-sm">City</div>
-										<div>
-											{/* <input onChange={(e) => setCity(e.target.value)} type="text" className="rounded-sm" placeholder="Lagis" /> */}
-											<Select options={cities} onChange={(e: any) => setCity(e?.value)} />
+									<PromoterCarousel
+										items={promoters}
+										loading={loadingPromoters}
+										title={petitionScoped && promoters.length ? "People who promoted this petition" : "Recent promoters on People Power"}
+									/>
+									<div className="how">
+										<div className="how-step">
+											<span className="n">1</span>
+											<b>Choose your audience</b>
+											<span>Everyone, or members by country, region and cause, with a live estimate.</span>
+										</div>
+										<div className="how-step">
+											<span className="n">2</span>
+											<b>Pick a package</b>
+											<span>Views or signatures. Prices in your currency, set automatically.</span>
+										</div>
+										<div className="how-step">
+											<span className="n">3</span>
+											<b>Pay by wallet or card</b>
+											<span>Your promotion starts as soon as payment is confirmed.</span>
 										</div>
 									</div>
-								</div>
-							) : null}
+								</>
+							)}
 						</div>
-					</Modal.Body>
-					<Modal.Footer>
-						<button className="p-2 rounded-md bg-gray-200 mr-10" onClick={() => router.back()}>Back</button>
-						<button className="p-2 bg-warning text-white rounded-md" onClick={() => continuePayment()}>Continue</button>
-					</Modal.Footer>
-				</Modal>
-				<ToastContainer />
-			</Wrapper>
+					)}
+				</PromoteShell>
+			</>
 		</FrontLayout>
 	)
 }
+
+const NoPetition = () => (
+	<div className="card pad" style={{ textAlign: "center" }}>
+		<h1 className="pt" style={{ fontSize: 22 }}>
+			Choose a petition to promote
+		</h1>
+		<p className="sub">Open a petition and tap Promote, or pick one from your dashboard.</p>
+		<div className="actions" style={{ maxWidth: 360, margin: "0 auto" }}>
+			<Link href="/mycamp">
+				<a className="btn primary block">My petitions</a>
+			</Link>
+			<Link href="/campaigns">
+				<a className="btn ghost block">Browse petitions</a>
+			</Link>
+		</div>
+	</div>
+)
+
+export default PromoteComp
