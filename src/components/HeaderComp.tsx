@@ -10,7 +10,7 @@ import { Dropdown } from 'rsuite';
 // import { io } from "socket.io-client"
 import { socket } from "pages/_app"
 import useActiveAccount from "hooks/useActiveAccount"
-import { MESSAGES_CHANGED_EVENT } from "utils/socketAck"
+import { MESSAGES_CHANGED_EVENT, getOpenConversation } from "utils/socketAck"
 import { TOKEN_NAME } from "utils/constants"
 import cookie from "js-cookie"
 import axios from "axios";
@@ -200,15 +200,30 @@ const Header = (): JSX.Element => {
 			if (timer) clearTimeout(timer)
 			timer = setTimeout(load, 300)
 		}
+		// A new message raises the badge at once; the server's count follows a moment later.
+		const onDm = (payload: any) => {
+			const dm = payload && typeof payload === "object" && payload.dm && typeof payload.dm === "object" ? payload.dm : payload
+			const msgs = Array.isArray(dm?.messages) ? dm.messages : []
+			const last = payload?.message && typeof payload.message === "object" ? payload.message : msgs[msgs.length - 1]
+			const to = String(last?.to || "")
+			const mine = to && (to === String(user?.id) || (actingAsOrg && to === String(actingOrgId)))
+			const dmId = String(dm?.id || dm?._id || "")
+			if (mine && last?.received === false && String(last?.from || "") !== to && dmId !== getOpenConversation()) {
+				if (to === String(user?.id)) personal += 1
+				else org += 1
+				show()
+			}
+			reload()
+		}
 		load()
 		socket.on("connect", reload)
-		socket.on("dm", reload)
+		socket.on("dm", onDm)
 		window.addEventListener(MESSAGES_CHANGED_EVENT, reload)
 		return () => {
 			alive = false
 			if (timer) clearTimeout(timer)
 			socket.off("connect", reload)
-			socket.off("dm", reload)
+			socket.off("dm", onDm)
 			window.removeEventListener(MESSAGES_CHANGED_EVENT, reload)
 		}
 	}, [user, actingAsOrg, actingOrgId])

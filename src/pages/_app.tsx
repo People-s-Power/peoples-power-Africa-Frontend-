@@ -49,10 +49,18 @@ import { io } from "socket.io-client"
 const user = cookie.get("user_id")
 // The server needs the sign-in token for live notifications and chat. Only connect when signed in;
 // the token is read at connect time so a fresh login works without a reload.
+// One shared connection for the whole site (messages, header badges, notifications).
+// WebSocket first (no long-polling round trips, so messages and typing arrive at once), falling back
+// to polling when a network blocks WebSockets; it reconnects by itself and the pages re-read on "connect".
 export const socket = io(SERVER_URL, {
 	query: {
 		user_id: user,
 	},
+	transports: ["websocket", "polling"],
+	tryAllTransports: true,
+	reconnection: true,
+	reconnectionDelay: 500,
+	reconnectionDelayMax: 5000,
 	autoConnect: !!cookie.get(TOKEN_NAME),
 	auth: (cb: (data: object) => void) => cb({ token: cookie.get(TOKEN_NAME) || "" }),
 })
