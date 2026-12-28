@@ -292,3 +292,78 @@ mutation deletePetition($_id: ID!) {
 		}
 	}
 `
+/**
+ * Signing a petition = creating an Endorsement (backend `createEndorsement`).
+ * The signer is the signed-in account; `orgId` signs as that organisation.
+ */
+export const CREATE_ENDORSEMENT = gql`
+	mutation createEndorsement($input: EndorsementInput) {
+		createEndorsement(input: $input) {
+			id
+			body
+			authorId
+			authorName
+			authorImage
+			actorType
+			createdAt
+			petition {
+				_id
+				endorsementCount
+			}
+		}
+	}
+`
+
+/** Signature count and recent signers of one petition. */
+export const PETITION_SIGNATURES = gql`
+	query petitionSignatures($slug: String!) {
+		getPetition(slug: $slug) {
+			_id
+			endorsementCount
+			endorsements {
+				id
+				authorId
+				authorName
+				authorImage
+				actorType
+				body
+				createdAt
+			}
+		}
+	}
+`
+
+export const HAS_SIGNED_PETITION = gql`
+	query hasSignedPetition($petitionId: ID!, $orgId: ID) {
+		hasSignedPetition(petitionId: $petitionId, orgId: $orgId)
+	}
+`
+
+/** Petitions the member (or the organisation in `orgId`) has signed, newest first. */
+export const MY_SIGNED_PETITIONS = gql`
+	query mySignedPetitions($orgId: ID) {
+		mySignedPetitions(orgId: $orgId) {
+			id
+			signedAt
+			actorType
+			petition {
+				_id
+				title
+				slug
+				target
+				status
+				image
+				endorsementCount
+				asset {
+					url
+					type
+				}
+				author {
+					_id
+					name
+					image
+				}
+			}
+		}
+	}
+`

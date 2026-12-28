@@ -4,7 +4,7 @@ import axios from "axios"
 import router from "next/router"
 
 import { apollo } from "apollo"
-import { MY_PETITION } from "apollo/queries/petitionQuery"
+import { MY_PETITION, MY_SIGNED_PETITIONS } from "apollo/queries/petitionQuery"
 import { MY_EVENT } from "apollo/queries/eventQuery"
 import { GET_USER_POSTS } from "apollo/queries/postQuery"
 import { MY_ADVERTS } from "apollo/queries/advertsQuery"
@@ -20,6 +20,7 @@ import DashboardHeader from "./DashboardHeader"
 import DashboardTabs from "./DashboardTabs"
 import StatCards, { Stat } from "./StatCards"
 import PetitionSignatures from "./PetitionSignatures"
+import SignedPetitions from "./SignedPetitions"
 import ContentManager from "./ContentManager"
 import TasksPanel from "./TasksPanel"
 import { ActivityLog, AdvertsPanel, TeamPanel } from "./OrgPanels"
@@ -55,6 +56,8 @@ const OrgDashboard = ({
 	const eventQ = useQuery(MY_EVENT, opts)
 	const advertQ = useQuery(MY_ADVERTS, opts)
 	const victoryQ = useQuery(MY_VICTORIES, opts)
+	// Petitions the organisation has signed (orgId selects it as the acting account on the server).
+	const signedQ = useQuery(MY_SIGNED_PETITIONS, { client: apollo, variables: { orgId }, skip: !orgId, fetchPolicy: "cache-and-network" })
 	const tasksQ = useQuery(GET_TASKS, { client: apollo, variables: { orgId, page: 1, limit: 100 }, skip: !orgId })
 	const activityQ = useQuery(ACTIVITIES, { client: apollo, variables: { page: 1, limit: 100, orgId }, skip: !orgId })
 
@@ -74,6 +77,7 @@ const OrgDashboard = ({
 	const events: any[] = eventQ.data?.authorEvents || []
 	const adverts: any[] = advertQ.data?.myAdverts || []
 	const victories: any[] = victoryQ.data?.myVictories || []
+	const signed: any[] = signedQ.data?.mySignedPetitions || []
 	const tasks: any[] = tasksQ.data?.tasks?.tasks || []
 	const activities: any[] = activityQ.data?.getOrgActivities?.activities || []
 	const loading = !!orgId && petitionQ.loading
@@ -99,6 +103,12 @@ const OrgDashboard = ({
 			icon: "fas fa-signature",
 			highlight: true,
 			hint: petition.length ? "Endorsements on its petitions" : undefined,
+		},
+		{
+			label: "Petitions signed",
+			value: signedQ.error && !signedQ.data ? null : signed.length,
+			icon: "fas fa-check",
+			hint: signed.length ? "Signed as this organisation" : undefined,
 		},
 		{ label: "Posts", value: post.length, icon: "fas fa-pen" },
 		{ label: "Events", value: events.length, icon: "fas fa-calendar" },
@@ -144,6 +154,7 @@ const OrgDashboard = ({
 						<div className="grid gap-4 md:gap-5 lg:grid-cols-3">
 							<div className="space-y-4 md:space-y-5 lg:col-span-2">
 								<PetitionSignatures petitions={petitionsNewest} loading={loading} isOrg />
+								<SignedPetitions items={signed} loading={!!orgId && signedQ.loading && !signedQ.data} unavailable={!!signedQ.error && !signedQ.data} isOrg />
 								<ActivityLog activities={activities} />
 							</div>
 							<div className="space-y-4 md:space-y-5">
