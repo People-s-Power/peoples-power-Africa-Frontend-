@@ -183,3 +183,16 @@ export const UPDATE_ORG_BANK = gql`
 		}
 	}
 `
+
+/**
+ * The organisation's "Taking requests" switch (public). Separate from GET_ORGANIZATION so a server without the
+ * field fails only this small query (the page then shows nothing extra).
+ */
+export const GET_ORG_REQUESTS = gql`
+	query getOrganzationRequests($ID: ID!) {
+		getOrganzation(id: $ID) {
+			_id
+			acceptingRequests
+		}
+	}
+`
