@@ -79,7 +79,7 @@ test("auto-reply rule matches the server and ExpertHub's switch: unset = off", (
 })
 
 test("server answers map to switch state; refusals and old servers hide the switch", () => {
-	assert.deepEqual(A.stateFromServer({ orgId: "o", on: true, native: true, enabled: true, canManage: true }), { status: "ready", on: true, enabled: true, saving: false, error: "" })
+	assert.deepEqual(A.stateFromServer({ orgId: "o", on: true, native: true, enabled: true, canManage: true }), { status: "ready", on: true, enabled: true, control: "switch", saving: false, error: "" })
 	assert.equal(A.stateFromServer({ on: false, enabled: false }).enabled, false)
 	assert.equal(A.stateFromServer(null).status, "hidden")
 	assert.equal(A.stateFromServer({ aiAssistant: {} }).status, "hidden")

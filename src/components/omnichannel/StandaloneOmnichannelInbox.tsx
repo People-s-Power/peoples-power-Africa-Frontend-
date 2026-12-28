@@ -10,6 +10,9 @@ import {
 } from "lucide-react"
 import { ComposerActionToolbar } from "@/components/omnichannel/ComposerActionToolbar"
 import { ComposerInputWithTemplates } from "./ComposerInputWithTemplates"
+import { AiReplyTag, InboxAiButton, InboxSuggestions, useInboxAi } from "@/components/inbox/InboxAi"
+import { toChatItems } from "@/components/inbox/inboxUtils"
+import { AI_CHANNELS, AiChannel } from "@/components/inbox/aiSettings"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import { useWhatsAppSocket } from "@/hooks/use-whatsapp-socket"
@@ -54,7 +57,7 @@ interface ConversationThread {
 const channelConfig: Record<string, { icon: React.ElementType; color: string; bg: string; label: string }> = {
 	whatsapp: { icon: MessageCircle, color: "text-emerald-600", bg: "bg-emerald-50", label: "WhatsApp" },
 	native: { icon: MessageCircle, color: "text-blue-600", bg: "bg-blue-50", label: "App" },
-	email: { icon: Mail, color: "text-amber-600", bg: "bg-amber-50", label: "Email" },
+	email: { icon: Mail, color: "text-[#0B6E4F]", bg: "bg-[#EBFFEB]", label: "Email" },
 	sms: { icon: Phone, color: "text-purple-600", bg: "bg-purple-50", label: "SMS" },
 	call: { icon: Phone, color: "text-slate-600", bg: "bg-slate-50", label: "Call" },
 	internal_note: { icon: StickyNote, color: "text-gray-500", bg: "bg-gray-50", label: "Note" },
@@ -343,6 +346,29 @@ export function StandaloneOmnichannelInbox({ orgId }: { orgId: string }): JSX.El
 		}
 	}
 
+	// The one ✨ AI button: auto-reply for the channel picked under "Send via" (owner/team only) and Suggested
+	// replies for the open contact's latest message, whichever channel it came in on.
+	const aiChannel: AiChannel =
+		selectedChannel === "internal_note" ? "native" : AI_CHANNELS.includes(selectedChannel as AiChannel) ? (selectedChannel as AiChannel) : "messenger"
+	const aiItems = useMemo(
+		() =>
+			toChatItems(timeline, {
+				id: (e) => e?.id,
+				text: (e) => e?.content?.text,
+				mine: (e) => e?.direction !== "inbound",
+				type: (e) => (e?.channel === "internal_note" || e?.direction === "internal" ? "system" : undefined),
+			}),
+		[timeline],
+	)
+	const ai = useInboxAi({
+		orgId: orgId || null,
+		accountId: orgId,
+		channel: aiChannel,
+		noAutoReply: selectedChannel === "internal_note",
+		conversationKey: selectedContact || null,
+		items: aiItems,
+	})
+
 	const filteredConversations = sortedConversations.filter(c =>
 		c.contactName?.toLowerCase().includes(sidebarSearch.toLowerCase()) ||
 		c.contactEmail?.toLowerCase().includes(sidebarSearch.toLowerCase()) ||
@@ -416,10 +442,10 @@ export function StandaloneOmnichannelInbox({ orgId }: { orgId: string }): JSX.El
 				{degradedChannelLabel ? (
 					<div
 						role="status"
-						className="mx-4 mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"
+						className="mx-4 mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2"
 					>
-						<AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
-						<p className="text-[11px] leading-snug text-amber-800">
+						<AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
+						<p className="text-[11px] leading-snug text-red-800">
 							Couldn&apos;t load {degradedChannelLabel} conversations, so this list may be
 							incomplete. Retrying automatically.
 						</p>
@@ -585,6 +611,9 @@ export function StandaloneOmnichannelInbox({ orgId }: { orgId: string }): JSX.El
 								<h3 className="text-sm font-bold text-[#00401C] truncate">{selectedContactName || "Contact"}</h3>
 								<p className="text-[11px] text-[#7d9185]">Unified timeline · All channels</p>
 							</div>
+							<div className="ml-auto shrink-0">
+								<InboxAiButton ai={ai} />
+							</div>
 						</div>
 					) : (
 						<div className="flex items-center gap-3 flex-1">
@@ -645,8 +674,8 @@ export function StandaloneOmnichannelInbox({ orgId }: { orgId: string }): JSX.El
 								if (isNote) {
 									return (
 										<div key={event.id} className="flex justify-center">
-											<div className="max-w-[80%] rounded-xl bg-amber-50 border border-amber-200/60 px-4 py-2.5 text-sm text-amber-800">
-												<div className="flex items-center gap-1.5 mb-1 text-[11px] font-medium text-amber-600">
+											<div className="max-w-[80%] rounded-xl bg-[#F3F4F6] border border-[#E5E7EB] px-4 py-2.5 text-sm text-[#374151]">
+												<div className="flex items-center gap-1.5 mb-1 text-[11px] font-medium text-[#4B5563]">
 													<StickyNote className="h-3 w-3" />
 													Internal Note · {dayjs(event.timestamp).format("MMM D, h:mm A")}
 												</div>
@@ -673,6 +702,7 @@ export function StandaloneOmnichannelInbox({ orgId }: { orgId: string }): JSX.El
 													? "bg-gradient-to-br from-[#e7f8d8] to-[#daf1c8] text-[#00401C] rounded-br-md border border-[#d0e6bf]"
 													: "bg-white text-[#00401C] rounded-bl-md border border-[#dde8e1]"
 											}`}>
+												<AiReplyTag msg={event} />
 												<div className="whitespace-pre-wrap break-words">{event.content.text}</div>
 											</div>
 										</div>
@@ -723,6 +753,7 @@ export function StandaloneOmnichannelInbox({ orgId }: { orgId: string }): JSX.El
 							})}
 						</div>
 
+						<InboxSuggestions ai={ai} onPick={(text) => setMessage(text)} className="px-4" />
 						<div className="flex items-end gap-2 px-4 py-3">
 							{/* Mobile channel picker */}
 							<div className="relative shrink-0 sm:hidden">

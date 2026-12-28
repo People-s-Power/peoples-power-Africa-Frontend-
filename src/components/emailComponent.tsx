@@ -33,6 +33,8 @@ import { Button } from "@/components/ui/button"
 import { OrgEmailAccount } from "@/types/Applicant.types"
 import Cookies from "js-cookie"
 import { SERVER_URL, TOKEN_NAME } from "@/utils/constants"
+import { useInboxAi } from "@/components/inbox/InboxAi"
+import { emailPlainText } from "@/components/inbox/inboxUtils"
 
 interface EmailClientProps {
   emailAccounts: OrgEmailAccount[]
@@ -421,6 +423,25 @@ export function EmailClient({
     return draft
   }
 
+  // The one ✨ AI button (email auto-reply for this organisation + Suggested replies). Suggestions are asked for only
+  // while a reply to someone else's email is being written, and appear above the reply box.
+  const replyTarget = composeOpen && (composeMode === "reply" || composeMode === "replyAll") ? composeOriginalMessage : null
+  const ownEmail = String(activeAccount?.connectedEmail || "").trim().toLowerCase()
+  const aiItems = useMemo(() => {
+    if (!replyTarget) return []
+    const from = String(replyTarget.from?.[0]?.email || "").trim().toLowerCase()
+    const body = emailPlainText(replyTarget.body || replyTarget.snippet || "", 760)
+    const text = [replyTarget.subject ? `Subject: ${replyTarget.subject}` : "", body].filter(Boolean).join("\n")
+    return [{ _id: String(replyTarget.id || ""), text, mine: !!ownEmail && from === ownEmail }]
+  }, [replyTarget, ownEmail])
+  const emailAi = useInboxAi({
+    orgId: orgId || null,
+    accountId: orgId || "",
+    channel: "email",
+    conversationKey: replyTarget ? String(replyTarget.threadId || replyTarget.id || "") || null : null,
+    items: aiItems,
+  })
+
   const handleDisconnect = (grantId: string) => {
     if (!orgId) return
     disconnectEmail.mutate(
@@ -622,6 +643,7 @@ export function EmailClient({
                 onArchive={handleArchive}
                 onToggleStar={() => selectedMessage && handleToggleStar(selectedMessage.id)}
                 canConvertToOpportunity={Boolean(orgId) && Boolean(selectedMessage)}
+                ai={orgId ? emailAi : undefined}
                 onConvertToOpportunity={() => setConvertOpen(true)}
               />
             </div>
@@ -633,6 +655,7 @@ export function EmailClient({
           onOpenChange={setComposeOpen}
           mode={composeMode}
           originalMessage={composeOriginalMessage}
+          ai={orgId ? emailAi : undefined}
           onSend={handleSendEmail}
           onSendCampaign={handleSendCampaign}
           onGenerateDraft={handleGenerateDraft}

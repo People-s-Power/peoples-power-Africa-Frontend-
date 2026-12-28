@@ -14,12 +14,16 @@ export type SuggestAccount = { type: "member" | "organisation"; name?: string; c
 
 const cache = new Map<string, string[]>()
 const failed = new Set<string>()
+// One request per conversation + last message, even when an inbox renders the same thread twice (phone + desktop).
+const inflight = new Map<string, Promise<string[] | null>>()
 
 export function useSuggestedReplies(opts: {
 	cacheKey: string | null
 	lines: Line[]
 	account: SuggestAccount
 	profile?: { country?: string; city?: string }
+	/** Inbox channel (whatsapp, sms, email…); the server words the replies for it. Default: People Power Messages. */
+	channel?: string
 	debounceMs?: number
 }) {
 	const status = useAssistantStatus()
@@ -38,31 +42,54 @@ export function useSuggestedReplies(opts: {
 				return
 			}
 			if (!force && failed.has(key)) return setItems([])
+			const pending = !force && inflight.get(key)
+			if (pending) {
+				setLoading(true)
+				setItems([])
+				const list = await pending.catch(() => null)
+				if (latest.current.cacheKey !== key) return
+				setLoading(false)
+				setItems(list || cache.get(key) || [])
+				return
+			}
 			abort.current?.abort()
 			const ctrl = new AbortController()
 			abort.current = ctrl
 			setLoading(true)
 			setItems([])
-			const { lines, account, profile } = latest.current
+			const { lines, account, profile, channel } = latest.current
 			const place = (v?: string) => (typeof v === "string" && /[A-Za-z\u00C0-\u024F]/.test(v) ? v.trim().slice(0, 60) : "")
-			try {
+			const req = (async (): Promise<string[] | null> => {
 				const r = await fetch("/api/petition-assistant", {
 					method: "POST",
 					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ mode: "inbox-suggest", messages: lines.slice(-10), account, profile: { country: place(profile?.country), city: place(profile?.city) } }),
+					body: JSON.stringify({
+						mode: "inbox-suggest",
+						messages: lines.slice(-10),
+						account,
+						profile: { country: place(profile?.country), city: place(profile?.city) },
+						...(channel && channel !== "native" ? { channel } : {}),
+					}),
 					signal: ctrl.signal,
 				})
 				const data = await r.json().catch(() => null)
 				const list = Array.isArray(data?.suggestions) ? data.suggestions.filter((s: any) => typeof s === "string" && s.trim()).slice(0, 3) : []
-				if (abort.current !== ctrl) return
 				if (!r.ok || !list.length) {
 					failed.add(key)
-					setItems([])
-				} else {
-					cache.set(key, list)
-					failed.delete(key)
-					setItems(list)
+					return null
 				}
+				cache.set(key, list)
+				failed.delete(key)
+				return list
+			})()
+			inflight.set(key, req)
+			req.catch(() => null).then(() => {
+				if (inflight.get(key) === req) inflight.delete(key)
+			})
+			try {
+				const list = await req
+				if (abort.current !== ctrl) return
+				setItems(list || [])
 			} catch (e: any) {
 				if (e?.name !== "AbortError") failed.add(key)
 			} finally {

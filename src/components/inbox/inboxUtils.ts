@@ -28,6 +28,67 @@ export function suggestLines(messages: any[] | undefined, mine: (m: any) => bool
 		.map((m) => ({ role: mine(m) ? ("mine" as const) : ("theirs" as const), text: m.text.trim().slice(0, 800) }))
 }
 
+/**
+ * A message of any inbox in the shape the helpers above expect. The workspace channel inboxes (WhatsApp, SMS,
+ * Telegram, Messenger, Instagram, X, the unified timeline, email) each store messages differently.
+ */
+export type ChatItem = { _id: string; text: string; mine: boolean; type?: string }
+
+export function toChatItems(
+	items: any[] | undefined,
+	pick: { text: (m: any) => unknown; mine: (m: any) => boolean; id?: (m: any) => unknown; type?: (m: any) => string | undefined },
+): ChatItem[] {
+	if (!Array.isArray(items)) return []
+	return items
+		.filter(Boolean)
+		.map((m, i) => {
+			const t = pick.text(m)
+			const id = pick.id ? pick.id(m) : m?._id ?? m?.id
+			return { _id: String(id ?? `i${i}`), text: typeof t === "string" ? t : "", mine: !!pick.mine(m), type: pick.type ? pick.type(m) : undefined }
+		})
+}
+
+export const isMineItem = (m: ChatItem): boolean => !!m && m.mine === true
+
+/**
+ * When to ask for suggested replies, and what to send: a cache key (conversation + last message) only when the
+ * latest message is an enquiry from the other side, plus the last text lines.
+ */
+export function suggestPlan(items: ChatItem[], conversationKey: string | null | undefined): { key: string | null; lines: { role: ChatRole; text: string }[] } {
+	const last = items.length ? items[items.length - 1] : null
+	const key = conversationKey && last && needsReply(last, isMineItem) ? `${conversationKey}:${last._id || items.length}` : null
+	return { key, lines: key ? suggestLines(items, isMineItem) : [] }
+}
+
+/** Email HTML → plain text for the AI: no tags, styles or scripts, entities decoded, quoted history cut off. */
+export function emailPlainText(html: unknown, max = 800): string {
+	let s = typeof html === "string" ? html : ""
+	s = s
+		.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, " ")
+		.replace(/<blockquote[\s\S]*?<\/blockquote>/gi, " ")
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<\/(p|div|li|tr|h[1-6])>/gi, "\n")
+		.replace(/<[^>]+>/g, " ")
+		.replace(/&nbsp;/gi, " ")
+		.replace(/&lt;/gi, "<")
+		.replace(/&gt;/gi, ">")
+		.replace(/&quot;/gi, '"')
+		.replace(/&#39;|&apos;/gi, "'")
+		.replace(/&amp;/gi, "&")
+	// Drop the quoted earlier message ("On Mon, 1 Jan … wrote:" / "-----Original Message-----" and "> " lines).
+	const cut = s.search(/\n\s*(On .{4,200}wrote:|-{2,}\s*Original Message\s*-{2,}|From: .+\nSent: )/i)
+	if (cut > 0) s = s.slice(0, cut)
+	s = s
+		.split("\n")
+		.filter((l) => !/^\s*>/.test(l))
+		.join("\n")
+		.replace(/[ 	]+/g, " ")
+		.replace(/\s*\n\s*/g, "\n")
+		.replace(/\n{2,}/g, "\n")
+		.trim()
+	return s.slice(0, max).trim()
+}
+
 export const msgTime = (m: any): Date | null => {
 	const v = m?.createdAt || m?.date || m?.updatedAt
 	const d = v ? new Date(v) : null

@@ -26,6 +26,8 @@ import { ConvertOpportunityModal } from "@/components/crm/ConvertOpportunityModa
 import { ComposerInputWithTemplates } from "@/components/omnichannel/ComposerInputWithTemplates"
 import axios from "axios"
 import { SERVER_URL } from "utils/constants"
+import { AiReplyTag, InboxAiButton, InboxSuggestions, useInboxAi } from "@/components/inbox/InboxAi"
+import { toChatItems } from "@/components/inbox/inboxUtils"
 
 interface QuickReply {
 	_id: string
@@ -80,6 +82,10 @@ export function WhatsappChatView({ orgId, conversation, onClose }: WhatsappChatV
 			return String(left.id || "").localeCompare(String(right.id || ""))
 		})
 	}, [data?.messages])
+
+	// The one ✨ AI button (WhatsApp auto-reply for this organisation + Suggested replies) and its chips.
+	const aiItems = useMemo(() => toChatItems(messages, { id: (m) => m?.id, text: (m) => m?.body, mine: (m) => m?.direction === "outbound" }), [messages])
+	const ai = useInboxAi({ orgId: orgId || null, accountId: orgId, channel: "whatsapp", conversationKey: conversation?.id ? String(conversation.id) : null, items: aiItems })
 
 	useEffect(() => {
 		const nextName = conversation.customerName || ""
@@ -245,9 +251,9 @@ export function WhatsappChatView({ orgId, conversation, onClose }: WhatsappChatV
 	return (
 		<div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#eef4ef] dark:bg-zinc-950 lg:rounded-2xl lg:border lg:border-[#d8e3db] dark:lg:border-zinc-800">
 			{/* Header */}
-			<div className="z-10 flex items-center justify-between border-b border-[#d8e3db] bg-white/95 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-				<div className="flex items-center gap-3 flex-1">
-					<Avatar className="h-10 w-10 border border-border">
+			<div className="z-10 flex flex-wrap items-center justify-between gap-y-2 border-b border-[#d8e3db] bg-white/95 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+				<div className="flex min-w-[10rem] flex-1 items-center gap-3">
+					<Avatar className="h-10 w-10 shrink-0 border border-border">
 						<AvatarImage src={conversation.metadata.customerProfilePicUrl || "/placeholder.svg"} />
 						<AvatarFallback className="bg-primary/10 text-primary">
 							<User className="h-5 w-5" />
@@ -304,7 +310,8 @@ export function WhatsappChatView({ orgId, conversation, onClose }: WhatsappChatV
 						) : null}
 					</div>
 				</div>
-				<div className="flex items-center gap-2">
+				<div className="ml-auto flex shrink-0 items-center gap-2">
+					<InboxAiButton ai={ai} />
 					<Button variant="secondary" size="sm" className="h-8" onClick={() => setConvertOpen(true)}>
 						Save as lead
 					</Button>
@@ -354,6 +361,7 @@ export function WhatsappChatView({ orgId, conversation, onClose }: WhatsappChatV
 											: "bg-white border-[#dce6de] dark:bg-zinc-800 dark:border-zinc-700 text-foreground rounded-tl-md",
 									)}
 								>
+									<AiReplyTag msg={msg} />
 									<p className="whitespace-pre-wrap">{msg.body}</p>
 									<div className="mt-1 flex items-center justify-end gap-1">
 										<span
@@ -401,6 +409,7 @@ export function WhatsappChatView({ orgId, conversation, onClose }: WhatsappChatV
 							</button>
 						</div>
 					)}
+					<InboxSuggestions ai={ai} onPick={(text) => setInputText(text)} />
 					<form onSubmit={handleSendMessage} className="relative flex w-full min-w-0 items-end gap-2">
 						{/* Mobile action tray */}
 						<div className="relative shrink-0 pb-0.5 lg:hidden">

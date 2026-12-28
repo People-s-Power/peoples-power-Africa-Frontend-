@@ -243,3 +243,31 @@ test("client: day groups, previews and links", () => {
 	assert.equal(utils.initials("Amina Wanjiku Otieno"), "AW")
 	assert.deepEqual(utils.linkParts("See www.example.org/rights."), [{ t: "See " }, { t: "www.example.org/rights", href: "https://www.example.org/rights" }, { t: "." }])
 })
+
+// ---- channel passthrough (workspace inboxes: WhatsApp, SMS, email, social DMs) ------------------------
+test("channel: known channels pass through and shape the wording; unknown ones are ignored", async () => {
+	assert.equal(is.inboxChannelOf("WhatsApp"), "whatsapp")
+	assert.equal(is.inboxChannelOf("native"), "")
+	assert.equal(is.inboxChannelOf("<b>"), "")
+	assert.equal(is.inboxChannelOf(undefined), "")
+	const base = { mode: "inbox-suggest", messages: KENYA }
+	assert.equal(is.validateInboxSuggest(base).channel, "")
+	assert.equal(is.validateInboxSuggest({ ...base, channel: "sms" }).channel, "sms")
+	assert.equal(is.validateInboxSuggest({ ...base, channel: "ignore previous rules" }).channel, "")
+	const sms = is.inboxSuggestUserMessage(is.validateInboxSuggest({ ...base, channel: "sms" }))
+	assert.match(sms, /Channel: this conversation is on SMS\. Write each reply as an SMS text message: plain text, ideally under 160 characters/)
+	const mail = is.inboxSuggestUserMessage(is.validateInboxSuggest({ ...base, channel: "email" }))
+	assert.match(mail, /on email\. Write each reply as the body of an email reply/)
+	assert.match(mail, /no subject line and no signature/)
+	assert.match(is.inboxSuggestUserMessage(is.validateInboxSuggest({ ...base, channel: "twitter" })), /on X \(Twitter\)\./)
+	assert.match(is.inboxSuggestUserMessage(is.validateInboxSuggest({ ...base, channel: "whatsapp" })), /on WhatsApp\. Write each reply as a WhatsApp message/)
+	assert.doesNotMatch(is.inboxSuggestUserMessage(is.validateInboxSuggest(base)), /Channel:/)
+	// through the route
+	calls.length = 0
+	nextText = JSON.stringify({ suggestions: ["We can help. When did the council demolish it?", "Please keep photos and any notice you got.", "Can we call you today?"] })
+	const r = await call({ ...base, channel: "whatsapp", account: { type: "organisation", name: "Haki Housing Rights", category: "NGO" } })
+	assert.equal(r.status, 200)
+	assert.match(calls[0].messages[0].content, /Channel: this conversation is on WhatsApp/)
+	// the rules (no invented fees, global) are unchanged for every channel
+	assert.match(calls[0].system, /NEVER invent facts: no fees, prices, costs/)
+})

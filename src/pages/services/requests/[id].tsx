@@ -5,6 +5,10 @@
  * what you sent (intake), documents, and the disclaimer.
  */
 import CompactAssist from "components/petition-assistant/CompactAssist"
+import { InboxAiButton, InboxSuggestions, useInboxAi } from "components/inbox/InboxAi"
+import { toChatItems } from "components/inbox/inboxUtils"
+import { UserAtom } from "atoms/UserAtom"
+import { useRecoilValue } from "recoil"
 import PayPanel from "components/services/PayPanel"
 import { Disclaimer, ErrorBox, Shell, Skeleton, StatusChip } from "components/services/ServicesUi"
 import { kb } from "components/services/FilePicker"
@@ -13,7 +17,7 @@ import FrontLayout from "layout/FrontLayout"
 import Head from "next/head"
 import Link from "next/link"
 import { useRouter } from "next/router"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import {
 	apiError,
 	fmtDate,
@@ -55,6 +59,11 @@ const RequestDetail = (): JSX.Element => {
 	const [confirmCancel, setConfirmCancel] = useState(false)
 	const [reply, setReply] = useState("")
 	const [replyErr, setReplyErr] = useState("")
+
+	// AI button (Suggested replies only: this is the member's own thread with the People Power team) + chips.
+	const me: any = useRecoilValue(UserAtom)
+	const aiItems = useMemo(() => toChatItems(req?.messages, { id: (m) => m?._id || m?.at, text: (m) => m?.text, mine: (m) => m?.from === "member" }), [req?.messages])
+	const ai = useInboxAi({ orgId: null, asOrg: false, noAutoReply: true, accountId: String(me?.id || me?._id || ""), channel: "native", conversationKey: req?._id ? `service:${req._id}` : null, items: aiItems })
 
 	const on401 = (e: any) => {
 		if (e?.response?.status === 401) {
@@ -343,7 +352,10 @@ const RequestDetail = (): JSX.Element => {
 				) : null}
 
 				<div className={`pcard ${req.status === "needs_info" ? "tint" : ""}`}>
-					<h2 className="ct">Messages</h2>
+					<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+						<h2 className="ct">Messages</h2>
+						{!FINAL.includes(req.status) && req.status !== "awaiting_payment" && <InboxAiButton ai={ai} />}
+					</div>
 					{!req.messages?.length ? (
 						<p className="mut">No messages yet. If our team needs anything, it will show here.</p>
 					) : (
@@ -366,6 +378,7 @@ const RequestDetail = (): JSX.Element => {
 					{!FINAL.includes(req.status) && req.status !== "awaiting_payment" && (
 						<form onSubmit={send} className="field" style={{ marginTop: 12, marginBottom: 0 }}>
 							<label htmlFor="reply">{req.status === "needs_info" ? "Answer our question" : "Write to our team"}</label>
+							<InboxSuggestions ai={ai} onPick={(text) => setReply(text)} />
 							<textarea id="reply" className="inp" style={{ minHeight: 80 }} maxLength={4000} value={reply} onChange={(e) => setReply(e.target.value)} />
 							<div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
 								<button type="submit" className="pbtn dark sm" disabled={!!busy || !reply.trim()}>

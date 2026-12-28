@@ -21,7 +21,8 @@ import AppointmentModal from "./modals/AppointmentModal"
 import { CallInitiator } from "./calls/callInitiator"
 import { MessagingTabs } from "./messagingTab"
 import { checkAccess } from "@/utils/checkAccess"
-import { MagicAIToggle } from "@/components/ai/MagicAIToggle"
+import { InboxAiButton, InboxSuggestions, AiReplyTag, useInboxAi } from "@/components/inbox/InboxAi"
+import { toChatItems } from "@/components/inbox/inboxUtils"
 import { StandaloneOmnichannelInbox } from "./omnichannel/StandaloneOmnichannelInbox"
 import { ComposerInputWithTemplates } from "./omnichannel/ComposerInputWithTemplates"
 import { ComposerActionToolbar } from "./omnichannel/ComposerActionToolbar"
@@ -1002,6 +1003,34 @@ const MessagesComponent = ({
 	)
 	const activeConversationUser = useMemo(() => (show ? getConversationDisplayUser(show) : null), [show, activeEntityId])
 
+	// One ✨ AI button for this inbox (same as People Power Messages): the organisation's chat auto-reply and
+	// Taking requests (owner/team only), and Suggested replies above the composer for everyone.
+	const aiIsOrg = activeEntityType === "org" && !!activeEntityId && activeEntityId !== String(user?.id || "")
+	const aiOrgId = aiIsOrg ? activeEntityId : externalChannelsOrgId || null
+	const aiItems = useMemo(
+		() =>
+			toChatItems(show?.messages, {
+				text: (m) => (m?.type === "audio_call" || m?.type === "video_call" ? "" : m?.text),
+				mine: (m) => String(m?.from || "") === activeEntityId || (!!active?.id && m?.from === active.id) || (!!active?._id && m?.from === active._id),
+				type: (m) => m?.type,
+			}),
+		[show, activeEntityId, active],
+	)
+	const onNativeTab = activeChannel === "messages"
+	const inboxAi = useInboxAi({
+		// Only while the People Power chat tab is open (the other tabs have their own AI button).
+		orgId: onNativeTab ? aiOrgId : null,
+		asOrg: aiIsOrg,
+		accountId: activeEntityId,
+		channel: "native",
+		takingRequests: true,
+		orgName: aiIsOrg ? activeEntitySource?.name : undefined,
+		orgCategory: aiIsOrg ? activeEntitySource?.category : undefined,
+		conversationKey: onNativeTab && show ? getConversationId(show) || null : null,
+		items: aiItems,
+		profile: { country: user?.country, city: (user as any)?.city },
+	})
+
 	useEffect(() => {
 		if (!currentUserId || !activeEntityId || shouldDeferMessagesFetch) return
 
@@ -1367,8 +1396,8 @@ const MessagesComponent = ({
 													)}
 												</div>
 											</div>
-											<div className="flex shrink-0 items-center justify-end gap-2">
-												{externalChannelsOrgId && <MagicAIToggle orgId={externalChannelsOrgId} channel="native" size="sm" />}
+											<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+												{(aiOrgId || activeEntityId) && <InboxAiButton ai={inboxAi} />}
 												{isClient && show?.users?.[0]?._id && (active?.id || active?._id) && (
 													<CallInitiator
 														targetUserName={getConversationDisplayName(show)}
@@ -1404,6 +1433,7 @@ const MessagesComponent = ({
 												item.from === active.id || item.from === active._id ? (
 													<div key={getMessageKey(item, index)} className="group mb-4 flex items-start justify-end">
 														<div className="flex max-w-[78%] flex-col break-words rounded-[20px] rounded-br-md border border-[#d7ebc7] bg-[linear-gradient(180deg,#e7f8d8_0%,#daf1c8_100%)] p-3.5 text-sm text-[#00401C] shadow-[0_8px_24px_rgba(109,154,84,0.12)] md:max-w-[62%]">
+															<AiReplyTag msg={item} />
 															<div className="flex justify-between gap-x-4">
 																{item.type === "audio_call" && (
 																	<div className="flex gap-x-4 rounded bg-black/20 p-2">
@@ -1463,6 +1493,7 @@ const MessagesComponent = ({
 												) : (
 													<div key={getMessageKey(item, index)} className="mb-4 flex items-start justify-start">
 														<div className="flex max-w-[78%] flex-col break-words rounded-[20px] rounded-bl-md border border-[#dde8e1] bg-white p-3.5 text-sm text-[#00401C] shadow-[0_8px_24px_rgba(16,24,40,0.06)] md:max-w-[62%]">
+															<AiReplyTag msg={item} />
 															{item.type === "audio_call" && (
 																<div className="flex gap-x-4 rounded bg-black/10 p-2">
 																	<Phone color="#4b5563" />
@@ -1553,7 +1584,7 @@ const MessagesComponent = ({
 																		xmlns="http://www.w3.org/2000/svg"
 																		width="20"
 																		height="20"
-																		fill={rating >= value ? "#F7A607" : "#D9D9D9"}
+																		fill={rating >= value ? "#18C73E" : "#D9D9D9"}
 																		className="bi bi-star-fill"
 																		viewBox="0 0 16 16"
 																	>
@@ -1578,6 +1609,7 @@ const MessagesComponent = ({
 														))}
 													</div>
 												) : null}
+												{star === false && <InboxSuggestions ai={inboxAi} onPick={(text) => setMessage(text)} />}
 												{star === false ? (
 													<div className="flex items-end gap-3">
 														<button

@@ -8,23 +8,37 @@
  *   3. Suggested replies — everyone, per account, saved in this browser.
  * The button shows a green dot while any AI feature is on.
  */
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import axios from "axios"
 import styles from "./Inbox.module.scss"
 import {
+	AiChannel,
 	AutoReplyState,
 	HIDDEN,
 	REQUESTS_HIDDEN,
 	RequestsState,
+	SWITCH_CHANNELS,
+	infoStateFromNativeAnswer,
+	SUGGEST_PREF_EVENT,
 	accountKey,
+	aiFootLine,
+	autoReplyLine,
 	autoReplyOn,
+	channelAutoReplyOn,
+	channelLabel,
+	channelStateFromServer,
 	hideOnStatus,
 	readSuggestPref,
 	requestsFromServer,
 	requestsLine,
+	stateFromConfig,
 	stateFromServer,
 	writeSuggestPref,
 } from "./aiSettings"
+
+// useLayoutEffect without the server-render warning (the panel is positioned in the browser only).
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect
 
 const cache = new Map<string, AutoReplyState>()
 const requestsCache = new Map<string, RequestsState>()
@@ -77,52 +91,78 @@ export function useTakingRequests(orgId: string | null) {
 	return { state, toggle }
 }
 
-/** State of the organisation's AI auto-reply switch, with an optimistic toggle that rolls back on error. */
-export function useAutoReply(orgId: string | null) {
-	const [state, setState] = useState<AutoReplyState>(() => (orgId && cache.get(orgId)) || (orgId ? { ...HIDDEN, status: "loading" } : HIDDEN))
-	const current = useRef(orgId)
-	current.current = orgId
+/**
+ * State of the organisation's AI auto-reply switch for one inbox channel, with an optimistic toggle that rolls back
+ * on error. `native` (People Power Messages) reads GET /organization/ai-config/auto-reply as before. Other channels
+ * ask the same route with `channel`: a server that knows per-channel switches answers for that channel; an older
+ * one answers for native chat only, which still proves this account is the owner/team, and the channel's own flag
+ * is then read from the organisation's AI config (only for the channels that server can save).
+ */
+export function useAutoReply(orgId: string | null, channel: AiChannel = "native") {
+	const key = orgId ? `${orgId}:${channel}` : ""
+	const [state, setState] = useState<AutoReplyState>(() => (key && cache.get(key)) || (key ? { ...HIDDEN, status: "loading" } : HIDDEN))
+	const current = useRef(key)
+	current.current = key
 
-	const put = useCallback((id: string, next: AutoReplyState) => {
-		if (next.status === "ready" && !next.saving) cache.set(id, { ...next, error: "" })
-		if (current.current === id) setState(next)
+	const put = useCallback((k: string, next: AutoReplyState) => {
+		if (next.status === "ready" && !next.saving) cache.set(k, { ...next, error: "" })
+		if (current.current === k) setState(next)
 	}, [])
 
 	useEffect(() => {
-		if (!orgId) return setState(HIDDEN)
-		const cached = cache.get(orgId)
+		if (!orgId || !key) return setState(HIDDEN)
+		const cached = cache.get(key)
 		setState(cached || { ...HIDDEN, status: "loading" })
 		let live = true
-		axios
-			.get(`/organization/ai-config/auto-reply`, { params: { orgId } })
-			.then((r) => live && put(orgId, stateFromServer(r?.data)))
-			.catch((e) => {
-				if (!live) return
-				// Not the owner/team, or a server without the switch: no switch, no error.
-				if (hideOnStatus(e?.response?.status) || !cached) put(orgId, HIDDEN)
-			})
+		const fail = (e: any) => {
+			if (!live) return
+			// Not the owner/team, or a server without the switch: no switch, no error.
+			if (hideOnStatus(e?.response?.status) || !cached) put(key, HIDDEN)
+		}
+		if (channel === "native") {
+			axios
+				.get(`/organization/ai-config/auto-reply`, { params: { orgId } })
+				.then((r) => live && put(key, stateFromServer(r?.data)))
+				.catch(fail)
+		} else {
+			axios
+				.get(`/organization/ai-config/auto-reply`, { params: { orgId, channel } })
+				.then((r) => {
+					if (!live) return
+					const direct = channelStateFromServer(r?.data, channel)
+					if (direct) return put(key, direct)
+					// Older server (native-only answer): WhatsApp/social are shown as information, SMS/email read the config.
+					const info = infoStateFromNativeAnswer(r?.data, channel)
+					if (info) return put(key, info)
+					if (!SWITCH_CHANNELS.includes(channel) || stateFromServer(r?.data).status !== "ready") return put(key, HIDDEN)
+					return axios.get(`/organization/ai-config`, { params: { orgId } }).then((c) => live && put(key, stateFromConfig(c?.data, channel)))
+				})
+				.catch(fail)
+		}
 		return () => {
 			live = false
 		}
-	}, [orgId, put])
+	}, [orgId, channel, key, put])
 
 	const toggle = useCallback(
 		async (next: boolean) => {
-			const id = current.current
-			if (!id || state.status !== "ready" || state.saving) return
+			const k = current.current
+			const id = orgId
+			// Only switch channels (People Power chat, SMS, email) are written; WhatsApp is set per chat.
+			if (!k || !id || state.status !== "ready" || state.saving || state.control !== "switch") return
 			const before = state
-			put(id, { ...state, on: next && state.enabled, saving: true, error: "" })
+			put(k, { ...state, on: next && state.enabled, saving: true, error: "" })
 			try {
-				// The same write ExpertHub's switch makes: only the native channel flag changes.
-				const r = await axios.put(`/organization/ai-config`, { orgId: id, channels: { native: next } })
+				// The same write ExpertHub's switch makes: only this channel's flag changes.
+				const r = await axios.put(`/organization/ai-config`, { orgId: id, channels: { [channel]: next } })
 				const cfg = r?.data?.aiAssistant || r?.data
-				const on = cfg && typeof cfg === "object" ? autoReplyOn(cfg) : next && before.enabled
-				put(id, { ...before, on, enabled: cfg?.enabled !== false, saving: false, error: "" })
+				const on = cfg && typeof cfg === "object" ? (channel === "native" ? autoReplyOn(cfg) : channelAutoReplyOn(cfg, channel)) : next && before.enabled
+				put(k, { ...before, on, enabled: cfg?.enabled !== false, saving: false, error: "" })
 			} catch (e: any) {
-				put(id, { ...before, saving: false, error: hideOnStatus(e?.response?.status) ? "Only the organisation's owner and team can change this." : "Couldn't change it. Check your connection and try again." })
+				put(k, { ...before, saving: false, error: hideOnStatus(e?.response?.status) ? "Only the organisation's owner and team can change this." : "Couldn't change it. Check your connection and try again." })
 			}
 		},
-		[state, put],
+		[state, put, orgId, channel],
 	)
 
 	return { state, toggle }
@@ -132,7 +172,22 @@ export function useAutoReply(orgId: string | null) {
 export function useSuggestPref(isOrg: boolean, id: string) {
 	const key = accountKey(isOrg, id)
 	const [on, setOn] = useState(true)
-	useEffect(() => setOn(readSuggestPref(key)), [key])
+	useEffect(() => {
+		setOn(readSuggestPref(key))
+		// Another AI button for the same account (e.g. the email viewer and its reply window) changed it.
+		const sync = (e: any) => {
+			if (!e?.detail || e.detail.key === key) setOn(readSuggestPref(key))
+		}
+		const onStorage = (e: StorageEvent) => {
+			if (!e.key || e.key === "pp_inbox_ai_suggest") setOn(readSuggestPref(key))
+		}
+		window.addEventListener(SUGGEST_PREF_EVENT, sync)
+		window.addEventListener("storage", onStorage)
+		return () => {
+			window.removeEventListener(SUGGEST_PREF_EVENT, sync)
+			window.removeEventListener("storage", onStorage)
+		}
+	}, [key])
 	const set = useCallback(
 		(next: boolean) => {
 			setOn(next)
@@ -167,6 +222,8 @@ export default function AiControl({
 	onSuggest,
 	requests = REQUESTS_HIDDEN,
 	onRequests,
+	channel = "native",
+	floating = false,
 }: {
 	orgName: string
 	isOrg: boolean
@@ -176,14 +233,63 @@ export default function AiControl({
 	onSuggest: (v: boolean) => void
 	requests?: RequestsState
 	onRequests?: (v: boolean) => void
+	/** The inbox this button sits in; auto-reply is that channel's switch. Default: People Power Messages. */
+	channel?: AiChannel
+	/**
+	 * Open the panel on top of the page (fixed, under the button, kept on screen) instead of inside the header.
+	 * For inboxes whose header sits in a clipped or stacked container (the organisation workspace).
+	 * Stacked above the workspace's floating phone button (z-index 9999).
+	 */
+	floating?: boolean
 }): JSX.Element {
 	const [open, setOpen] = useState(false)
+	const wrapRef = useRef<HTMLDivElement>(null)
+	const panelRef = useRef<HTMLDivElement>(null)
+	const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
+	useIsoLayoutEffect(() => {
+		if (!open || !floating) return
+		const place = () => {
+			const r = wrapRef.current?.getBoundingClientRect()
+			if (!r) return
+			// Right edge under the button's right edge, but always fully on screen (12px margin).
+			const width = Math.min(320, window.innerWidth - 24)
+			const left = Math.min(Math.max(12, Math.round(r.right - width)), Math.max(12, window.innerWidth - width - 12))
+			setPos({ top: Math.round(r.bottom + 6), left, width })
+		}
+		place()
+		window.addEventListener("resize", place)
+		window.addEventListener("scroll", place, true)
+		return () => {
+			window.removeEventListener("resize", place)
+			window.removeEventListener("scroll", place, true)
+		}
+	}, [open, floating])
+	// Close on a tap outside, also where a parent (backdrop-filter, transform) would trap the fixed backdrop.
+	useEffect(() => {
+		if (!open) return
+		const onDown = (e: MouseEvent | TouchEvent) => {
+			const t = e.target as Node
+			if (wrapRef.current?.contains(t) || panelRef.current?.contains(t)) return
+			setOpen(false)
+		}
+		const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
+		document.addEventListener("mousedown", onDown)
+		document.addEventListener("touchstart", onDown)
+		document.addEventListener("keydown", onKey)
+		return () => {
+			document.removeEventListener("mousedown", onDown)
+			document.removeEventListener("touchstart", onDown)
+			document.removeEventListener("keydown", onKey)
+		}
+	}, [open])
 	const showAuto = isOrg && auto.status !== "hidden"
 	const showRequests = isOrg && !!onRequests && requests.status !== "hidden"
-	const title = showRequests ? "Inbox settings" : "AI in Messages"
-	const anyOn = suggestOn || (showAuto && auto.on)
+	const title = showRequests ? "Inbox settings" : channel === "native" ? "AI in Messages" : `AI in ${channel === "email" ? "Email" : channelLabel(channel)}`
+	const autoSwitch = auto.control === "switch"
+	const anyOn = suggestOn || (showAuto && auto.enabled && (autoSwitch ? auto.on : auto.control === "per_conversation"))
+	const wrapPanel = (node: JSX.Element) => (floating ? createPortal(node, document.body) : node)
 	return (
-		<div className={styles.menuWrap}>
+		<div className={styles.menuWrap} ref={wrapRef}>
 			<button
 				type="button"
 				className={`${styles.aiBtn} ${anyOn ? styles.aiBtnOn : ""}`}
@@ -197,10 +303,17 @@ export default function AiControl({
 				<span className={styles.aiBtnText}>AI</span>
 				{anyOn && <i className={styles.aiDot} aria-hidden="true" />}
 			</button>
-			{open && (
-				<>
-					<div className={styles.backdrop} onClick={() => setOpen(false)} />
-					<div className={styles.aiPanel} role="dialog" aria-label={title}>
+			{open && (floating ? !!pos && typeof document !== "undefined" : true) &&
+				wrapPanel(
+					<>
+					<div className={styles.backdrop} style={floating ? { zIndex: 10000 } : undefined} onClick={() => setOpen(false)} />
+					<div
+						ref={panelRef}
+						className={styles.aiPanel}
+						role="dialog"
+						aria-label={title}
+						style={floating && pos ? { position: "fixed", top: pos.top, left: pos.left, right: "auto", width: pos.width, zIndex: 10001, maxHeight: `calc(100vh - ${pos.top + 12}px)`, overflowY: "auto" } : undefined}
+					>
 						<div className={styles.aiPanelHead}>
 							<span className={styles.aiPanelTitle}>
 								<Spark size={15} /> {title}
@@ -216,16 +329,13 @@ export default function AiControl({
 								<div className={styles.aiRowText}>
 									<span className={styles.aiRowTitle}>AI auto-reply</span>
 									<span className={styles.aiRowSub}>
-										{auto.status === "loading"
-											? "Checking…"
-											: !auto.enabled
-												? `AI is switched off for ${orgName} in its AI settings, so nothing is sent automatically.`
-												: auto.on
-													? `On: AI answers new messages to ${orgName} straight away, as ${orgName}.`
-													: "Off: only your team replies."}
+										{autoReplyLine(orgName, channel, auto)}
+										{auto.status === "ready" && auto.enabled && auto.control === "per_conversation" && channel === "whatsapp"
+											? " Turn it on or off with AI On/Off in the WhatsApp chat list."
+											: ""}
 									</span>
 								</div>
-								<Switch on={auto.on} onChange={onAuto} label="AI auto-reply" disabled={auto.status !== "ready" || auto.saving} />
+								{autoSwitch && <Switch on={auto.on} onChange={onAuto} label="AI auto-reply" disabled={auto.status !== "ready" || auto.saving} />}
 							</div>
 						)}
 						{showAuto && auto.error && <div className={styles.aiError}>{auto.error}</div>}
@@ -246,14 +356,10 @@ export default function AiControl({
 							</div>
 							<Switch on={suggestOn} onChange={onSuggest} label="Suggested replies" />
 						</div>
-						<div className={styles.aiFoot}>
-							{showAuto
-								? `Auto-reply covers every conversation of ${orgName} except Find NGO/Lawyer requests (the same switch as on ExpertHub). Suggested replies are saved for this account on this device.`
-								: "Saved for this account on this device."}
-						</div>
+						<div className={styles.aiFoot}>{aiFootLine(orgName, channel, showAuto)}</div>
 					</div>
-				</>
-			)}
+					</>,
+				)}
 		</div>
 	)
 }

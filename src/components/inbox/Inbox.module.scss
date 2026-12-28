@@ -1578,3 +1578,10 @@ $border: #e3ebe6;
 .bubbleMine .aiLabel {
 	color: $deep !important;
 }
+// Suggested-reply chips in the other inboxes (organisation workspace channels, service requests): same chips,
+// a little breathing room above the composer of those layouts.
+.suggestScope {
+	min-width: 0;
+	max-width: 100%;
+	padding: 8px 2px 0;
+}
