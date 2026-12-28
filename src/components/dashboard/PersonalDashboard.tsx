@@ -75,9 +75,10 @@ const PersonalDashboard = ({ user }: { user: any }): JSX.Element => {
 				tabs={[
 					{ key: "summary", label: "Summary" },
 					{ key: "content", label: "Manage content" },
+					{ key: "messages", label: "Messages" },
 				]}
 				active={active}
-				onChange={setActive}
+				onChange={(key) => (key === "messages" ? router.push("/messages") : setActive(key))}
 			/>
 			<div className="mt-4 md:mt-5">
 				{active === "summary" ? (
