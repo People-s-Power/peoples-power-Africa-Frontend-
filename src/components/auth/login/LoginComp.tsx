@@ -1,8 +1,7 @@
 import axios from "axios"
-import cookie from "js-cookie"
 import Link from "next/link"
 import React, { useState } from "react"
-import { TOKEN_NAME } from "utils/constants"
+import { saveSession } from "utils/session"
 import { GOOGLE_SIGN_IN_ENABLED } from "utils/siteConfig"
 import { friendlyError, isValidEmail } from "utils/authFlow"
 import GoogleAuthComp from "../GoogleAuth"
@@ -44,8 +43,7 @@ const LoginComp = ({
 		setLoading(true)
 		try {
 			const { data } = await axios.post("/auth/login", { email: info.email.trim(), password: info.password })
-			cookie.set("user_id", data?.id)
-			cookie.set(TOKEN_NAME, data?.token)
+			saveSession(data?.id, data?.token)
 			axios.defaults.headers.common["Authorization"] = "Bearer " + data?.token
 			onSuccess(data)
 		} catch (error) {
