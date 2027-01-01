@@ -4,8 +4,6 @@ import Head from "next/head"
 import dynamic from "next/dynamic"
 import { useRouter } from "next/router"
 import { useRecoilValue } from "recoil"
-import { ToastContainer } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
 
 import { UserAtom } from "atoms/UserAtom"
 import { ActiveAccountAtom } from "atoms/ActiveAccountAtom"
@@ -50,7 +48,6 @@ const MyCamp: NextPage = (props: any): JSX.Element => {
 					org={fallback}
 					overview={<OrgDashboard key={dashOrgId} orgId={dashOrgId} fallback={fallback} embedded />}
 				/>
-				<ToastContainer />
 			</>
 		)
 	}
@@ -72,7 +69,6 @@ const MyCamp: NextPage = (props: any): JSX.Element => {
 						)}
 					</div>
 				</div>
-				<ToastContainer />
 			</>
 		</FrontLayout>
 	)

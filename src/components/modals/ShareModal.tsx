@@ -1,43 +1,50 @@
 import { Modal, Popover, Whisper } from "rsuite"
-import React, { useState, useRef, useEffect } from "react"
-import axios from "axios"
+import React, { useState, useEffect } from "react"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import AdvertsComp from "components/AdvertsCard"
 import EventsCard from "components/EventsCard"
 import PetitionComp from "components/PetitionCard"
 import VictoryCard from "components/VictoryCard"
 import CampComp from "components/CampComp"
 import Updates from "components/updates"
+import { useActingProfile } from "hooks/use-acting-profile"
+import { interactionMessage, LOGIN_MESSAGE, shareTargetOf, shareToTimeline } from "utils/interactions"
 
-const ShareModal = ({ open, handelClick, orgs, single }: { open: boolean; handelClick(): void; orgs: any; single: any }) => {
+const ShareModal = ({ open, handelClick, single, onShared }: { open: boolean; handelClick(): void; single: any; onShared?: () => void }) => {
 	const author = useRecoilValue(UserAtom)
-	const [active, setActive] = useState<any>(author)
+	const { actor, orgs } = useActingProfile()
+	const [active, setActive] = useState<any>(null)
 	const [loading, setLoading] = useState(false)
 	const [body, setBody] = useState("")
+	const [error, setError] = useState("")
 
-	// useEffect(() => {
-	// 	console.log(single)
-	// })
+	// Start from the profile the member is acting as each time the box opens.
+	useEffect(() => {
+		if (!open) return
+		setActive(actor)
+		setError("")
+	}, [open, actor?.id])
 
 	const handleSubmit = async () => {
+		if (loading) return
+		if (!active) {
+			setError(LOGIN_MESSAGE)
+			return
+		}
 		setLoading(true)
+		setError("")
 		try {
-			const { data } = await axios.post("share", {
-				body: body,
-				author: active._id || active.id,
-				itemId: single._id,
-			})
-
-			console.log(data)
+			const id = String(active._id || active.id)
+			await shareToTimeline(single, body, { id, type: id === String(author?.id) ? "user" : "org" })
 			handelClick()
 			setBody("")
-			setLoading(false)
-			toast.success("Shared Successfully")
-		} catch (error) {
-			console.log(error)
+			toast.success("Shared to your timeline")
+			onShared?.()
+		} catch (err) {
+			setError(interactionMessage(err, "We couldn't share this. Please try again."))
+		} finally {
 			setLoading(false)
 		}
 	}
@@ -63,12 +70,17 @@ const ShareModal = ({ open, handelClick, orgs, single }: { open: boolean; handel
 				<Modal.Header>
 					<div className="border-b border-gray-200 p-3 w-full flex justify-between">
 						<Modal.Title>Share your thought</Modal.Title>
-						<button onClick={handleSubmit} className="p-1 bg-warning text-white rounded-sm w-20">
-							{loading ? "Loading..." : "Share"}
+						<button onClick={handleSubmit} disabled={loading} className="p-1 bg-warning text-white rounded-sm w-20">
+							{loading ? "Sharing..." : "Share"}
 						</button>
 					</div>
 				</Modal.Header>
 				<Modal.Body>
+					{error ? (
+						<div role="alert" className="mb-3 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+							{error}
+						</div>
+					) : null}
 					<Whisper placement="bottom" trigger="click" speaker={speaker}>
 						<div className="flex">
 							<img src={active?.image} className="w-10 h-10 rounded-full mr-4" alt="" />
@@ -81,11 +93,13 @@ const ShareModal = ({ open, handelClick, orgs, single }: { open: boolean; handel
 						onChange={(e) => setBody(e.target.value)}
 						name=""
 						className="w-full h-8 border border-white text-sm"
-						placeholder={"Write your thought about this " + single.__typename + "..."}
+						placeholder={"Write your thought about this " + shareTargetOf(single).kind + "..."}
 					></textarea>
 				</Modal.Body>
 				<div>
 					{(() => {
+						// A share of a share: the card would need the full original item.
+						if (single.itemId && single.itemType) return <div className="p-3 border rounded-md text-sm">{single.itemBody}</div>
 						switch (single.__typename) {
 							case "Advert":
 								return (
@@ -127,7 +141,6 @@ const ShareModal = ({ open, handelClick, orgs, single }: { open: boolean; handel
 					})()}
 				</div>
 			</Modal>
-			<ToastContainer />
 		</div>
 	)
 }

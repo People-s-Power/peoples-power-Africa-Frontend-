@@ -5,8 +5,7 @@ import { INTERESTED } from "@/workspace/apollo/queries/eventQuery"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import { apollo } from "apollo"
@@ -160,7 +159,6 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 					<Interaction post={event} />
 				</div>
 				{/* <EventModal open={open} handelClick={handelClick} /> */}
-				<ToastContainer />
 			</div>}
 
 			{show && <UnHideComp toggle={toggle} id={event._id} />}

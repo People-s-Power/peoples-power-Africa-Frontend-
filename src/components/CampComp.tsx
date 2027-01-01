@@ -2,14 +2,9 @@ import React, { useState, useEffect, useCallback } from "react"
 import ReactTimeAgo from "react-time-ago"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
 import Interaction from "./Interaction"
+import FollowLink from "./FollowLink"
 import HideComp from "./HideComp"
-import { SERVER_URL } from "utils/constants"
-import { FOLLOW } from "apollo/queries/generalQuery"
-import axios from "axios"
-import { print } from "graphql"
 import Link from "next/link"
 import UnHideComp from "./UnHideComp"
 import ImageCarousel from "./ImageCarousel"
@@ -27,7 +22,6 @@ interface IProps {
 const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IProps): JSX.Element => {
 	const author = useRecoilValue(UserAtom)
 	const [more, setMore] = useState(post.body?.length > 250 ? true : false)
-	const [following, setFollowing] = useState(false)
 	const [show, setShow] = useState(false)
 	// "Start Petition" on this post opens the petition form pre-filled from the post.
 	const [petitionOpen, setPetitionOpen] = useState(false)
@@ -51,32 +45,6 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 	}
 
 
-	function searchForValue(id) {
-		let matchingStrings = false;
-		for (const string of author.following) {
-			if (string.includes(id)) {
-				matchingStrings = true
-			}
-		}
-		return matchingStrings;
-	}
-
-	const follow = async (id) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author.id,
-					followId: id,
-				},
-			})
-			console.log(data)
-			setFollowing(true)
-		} catch (error) {
-			console.log(error)
-		}
-	}
-
 	return (
 		<div>
 			{
@@ -98,9 +66,7 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 								</div>
 							</Link>
 
-							{timeLine ? searchForValue(post.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-								{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(post.author._id)} className="cursor-pointer inline-block pp-press"><span className="px-1 sm:hidden">+</span> Follow</span>}
-							</div> : <HideComp id={post._id} toggle={toggle} />}
+							{timeLine ? <FollowLink profileId={post.author?._id} /> : <HideComp id={post._id} toggle={toggle} />}
 						</div>
 						<div className="text-sm my-1">{post.author.description?.slice(0, 70)} {post.author.description?.length > 100 && '...'}</div>
 					</div>
@@ -154,7 +120,6 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine }: IPro
 						) : null}
 					</div>
 					<Interaction post={post} />
-					<ToastContainer />
 				</div>
 			}
 			{show && <UnHideComp toggle={toggle} id={post._id} />}

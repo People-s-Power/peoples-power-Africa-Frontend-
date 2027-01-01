@@ -12,8 +12,7 @@ import { print } from "graphql"
 import { SERVER_URL } from "utils/constants"
 import { Tooltip, Whisper, Button, ButtonToolbar } from "rsuite"
 import { Modal } from "rsuite"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { PaystackButton, usePaystackPayment } from "react-paystack"
 import { useRecoilValue, useSetRecoilState } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
@@ -231,7 +230,6 @@ const Addadmin = () => {
 						</section>
 					</main>
 				</div>
-				<ToastContainer />
 				<Modal open={open} onClose={() => setOpen(!open)}>
 					<div>
 						<div className="p-4">Update Admin role</div>

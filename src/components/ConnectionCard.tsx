@@ -3,8 +3,6 @@ import { IUser } from "types/Applicant.types";
 import axios from 'axios';
 import { useRecoilValue } from "recoil";
 import { UserAtom } from "atoms/UserAtom";
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
 
 const ConnectionCard = ({ user, follow }: { user: IUser, follow:any }): JSX.Element => {
     // console.log(user)
@@ -26,7 +24,6 @@ const ConnectionCard = ({ user, follow }: { user: IUser, follow:any }): JSX.Elem
                     + Follow
                 </div>
             )}
-            <ToastContainer />
         </div>
     );
 };

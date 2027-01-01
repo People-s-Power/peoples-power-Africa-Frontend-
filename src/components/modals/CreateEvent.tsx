@@ -9,7 +9,7 @@ import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import NotificationCard from "components/NotificationCard"
 import Select from "react-select"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import FieldAssist, { AiNotice, AssistContext } from "components/petition-assistant/FieldAssist"
 
@@ -340,7 +340,6 @@ const CreateEvent = ({ open, handelClick, event, orgs }: { open: boolean; handel
 			{
 				notication && <NotificationCard hide={notication} msg={msg} link={link} close={() => setNotication(!notication)} />
 			}
-			<ToastContainer />
 		</>
 	)
 }

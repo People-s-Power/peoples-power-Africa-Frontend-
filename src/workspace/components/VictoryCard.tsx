@@ -5,8 +5,6 @@ import CreatePost from "@/workspace/components/modals/CreatePost"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Link from "next/link"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
 import { SHARE, LIKE, COMMENT, FOLLOW } from "@/workspace/apollo/queries/generalQuery"
 import axios from "axios"
 import { SERVER_URL } from "utils/constants"
@@ -105,7 +103,6 @@ const Victory = ({ post, timeLine, orgs }: IProps): JSX.Element => {
 				<CreatePost open={openPost} handelClick={handelClick} post={post} handelPetition={handelClick} orgs={null} />
 				<FindExpartModal author={author} open={openFindExpart} handelClose={() => setOpenFindExpart(false)} orgs={orgs} />
 				<StartPetition open={openPetition} handelClick={handelPetition} orgs={orgs} data={null} />
-				<ToastContainer />
 			</div>}
 
 			{show && <UnHideComp toggle={toggle} id={post._id} />}

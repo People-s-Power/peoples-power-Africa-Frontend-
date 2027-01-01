@@ -8,8 +8,7 @@ import { print } from "graphql"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import NotificationCard from "@/workspace/components/NotificationCard"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import * as CreateMeeting from "plugins/createMeeting"
 import { ChevronDown } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
@@ -288,7 +287,6 @@ const CreateEvent = ({
 			</Dialog>
 
 			{notication && <NotificationCard hide={notication} msg={msg} link={link} close={() => setNotication(!notication)} />}
-			<ToastContainer />
 		</>
 	)
 }

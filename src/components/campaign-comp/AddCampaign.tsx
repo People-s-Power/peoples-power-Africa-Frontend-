@@ -16,8 +16,7 @@ import type { PetitionDraft } from "components/petition-assistant/PetitionAssist
 import FieldAssist, { AiNotice, AssistField } from "components/petition-assistant/FieldAssist";
 import ImageAssist, { aiImageName } from "components/petition-assistant/ImageAssist";
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 
 interface IFile {
 	file: string;
@@ -312,7 +311,6 @@ const AddCampaign = ({ category }: { category: string }): JSX.Element => {
 				{query.step === "promote" && <PromoteComp />}
 				<LoginModal show={show} onHide={() => setShow(false)} />
 			</main>
-			<ToastContainer />
 		</Wrapper>
 	);
 };

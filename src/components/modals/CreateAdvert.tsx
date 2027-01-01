@@ -6,7 +6,7 @@ import axios from "axios"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
 import { CREATE_ADVERT, UPDATE_ADVERT } from "apollo/queries/advertsQuery"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
@@ -286,7 +286,6 @@ const CreateAdvert = ({ open, handelClick, advert }: { open: boolean; handelClic
 					)}
 				</Modal.Footer>
 			</Modal>
-			<ToastContainer />
 			{
 				notication && <NotificationCard hide={notication} msg={msg} link={link2} close={() => setNotication(!notication)} />
 			}

@@ -15,8 +15,7 @@ import { UserAtom } from "atoms/UserAtom"
 import { useRecoilValue } from "recoil"
 import { Modal } from "rsuite"
 
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import Link from "next/link"
 
 const Wallet = () => {
@@ -287,7 +286,6 @@ const Wallet = () => {
 						</div>
 					</Modal.Body>
 				</Modal>
-				<ToastContainer />
 			</div>
 		</FrontLayout>
 	)

@@ -1,8 +1,7 @@
 /* eslint-disable react/react-in-jsx-scope */
 import { Modal } from "rsuite"
 import { useState, useRef, useEffect } from "react"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import axios from "axios"
 import { print } from "graphql"
 import { SERVER_URL } from "utils/constants"
@@ -792,7 +791,6 @@ const NewTask = ({ open, handelClick, task, operators }: { open: boolean; handel
 					</div>
 				</Modal.Footer>
 			</Modal>
-			<ToastContainer />
 		</>
 	)
 }

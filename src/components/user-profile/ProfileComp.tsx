@@ -14,8 +14,6 @@ import CoverEditor from "components/profile-media/CoverEditor";
 import useImageEditor from "components/profile-media/useImageEditor";
 import { MediaOwner, avatarSrc } from "utils/profileImages";
 
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
 
 /**
  * Settings page (/mycamp/profile). Sections: Profile, Social connect, Password & security, SMS updates (personal only), Account.
@@ -269,7 +267,6 @@ const ProfileComp = (): JSX.Element => {
 					)}
 				</section>
 			</div>
-			<ToastContainer />
 		</Page>
 	);
 };

@@ -3,10 +3,12 @@ import "animate.css"
 import "@fortawesome/fontawesome-free/css/all.css"
 import "react-mde/lib/styles/css/react-mde-all.css"
 import "rsuite/dist/rsuite.min.css"
+import "react-toastify/dist/ReactToastify.css"
 import "styles/style.scss"
 import "styles/workspace.css"
 import Head from "next/head"
 import Router from "next/router"
+import { ToastContainer } from "react-toastify"
 import Nprogress from "nprogress"
 import axios from "axios"
 import { AppProps } from "next/app"
@@ -99,6 +101,8 @@ function MyApp({ Component, pageProps }: AppProps): JSX.Element {
 							<Layout>
 								<Component {...pageProps} />
 							</Layout>
+							{/* One place for messages on every page (each card used to bring its own, so they stacked). */}
+							<ToastContainer />
 						</GoogleOAuthProvider>
 					</RecoilRoot>
 				</ThemeProvider>

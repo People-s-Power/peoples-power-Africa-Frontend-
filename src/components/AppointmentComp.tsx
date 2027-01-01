@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { toast, ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { toast } from "react-toastify";
 import AvailabilityModal from "./modals/AvailabilityModal";
 import { useRecoilValue } from "recoil";
 import { UserAtom } from "../atoms/UserAtom";
@@ -348,7 +347,6 @@ const AppointmentComp = ({ adminUserAccess }: { adminUserAccess: any }) => {
 
     return (
         <>
-            <ToastContainer />
             <div className="px-4 flex flex-col lg:flex-row gap-6">
 
                 {/* Left Section: Appointments / Calendar */}

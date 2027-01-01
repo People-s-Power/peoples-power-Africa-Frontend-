@@ -94,6 +94,7 @@ export const GET_USER_POSTS = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes
@@ -152,6 +153,7 @@ export const GET_POST = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes

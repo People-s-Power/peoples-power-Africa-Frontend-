@@ -4,22 +4,15 @@ import ReactTimeAgo from "react-time-ago"
 import Link from "next/link"
 import StartPetition from "./modals/StartPetition"
 import CreateVictories from "./modals/CreateVictories"
-import { GET_ORGANIZATIONS, GET_ORGANIZATION } from "apollo/queries/orgQuery"
-import { useQuery } from "@apollo/client"
-import { apollo } from "apollo"
-import { IOrg } from "types/Applicant.types"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import AddUpdates from "./modals/AddUpdates"
 import axios from "axios"
 import ShareModal from "./modals/ShareModal"
 import Interaction from "./Interaction"
+import FollowLink from "./FollowLink"
 import HideComp from "./HideComp"
-import { SERVER_URL } from "utils/constants"
-import { FOLLOW } from "apollo/queries/generalQuery"
-import { print } from "graphql"
 import UnHideComp from "./UnHideComp"
 import ImageCarousel from "./ImageCarousel"
 
@@ -37,8 +30,6 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 	const [openVictory, setOpenVictory] = useState(false)
 	const handelUpdates = () => setOpenUpdates(!openUpdates)
 	const [openUpdates, setOpenUpdates] = useState(false)
-	const [orgs, setOrgs] = useState<IOrg[]>([])
-	const [following, setFollowing] = useState(false)
 
 	const [show, setShow] = useState(false)
 
@@ -47,33 +38,6 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 	const toggle = val => {
 		setShow(val)
 	}
-
-	useQuery(GET_ORGANIZATIONS, {
-		variables: { ID: author?.id },
-		skip: !(author?.id),
-		client: apollo,
-		onCompleted: (data) => {
-			// console.log(data.getUserOrganizations)
-			setOrgs(data.getUserOrganizations)
-		},
-		onError: (err) => {
-			// console.log(err)
-		},
-	})
-
-	author?.orgOperating.map((org) => {
-		useQuery(GET_ORGANIZATION, {
-			variables: { ID: org },
-			client: apollo,
-			onCompleted: (data) => {
-				// console.log(data)
-				setOrgs([...orgs, data.getOrganzation])
-			},
-			onError: (err) => {
-				console.log(err.message)
-			},
-		})
-	})
 
 	const deletePetition = () => {
 		axios.delete(`petition/single/${petition.id}`).then((response) => {
@@ -84,32 +48,6 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 		//     console.log(error);
 		//     toast.warn("Oops, an error occurred!")
 		// })
-	}
-
-	const follow = async (id) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author.id,
-					followId: id,
-				},
-			})
-			console.log(data)
-			setFollowing(true)
-		} catch (error) {
-			console.log(error)
-		}
-	}
-
-	function searchForValue(id) {
-		let matchingStrings = false;
-		for (const string of author.following) {
-			if (string.includes(id)) {
-				matchingStrings = true
-			}
-		}
-		return matchingStrings;
 	}
 
 	return (
@@ -131,9 +69,7 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 							</div>
 						</Link>
 
-						{timeLine ? searchForValue(petition.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-							{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(petition.author._id)} className="cursor-pointer inline-block pp-press">+ Follow</span>}
-						</div> : <HideComp id={petition._id} toggle={toggle} />}
+						{timeLine ? <FollowLink profileId={petition.author?._id} /> : <HideComp id={petition._id} toggle={toggle} />}
 					</div>
 					<div className="text-sm my-1">{petition.author.description?.slice(0, 70)} {petition.author.description?.length > 100 && '...'}</div>
 				</div>
@@ -189,8 +125,7 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 				<AddUpdates open={openUpdates} handelClick={handelUpdates} petition={petition} update={null} />
 				<StartPetition open={openPetition} handelClick={handelPetition} data={petition} orgs={null} />
 				<CreateVictories open={openVictory} handelClick={handelVictory} victory={petition} />
-				<ToastContainer />
-				<ShareModal open={open} handelClick={() => setOpen(!open)} single={petition} orgs={orgs} />
+				<ShareModal open={open} handelClick={() => setOpen(!open)} single={petition} />
 			</div >}
 			{show && <UnHideComp toggle={toggle} id={petition._id} />}
 		</div>

@@ -1,29 +1,22 @@
-import React, { useEffect, useState } from 'react';
-import { SERVER_URL } from "utils/constants"
-import axios from "axios"
-import { HIDE, UNHIDE } from "apollo/queries/generalQuery"
-import { print } from "graphql"
-import { useRecoilValue } from "recoil"
-import { UserAtom } from "atoms/UserAtom"
+import React, { useState } from 'react';
+import { toast } from "react-toastify"
+import { UNHIDE } from "apollo/queries/generalQuery"
+import { useActingProfile } from "hooks/use-acting-profile"
+import { interactionMessage, runInteraction } from "utils/interactions"
 
 const UnHideComp = ({ id, toggle }: { id: string, toggle: any }) => {
-  const author = useRecoilValue(UserAtom)
+  const { actor } = useActingProfile()
   const [show, setShow] = useState(false)
 
   const setUndo = async () => {
+    if (!actor) return
+    const fallback = "We couldn't bring this back. Please try again."
     try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(UNHIDE),
-        variables: {
-          authorId: author.id,
-          itemId: id
-        },
-      })
-      console.log(data)
+      await runInteraction(UNHIDE, "unhide", { authorId: actor.id, itemId: id }, actor, fallback)
       setShow(true)
       toggle(false)
     } catch (e) {
-      console.log(e.response)
+      toast.error(interactionMessage(e, fallback), { toastId: "interaction-error" })
     }
   }
 

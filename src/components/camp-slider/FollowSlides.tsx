@@ -9,9 +9,8 @@ import { ICampaign } from "types/Applicant.types"
 import * as timeago from "timeago.js"
 import Link from "next/link"
 import { apollo } from "apollo"
-import { UserAtom } from "atoms/UserAtom"
-import { useRecoilValue } from "recoil"
-import { CONNECTIONS, FOLLOW } from "apollo/queries/generalQuery"
+import { useFollow } from "hooks/use-follow"
+import { CONNECTIONS } from "apollo/queries/generalQuery"
 import { IUser } from "types/Applicant.types"
 import axios from "axios"
 
@@ -20,10 +19,8 @@ import { print } from "graphql"
 import FollowButton from "components/motion/FollowButton"
 const FollowSlides = () => {
 	const [users, setUsers] = useState<IUser[]>([])
-	const author = useRecoilValue(UserAtom)
-	const [following, setFollow] = useState(false)
+	const { actor, follow, pendingId } = useFollow()
 	// Per-card state for the follow animation (pressed -> "Following" pop with a check mark).
-	const [busyId, setBusyId] = useState<string | null>(null)
 	const [followedIds, setFollowedIds] = useState<string[]>([])
 
 	const getUsers = async () => {
@@ -31,38 +28,24 @@ const FollowSlides = () => {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(CONNECTIONS),
 				variables: {
-					authorId: author?.id,
+					authorId: actor?.id,
 				},
 			})
-			setUsers(data.data.connections)
+			setUsers(data?.data?.connections || [])
 		} catch (e) {
 			console.log(e)
 		}
 	}
 
 	useEffect(() => {
-		getUsers()
-	}, [])
+		if (actor?.id) getUsers()
+	}, [actor?.id])
 
-	const follow = async (user: any) => {
-		setBusyId(user?._id)
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author?.id,
-					followId: user?._id,
-				},
-			})
-			console.log(data)
-			setFollow(true)
-			setFollowedIds((ids) => [...ids, user?._id])
-			// Let the "Following" pop play before the list refreshes.
-			setTimeout(() => getUsers(), 700)
-		} catch (error) {
-			console.log(error.response)
-		}
-		setBusyId(null)
+	const followUser = async (user: any) => {
+		if (!(await follow(user?._id))) return
+		setFollowedIds((ids) => [...ids, user?._id])
+		// Let the "Following" pop play before the list refreshes.
+		setTimeout(() => getUsers(), 700)
 	}
 
 	const settings = {
@@ -116,7 +99,7 @@ const FollowSlides = () => {
 					{/* Native swipe row (scroll-snap) instead of a JS slider: lighter and smoother on phones. */}
 					<div className="pp-hscroll gap-3 px-3 pb-1">
 						{users.map((user, i) =>
-							user?._id !== author?.id ? (
+							user?._id !== actor?.id ? (
 								<div key={i} className="w-40 text-center rounded-xl border border-gray-200 px-2 py-3 flex flex-col items-center">
 									<img src={user?.image} className="w-14 mx-auto h-14 rounded-full object-cover" alt="" />
 									<div className="w-full">
@@ -124,8 +107,8 @@ const FollowSlides = () => {
 										<div className="text-xs"></div>
 										<FollowButton
 											className="mt-2 w-full"
-											onClick={() => follow(user)}
-											loading={busyId === user?._id}
+											onClick={() => followUser(user)}
+											loading={pendingId === user?._id}
 											followed={followedIds.includes(user?._id)}
 										/>
 									</div>

@@ -1,7 +1,7 @@
 /* eslint-disable react/react-in-jsx-scope */
 import { Modal } from "rsuite"
 import { useState, useRef, useEffect } from "react"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import axios from "axios"
 import { useRecoilValue } from "recoil"
@@ -185,7 +185,6 @@ const AddUpdates = ({ open, handelClick, petition, update }: { open: boolean; ha
 					</div>
 				</Modal.Footer>
 			</Modal>
-			<ToastContainer />
 			{
 				notication && <NotificationCard hide={notication} msg={msg} link={link} close={() => setNotication(!notication)} />
 			}

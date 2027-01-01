@@ -30,12 +30,11 @@ import { print } from "graphql"
 import { MY_VICTORIES } from "@/workspace/apollo/queries/victories"
 import { ACTIVITIES } from "@/workspace/apollo/queries/orgQuery"
 import { GET_TASKS, REMOVE_TASK, UPDATE_TASK, TASKS_FETCH_LIMIT } from "@/workspace/apollo/queries/taskQuery"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 dayjs.extend(relativeTime)
 import { Dropdown } from "rsuite"
 import { useActiveProfile } from "@/hooks/use-active-profile"
-import usePPActiveAccount from "hooks/useActiveAccount"
+import usePPActiveAccount, { operatesOrg } from "hooks/useActiveAccount"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { QueryProvider } from "@/context/react-query"
 import { Toaster } from "@/components/ui/sonner"
@@ -2687,7 +2686,6 @@ const MyCamp = ({ overview }: { overview?: React.ReactNode }): JSX.Element => {
 				/>
 				<CreatePost open={openPost} handelClick={handlePostClick} post={null} handelPetition={handlePetitionClick} orgs={orgs} activeProfile={currentOrg} />
 				<StartPetition open={openPetition} handelClick={handlePetitionClick} data={null} orgs={orgs} activeProfile={currentOrg} />
-				<ToastContainer />
 				<EmailComposer
 					open={emailComposerOpen}
 					onOpenChange={setEmailComposerOpen}
@@ -2822,12 +2820,24 @@ const OrgWorkspace = ({ orgId, org, overview }: { orgId: string; org?: any; over
 	}, [router.isReady, orgId, pageId])
 
 	// The workspace acts as the organisation (calls, messaging, permissions), as on experthubllc.com.
+	// Only for an organisation the member runs: a link with someone else's id (?page=) used to make
+	// that organisation the acting profile, and every later action was then refused.
 	useEffect(() => {
-		if (!orgId) return
+		if (!orgId || !user?.id) return
 		if (activeProfile?.type === "org" && activeProfile?.id === orgId && (activeProfile as any)?.name) return
-		setActiveProfileEntity({ ...(org || {}), _id: orgId }, "org")
+		let alive = true
+		apollo
+			.query({ query: GET_ORGANIZATION, variables: { ID: orgId } })
+			.then(({ data }) => {
+				const found = data?.getOrganzation
+				if (alive && found && operatesOrg(user, found)) setActiveProfileEntity({ ...found, ...(org || {}), _id: orgId }, "org")
+			})
+			.catch(() => undefined)
+		return () => {
+			alive = false
+		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [orgId, org?.name, org?.image])
+	}, [orgId, user?.id, org?.name, org?.image])
 
 	// App socket used by the workspace inbox / calls (experthubllc.com connects it in _app).
 	useEffect(() => {

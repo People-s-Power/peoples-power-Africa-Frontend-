@@ -5,8 +5,7 @@ import { INTERESTED } from "apollo/queries/eventQuery"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 // import { io } from "socket.io-client"
@@ -128,7 +127,6 @@ const NotificationComp = ({ item }: { item: any }) => {
 			<div className="ml-auto w-32 rounded-md text-xs text-gray-700">
 				<ReactTimeAgo date={new Date(item.createdAt)} />
 			</div>
-			<ToastContainer />
 		</div>
 	)
 }

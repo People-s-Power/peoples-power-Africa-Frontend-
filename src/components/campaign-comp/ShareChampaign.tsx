@@ -10,8 +10,7 @@ import {
 import styled from "styled-components";
 import { ICampaign } from "types/Applicant.types";
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 import { BASEURL } from "utils/constants";
 import { useRecoilValue } from "recoil";
 import { UserAtom } from "atoms/UserAtom";
@@ -132,7 +131,6 @@ const ShareChampaign = (): JSX.Element => {
 					</div>
 				</div>
 			</div>
-			<ToastContainer />
 		</Wrapper>
 	);
 };

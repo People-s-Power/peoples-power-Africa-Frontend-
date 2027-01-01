@@ -1,8 +1,7 @@
 import { useOrganizationBilling } from '@/hooks/use-organization-billing';
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
-import { toast, ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 import { useRecoilValue } from 'recoil';
 import { UserAtom } from '../../atoms/UserAtom';
 import { SERVER_URL } from 'utils/constants';
@@ -256,7 +255,6 @@ const Availability = ({ open, handleClick }: { open: boolean, handleClick: () =>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6">
-                    <ToastContainer position="top-center" />
                     
                     {steps === 0 && (
                         <div className="space-y-6">

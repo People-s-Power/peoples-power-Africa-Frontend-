@@ -5,8 +5,7 @@ import { INTERESTED } from "apollo/queries/eventQuery";
 import { SERVER_URL } from "utils/constants";
 import { print } from 'graphql';
 import axios from 'axios';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 import { useRecoilValue } from "recoil";
 import { UserAtom } from "atoms/UserAtom";
 import { apollo } from "apollo";
@@ -100,7 +99,6 @@ const EventCard = ({ event }: { event: any }): JSX.Element => {
 
                 </div>
             </div>
-            <ToastContainer />
             <Modal open={open} onClose={handelClick}>
                 <Modal.Header>
                     <Modal.Title>View list of all attendees </Modal.Title>

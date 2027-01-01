@@ -7,7 +7,7 @@ import CreateAdvert from "../components/modals/CreateAdvert"
 import CreateEvent from "../components/modals/CreateEvent"
 import StartPetition from "../components/modals/StartPetition"
 import EventsCard from "components/EventsCard"
-import { GET_ALL, CONNECTIONS, FOLLOW } from "apollo/queries/generalQuery"
+import { GET_ALL, CONNECTIONS } from "apollo/queries/generalQuery"
 import Link from "next/link"
 import { useGoLive } from "components/live/GoLive"
 import { LiveNowStrip, LiveToast, PulsingLiveBadge, useLiveList } from "components/live/LiveNow"
@@ -17,7 +17,7 @@ import FollowSlides from "components/camp-slider/FollowSlides"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { useRecoilValue, useSetRecoilState } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
@@ -38,6 +38,7 @@ import NotificationCard from "components/NotificationCard"
 import Reveal from "components/motion/Reveal"
 import FollowButton from "components/motion/FollowButton"
 import useActiveAccount from "hooks/useActiveAccount"
+import { useFollow } from "hooks/use-follow"
 import { hasCountry, PROFILE_EDIT_PATH } from "utils/country"
 
 const HomePage = () => {
@@ -285,7 +286,7 @@ const HomePage = () => {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(CONNECTIONS),
 				variables: {
-					authorId: author.id,
+					authorId: activeId || author.id,
 				},
 			})
 			// console.log(data)
@@ -580,6 +581,8 @@ const HomePage = () => {
 										</Reveal>
 									)
 								default:
+									// Anything that is not a timeline share (adverts, for example) has no card here.
+									if (!single?.itemId) return null
 									return (
 										<Reveal key={index}>
 											<Shared shared={single} />
@@ -630,7 +633,6 @@ const HomePage = () => {
 				<FindExpartModal author={author} open={openFindExpart} handelClose={() => setOpenFindExpart(false)} orgs={orgs} />
 				<CreateEvent open={openEvent} handelClick={handelEventClick} event={null} orgs={orgs} />
 				<CreateAdvert open={openAd} handelClick={handelAdClick} advert={null} />
-				<ToastContainer />
 			</main>
 		</FrontLayout>
 	)
@@ -640,36 +642,19 @@ export default HomePage
 
 function Follow({ user, getUsers, setUsers, variant = "row" }: { user: any, getUsers: () => void, setUsers: Dispatch<SetStateAction<any>>, variant?: "row" | "card" }) {
 
-	const [loading, setLoading] = useState(false)
+	const { follow, pendingId } = useFollow()
+	const loading = Boolean(pendingId)
 	// Shows the "Following" pop/check for a moment before the person leaves the suggestions.
 	const [followed, setFollowed] = useState(false)
-	const author = useRecoilValue(UserAtom)
 
-	// console.log(user)
 	const followUser = async (user: any) => {
-		try {
-
-			setLoading(true)
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author.id,
-					followId: user._id,
-				},
-			})
-			console.log(data)
-			setLoading(false)
-			setFollowed(true)
-			toast.success("Followed!")
-			setTimeout(() => {
-				setUsers(users => users.filter(userIn => (userIn && userIn._id !== user._id)))
-				getUsers()
-			}, 700)
-		} catch (error) {
-			console.log(error, "follow error")
-			setLoading(false)
-			toast.warn("Oops, an error occurred!")
-		}
+		if (!(await follow(user._id))) return
+		setFollowed(true)
+		toast.success("Followed!")
+		setTimeout(() => {
+			setUsers(users => users.filter(userIn => (userIn && userIn._id !== user._id)))
+			getUsers()
+		}, 700)
 	}
 	if (variant === "card") {
 		return (

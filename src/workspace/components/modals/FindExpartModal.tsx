@@ -6,8 +6,7 @@ import { UserAtom } from 'atoms/UserAtom'
 import PropTypes, { InferProps } from 'prop-types'
 import Select from 'react-select'
 import CategoryPicker, { CategorySelection, CategoryTags } from 'components/CategoryPicker'
-import { ToastContainer, toast } from 'react-toastify'
-import 'react-toastify/dist/ReactToastify.css'
+import { toast } from 'react-toastify'
 import { socket } from '@/lib/app-socket'
 import { ChevronDown } from 'lucide-react'
 import {
@@ -219,7 +218,6 @@ const FindExpartModal = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ToastContainer />
     </>
   )
 }

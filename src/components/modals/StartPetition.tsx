@@ -3,7 +3,7 @@ import { Modal, Popover, Whisper } from "rsuite"
 import { useState, useRef, useEffect } from "react"
 import { Dropdown } from "rsuite"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { bodyStreamToNodeStream } from "next/dist/server/body-streams"
 import { useRouter } from "next/router"
@@ -546,7 +546,6 @@ const StartPetition = ({
 					</div>
 				</Modal.Footer>
 			</Modal>
-			<ToastContainer />
 		</>
 	)
 }

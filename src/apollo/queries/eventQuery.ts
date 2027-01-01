@@ -31,6 +31,7 @@ export const GET_EVENTS = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes
@@ -47,6 +48,7 @@ export const GET_EVENTS = gql`
 			image
 			name
 			likes {
+				_id
 				name
 			}
 			interested{
@@ -187,11 +189,13 @@ export const MY_EVENT = gql`
 			startDate
 			endDate
 			createdAt
+			shares
 			__typename
 			time
 			image
 			name
 			likes {
+				_id
 				name
 			}
 			comments{
@@ -208,6 +212,7 @@ export const MY_EVENT = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes
@@ -283,6 +288,7 @@ export const EVENT = gql`
 			startDate
 			endDate
 			createdAt
+			shares
 			__typename
 			time
 			image
@@ -302,12 +308,14 @@ export const EVENT = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes
         createdAt
       }
 			likes {
+				_id
 				name
 			}
 			name

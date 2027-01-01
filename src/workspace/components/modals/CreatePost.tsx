@@ -10,9 +10,8 @@ import { UserAtom } from "atoms/UserAtom"
 import NotificationCard from "@/workspace/components/NotificationCard"
 import FindExpartModal from "@/workspace/components/modals/FindExpartModal"
 import CreateEvent from "@/workspace/components/modals/CreateEvent"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import { useRouter } from "next/router"
-import "react-toastify/dist/ReactToastify.css"
 import { X, Users, FileText, Calendar, Clock, CalendarDays, ChevronDown, Info, Lock } from "lucide-react"
 import { SOCIALS } from "@/workspace/utils"
 import MediaPickerDropdown from "@/components/modals/MediaPicker"
@@ -823,7 +822,6 @@ const CreatePost = ({
 				orgs={orgs}
 			/>
 			<CreateEvent open={openEvent} handelClick={() => setOpenEvent(!openEvent)} event={null} orgs={orgs} />
-			<ToastContainer />
 		</>
 	)
 }

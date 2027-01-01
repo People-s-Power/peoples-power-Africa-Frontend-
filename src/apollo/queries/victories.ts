@@ -36,6 +36,7 @@ export const MY_VICTORIES = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes
@@ -105,6 +106,7 @@ export const VICTORY = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes

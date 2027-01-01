@@ -11,12 +11,10 @@ import { CONNECTIONS, GET_ALL_USERS } from "apollo/queries/generalQuery"
 import Select from "react-select"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
-import { FOLLOW } from "apollo/queries/generalQuery"
 import { apollo } from "apollo"
 import { useQuery } from "@apollo/client"
 import { UPDATE_ORG, GET_ORGANIZATION } from "apollo/queries/orgQuery"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import FollowCard from "components/FollowCard"
 import { saveAvatar, shrinkImageFile, uploadErrorMessage } from "utils/profileImages"
 
@@ -98,22 +96,6 @@ function Buildprofile(): React.ReactElement {
 			setImg(await shrinkImageFile(file, 800))
 		} catch (err: any) {
 			toast.error(err?.ppMessage || "This photo can't be used. Please choose a JPG or PNG picture.")
-		}
-	}
-	const follow = async (user) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: query.page,
-					followId: user._id,
-				},
-			})
-			console.log(data)
-			getUsers()
-			toast.success("Followed successfully")
-		} catch (error) {
-			console.log(error)
 		}
 	}
 
@@ -352,7 +334,6 @@ function Buildprofile(): React.ReactElement {
 					})()}
 				</main>
 			</FrontLayout>
-			<ToastContainer />
 		</div>
 	)
 }

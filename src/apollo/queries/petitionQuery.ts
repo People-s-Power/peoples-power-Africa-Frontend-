@@ -56,6 +56,7 @@ export const GET_PETITION = gql`
 				numberOfPaidEndorsementCount
 				numberOfPaidViewsCount
 				promoted
+				shares
 				slug
 				status
 				target
@@ -108,6 +109,7 @@ export const MY_PETITION = gql`
 			body
 			target
 			views
+			shares
 			slug
 			createdAt
 			endorsements{
@@ -132,6 +134,7 @@ export const MY_PETITION = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes
@@ -188,6 +191,7 @@ export const SINGLE_PETITION = gql`
 			authorId
 			authorImage
 			authorEmail
+			likes
 			createdAt
 			}
 			likes
@@ -276,6 +280,7 @@ export const SINGLE_PETITION_ID = gql`
 				numberOfPaidEndorsementCount
 				numberOfPaidViewsCount
 				promoted
+				shares
 				slug
 				status
 				target
@@ -286,8 +291,8 @@ export const SINGLE_PETITION_ID = gql`
 	}
 `
 export const DELETE_PETITION = gql`
-mutation deletePetition($_id: ID!) {
-		deletePetition(_id: $_id) {
+mutation deletePetition($id: ID!) {
+		deletePetition(id: $id) {
 			_id
 		}
 	}

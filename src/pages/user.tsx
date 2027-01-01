@@ -19,7 +19,7 @@ import { UserAtom } from "atoms/UserAtom"
 import Slider from "../components/camp-slider/Slider"
 import router, { useRouter } from "next/router"
 import { GET_ORGANIZATIONS, GET_ORGANIZATION } from "apollo/queries/orgQuery"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
@@ -27,7 +27,7 @@ import { MY_ADVERTS } from "apollo/queries/advertsQuery"
 import { GET_USER_POSTS } from "apollo/queries/postQuery"
 import { MY_VICTORIES } from "apollo/queries/victories"
 import { MY_EVENT } from "apollo/queries/eventQuery"
-import { FOLLOW, UNFOLLOW } from "apollo/queries/generalQuery"
+import { useFollow } from "hooks/use-follow"
 import CreatePost from "../components/modals/CreatePost"
 import CreateAdvert from "../components/modals/CreateAdvert"
 import CreateEvent from "../components/modals/CreateEvent"
@@ -66,7 +66,7 @@ const user = () => {
 	const [orgs, setOrgs] = useState<IOrg[]>([])
 	const { query } = useRouter()
 	const [product, setProduct] = useState(false)
-	const [following, setFollow] = useState(false)
+	const { actor, follow, unfollow, isFollowing, pendingId } = useFollow()
 	const [orgId, setOrgId] = useState("")
 	const [all, setAll] = useState<any>([])
 	const [adverts, setAdverts] = useState<any>([])
@@ -151,48 +151,6 @@ const user = () => {
 			return true
 		} catch (err) {
 			return false
-		}
-	}
-	const follow = async (id) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author.id,
-					followId: id,
-				},
-			})
-			console.log(data)
-			setFollow(true)
-		} catch (error) {
-			console.log(error)
-		}
-	}
-	const unfollow = async (id) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(UNFOLLOW),
-				variables: {
-					followerId: author.id,
-					unfollowId: id,
-				},
-			})
-			console.log(data)
-			setFollow(false)
-		} catch (error) {
-			console.log(error)
-		}
-	}
-
-	function searchForValue(id) {
-		if (author) {
-			let matchingStrings = false;
-			for (const string of author?.following) {
-				if (string.includes(id)) {
-					matchingStrings = true
-				}
-			}
-			return matchingStrings;
 		}
 	}
 	async function getData() {
@@ -317,11 +275,17 @@ const user = () => {
 											{user?.city}, {user?.country}
 										</div>
 									</div>
-									{
-										following === false ? author?.id !== query.page && <div>
-											{searchForValue(query.page) ? <span onClick={() => unfollow(query.page)} className="cursor-pointer text-warning">Unfollow</span> : <span onClick={() => follow(query.page)} className="cursor-pointer text-warning mt-2">+ Follow</span>}
-										</div> : <div className="text-sm text-warning mt-2">Following</div>
-									}
+									{query.page && actor?.id !== query.page && author?.id !== query.page ? (
+										<div className="text-warning mt-2">
+											{pendingId ? (
+												<span>Please wait...</span>
+											) : isFollowing(query.page) ? (
+												<span onClick={() => unfollow(query.page)} className="cursor-pointer">Unfollow</span>
+											) : (
+												<span onClick={() => follow(query.page)} className="cursor-pointer">+ Follow</span>
+											)}
+										</div>
+									) : null}
 								</div>
 
 								<div className="mt-auto z-10">
@@ -410,14 +374,14 @@ const user = () => {
 									</div>
 									<div className="text-left">
 										<Dropdown title="My Interests">
-											{author?.interests.map((interst, i) => <Dropdown.Item key={i}>{interst}</Dropdown.Item>)}
+											{author?.interests?.map((interst, i) => <Dropdown.Item key={i}>{interst}</Dropdown.Item>)}
 										</Dropdown>
 									</div>
 								</div>
 							) : (
 								<div className="text-left">
 									<Dropdown title="User Interests">
-										{user?.interests.map((interst, i) => <Dropdown.Item key={i}>{interst}</Dropdown.Item>)}
+										{user?.interests?.map((interst, i) => <Dropdown.Item key={i}>{interst}</Dropdown.Item>)}
 									</Dropdown>
 								</div>)}
 						</div>
@@ -507,7 +471,6 @@ const user = () => {
 				<CreateAdvert open={openAd} handelClick={handelAdClick} advert={null} />
 				<StartPetition open={openPetition} handelClick={handelPetition} data={null} orgs={orgs} />
 				<FindExpartModal author={author} open={openFindExpart} handelClose={() => setOpenFindExpart(false)} orgs={orgs} />
-				<ToastContainer />
 			</>
 		</FrontLayout>
 	)
