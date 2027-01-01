@@ -2,8 +2,8 @@ import axios from "axios"
 import Link from "next/link"
 import { useRouter } from "next/router"
 import React, { useEffect, useState } from "react"
-import cookie from "js-cookie"
-import { HTTP_URI, TOKEN_NAME } from "utils/constants"
+import { HTTP_URI } from "utils/constants"
+import { saveSession } from "utils/session"
 import { GOOGLE_SIGN_IN_ENABLED } from "utils/siteConfig"
 import { friendlyError, isValidEmail, MIN_PASSWORD, NEXT_KEY, PENDING_EMAIL_KEY, safeNext, writeSession } from "utils/authFlow"
 import GoogleAuthComp from "../GoogleAuth"
@@ -93,8 +93,7 @@ export const SignupCom = ({ onSucess, text }: { onSucess(data?: any): void; text
 		try {
 			const { data } = await axios.post(HTTP_URI + "/auth/register", { name, email, password: info.password })
 			// The register response carries the id as user._id (not id).
-			cookie.set("user_id", data?.id || data?.user?._id || data?.user?.id)
-			cookie.set(TOKEN_NAME, data?.token)
+			saveSession(data?.id || data?.user?._id || data?.user?.id, data?.token)
 			onSucess(data)
 			goToVerify(email)
 		} catch (error) {

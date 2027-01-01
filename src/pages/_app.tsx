@@ -21,6 +21,7 @@ import { Fragment } from "react"
 import { UserAtom } from "atoms/UserAtom"
 import { HTTP_URI, TOKEN_NAME, WS_URI, SERVER_URL } from "utils/constants"
 import cookie from "js-cookie"
+import { isInstalledApp, saveSession } from "utils/session"
 import { ThemeProvider } from "styled-components"
 import { theme } from "utils/theme"
 // import socketIOClient from "socket.io-client";
@@ -179,7 +180,7 @@ const Layout = ({ children }: { children: React.ReactChild }) => {
 		async function getUser() {
 			try {
 				const { data } = await axios.get("/auth/me")
-				cookie.set("user_id", data?.id)
+				saveSession(data?.id)
 				setUser(data)
 				if (!socket.connected) socket.connect()
 			} catch (error: any) {
@@ -189,6 +190,8 @@ const Layout = ({ children }: { children: React.ReactChild }) => {
 				if (error?.response?.status === 401) {
 					cookie.remove(TOKEN_NAME)
 					cookie.remove("user_id")
+					// In the app, a log-in that no longer works goes back to the log-in page.
+					if (isInstalledApp() && window.location.pathname === "/feeds") window.location.replace("/app")
 				}
 			}
 		}

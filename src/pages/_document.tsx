@@ -41,6 +41,12 @@ export default class MyDocument extends Document {
 		return (
 			<Html lang="en">
 				<Head>
+					{/* The installed app never opens on the public landing page: timeline or log in (see pages/app.tsx). */}
+					<script
+						dangerouslySetInnerHTML={{
+							__html: `try{if(location.pathname==="/"&&(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches))location.replace("/app")}catch(e){}`,
+						}}
+					/>
 					<link rel="stylesheet" href="/nprogress.css" />
 					<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 					<link rel="icon" href="/favicon.ico" sizes="any" />

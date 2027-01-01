@@ -1,8 +1,7 @@
 import axios from "axios"
-import cookie from "js-cookie"
 import React, { useEffect, useState } from "react"
 import { IUser } from "types/Applicant.types"
-import { TOKEN_NAME } from "utils/constants"
+import { saveSession } from "utils/session"
 import { useGoogleLogin } from "@react-oauth/google"
 import { friendlyError } from "utils/authFlow"
 
@@ -34,8 +33,7 @@ const GoogleAuthComp = ({
 				firstName: profile.given_name,
 				lastName: profile.family_name,
 			})
-			cookie.set("user_id", data.id)
-			cookie.set(TOKEN_NAME, data?.token)
+			saveSession(data.id, data?.token)
 			onSuccess(data)
 		} catch (error) {
 			onError?.(friendlyError(error, "Google sign-in didn't work. Please use your email and password."))

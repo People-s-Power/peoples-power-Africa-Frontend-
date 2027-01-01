@@ -29,6 +29,10 @@ const config = () => {
             NEXT_PUBLIC_FX_EXCHANGE_API_KEY: process.env.NEXT_PUBLIC_FX_EXCHANGE_API_KEY,
             NEXT_PUBLIC_FX_ACCESS_KEY: process.env.NEXT_PUBLIC_FX_ACCESS_KEY,
         },
+        // The installed app starts at /feeds?source=app: /app decides between the timeline and log in.
+        async redirects() {
+            return [{ source: "/feeds", has: [{ type: "query", key: "source", value: "app" }], destination: "/app", permanent: false }];
+        },
         eslint: {
             ignoreDuringBuilds: true,
         },
