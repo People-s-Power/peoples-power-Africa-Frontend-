@@ -12,7 +12,7 @@ import { UserAtom } from "atoms/UserAtom"
 import PropTypes, { InferProps } from "prop-types"
 import Select from "react-select"
 import { io } from "socket.io-client"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { socket } from "pages/_app"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
@@ -528,7 +528,6 @@ const FindExpartModal = ({ author, open, handelClose, orgs, fromPost }: InferPro
 					</button>
 				</Modal.Footer>
 			</Modal>
-			<ToastContainer />
 		</>
 	)
 }

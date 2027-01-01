@@ -9,6 +9,7 @@ import { print } from "graphql"
 import { gql } from "@apollo/client"
 import { UserAtom } from "atoms/UserAtom"
 import { CONNECTIONS, FOLLOW, UNFOLLOW } from "apollo/queries/generalQuery"
+import { runInteraction } from "utils/interactions"
 import { SERVER_URL, TOKEN_NAME, states as NIGERIAN_STATES } from "utils/constants"
 import { friendlyError, hasCountry, NEXT_KEY, readSession, safeNext, squareImageDataUrl, writeSession } from "utils/authFlow"
 import { ambassadorFallback } from "utils/ambassador"
@@ -302,8 +303,9 @@ function Buildprofile(): React.ReactElement {
 		setPending((p) => ({ ...p, [s._id]: true }))
 		setFollowing((f) => ({ ...f, [s._id]: now }))
 		try {
-			if (now) await gqlPost(FOLLOW, { followerId: user.id, followId: s._id })
-			else await gqlPost(UNFOLLOW, { followerId: user.id, unfollowId: s._id })
+			const me = { id: String(user.id), type: "user" as const }
+			if (now) await runInteraction(FOLLOW, "follow", { followerId: me.id, followId: s._id }, me, "")
+			else await runInteraction(UNFOLLOW, "unfollow", { followerId: me.id, unfollowId: s._id }, me, "")
 		} catch (_e) {
 			setFollowing((f) => ({ ...f, [s._id]: !now }))
 			setError(`We couldn't ${now ? "follow" : "unfollow"} ${s.name}. Please try again.`)

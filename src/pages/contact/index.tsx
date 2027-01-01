@@ -9,8 +9,7 @@ import { GetStaticProps, NextPage } from "next";
 import { apolloStrapi } from "apollo";
 import { GET_STRAPI_META } from "apollo/queries/strapiQuery";
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 
 const ContactPage = () => {
 	const [name, setName] = useState('')
@@ -184,7 +183,6 @@ const ContactPage = () => {
 							className="w-100 p-0 m-0 rounded-3"
 						></iframe>
 					</section> */}
-					<ToastContainer />
 				</div>
 			</FrontLayout>
 		</Fragment>

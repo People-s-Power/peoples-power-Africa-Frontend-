@@ -5,8 +5,7 @@ import { useRecoilValue } from "recoil"
 import { Loader } from "rsuite"
 import { IUser } from "types/Applicant.types"
 import router from "next/router"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import Select from "react-select"
 import { SERVER_URL } from "utils/constants"
 import { GET_BANKS, VERIFY_BANK_ACCOUNT } from "apollo/queries/wallet"
@@ -313,7 +312,6 @@ const UpdateProfileComp = (): JSX.Element => {
 					Cancel
 				</button>
 			</div>
-			<ToastContainer />
 		</form>
 	)
 }

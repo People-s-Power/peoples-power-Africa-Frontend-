@@ -2,8 +2,6 @@ import React, { useState } from "react"
 import { Dropdown } from "rsuite"
 import ReactTimeAgo from "react-time-ago"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Interaction from "@/workspace/components/Interaction"
@@ -126,7 +124,6 @@ const AdvertsComp = ({ advert, timeLine }: IProps): JSX.Element => {
 				</Dropdown> */}
 				</div>
 				<Interaction post={advert} />
-				<ToastContainer />
 			</div>
 			}
 			{show && <UnHideComp toggle={toggle} id={advert._id} />}

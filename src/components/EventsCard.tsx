@@ -5,15 +5,15 @@ import { INTERESTED } from "apollo/queries/eventQuery"
 import { SERVER_URL } from "utils/constants"
 import { print } from "graphql"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import { apollo } from "apollo"
 import Interaction from "./Interaction"
+import FollowLink from "./FollowLink"
 import HideComp from "./HideComp"
-import { FOLLOW } from "apollo/queries/generalQuery"
 import Link from "next/link"
+import { LOGIN_MESSAGE } from "utils/interactions"
 import UnHideComp from "./UnHideComp"
 import ImageCarousel from "./ImageCarousel"
 
@@ -27,7 +27,6 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 	const [open, setOpen] = useState(false)
 	const handelClick = () => setOpen(!open)
 	const author = useRecoilValue(UserAtom)
-	const [following, setFollowing] = useState(false)
 	const [show, setShow] = useState(false)
 	const [interestedIn, setInterested] = useState(event.interested);
 	const [more, setMore] = useState(event.description?.length > 250 ? true : false)
@@ -39,6 +38,7 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 	// console.log(event)
 
 	const interested = async (event: any) => {
+		if (!author?.id) return toast.warn(LOGIN_MESSAGE, { toastId: "interaction-login" })
 		try {
 			const { data } = await axios.post(SERVER_URL + "/graphql", {
 				query: print(INTERESTED),
@@ -60,45 +60,6 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 			toast.warn("Oops, an error occurred!")
 		}
 	}
-	const share = async () => {
-		try {
-			const { data } = await axios.post("share", {
-				body: "share",
-				author: author.id,
-				itemId: event._id,
-			})
-			console.log(data)
-			toast.success("Event has been shared")
-		} catch (err) {
-			console.log(err)
-		}
-	}
-	const follow = async (id) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author.id,
-					followId: id,
-				},
-			})
-			console.log(data)
-			setFollowing(true)
-		} catch (error) {
-			console.log(error)
-		}
-	}
-
-	function searchForValue(id) {
-		let matchingStrings = false;
-		for (const string of author.following) {
-			if (string.includes(id)) {
-				matchingStrings = true
-			}
-		}
-		return matchingStrings;
-	}
-
 	return (
 		<div>
 			{show === false && <div className={timeLine ? "p-3 mb-3" : "p-3 border rounded-md mb-3"}>
@@ -115,9 +76,7 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 								</div>
 							</div>
 						</Link>
-						{timeLine ? searchForValue(event.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-							{following ? <span className="inline-block pp-follow-pop">&#10003; Following</span> : <span onClick={() => follow(event.author._id)} className="cursor-pointer inline-block pp-press">+ Follow</span>}
-						</div> : <HideComp id={event._id} toggle={toggle} />}
+						{timeLine ? <FollowLink profileId={event.author?._id} /> : <HideComp id={event._id} toggle={toggle} />}
 					</div>
 					<div className="text-sm my-1">{event.author.description?.slice(0, 70)} {event.author.description?.length > 100 && '...'}</div>
 				</div>
@@ -160,7 +119,7 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 
 					<div className="flex sm:mb-2">
 						{
-							event.author._id === author.id ?
+							author?.id && event.author._id === author.id ?
 								<button onClick={() => handelClick()} className="bg-transparent text-sm flex justify-between w-44 my-4">View all attendees <img className="my-auto w-6 h-2" src="/images/btn-arrow.png" alt="" /></button> : <button onClick={() => interested(event)} className="pp-press p-3 bg-warning text-white w-72 rounded-md mr-8 sm:w-full sm:mr-0 sm:min-h-[44px]">
 									Interested
 								</button>
@@ -170,7 +129,6 @@ const EventsCard = ({ event, timeLine }: IProps) => {
 					<Interaction post={event} />
 				</div>
 				{/* <EventModal open={open} handelClick={handelClick} /> */}
-				<ToastContainer />
 			</div>}
 
 			{show && <UnHideComp toggle={toggle} id={event._id} />}

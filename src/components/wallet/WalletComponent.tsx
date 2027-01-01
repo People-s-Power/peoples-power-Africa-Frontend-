@@ -10,8 +10,7 @@ import { useRecoilValue } from "recoil"
 import { Modal } from "rsuite"
 import { Eye, EyeOff, WalletIcon, Globe, Lock } from "lucide-react"
 
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import Link from "next/link"
 import { PAYSTACK_PUBLIC_KEY } from "@/lib/appointment-payment"
 import { getCurrencySymbol, isPaystackFundingCurrency, normalizeCurrencyCode, formatWalletAmount } from "@/lib/currency"
@@ -590,7 +589,6 @@ const WalletComponent = ({ userId, isOrg = false }: WalletComponentProps) => {
                     </Modal.Body>
                 </Modal>
 
-            <ToastContainer position="bottom-right" />
         </div>
     )
 }

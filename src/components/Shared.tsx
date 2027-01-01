@@ -10,7 +10,8 @@ import ImageCarousel from "./ImageCarousel"
 
 const Shared = ({ shared }: { shared: any }) => {
 	const author = useRecoilValue(UserAtom)
-	const [more, setMore] = useState(shared.itemBody.length > 250 ? true : false)
+	const itemBody = shared.itemBody || ""
+	const [more, setMore] = useState(itemBody.length > 250 ? true : false)
 	const [show, setShow] = useState(false)
 
 	const toggle = val => {
@@ -22,7 +23,7 @@ const Shared = ({ shared }: { shared: any }) => {
 			{show === false && <div className="p-3 border my-3">
 				<div className="flex justify-between border-b border-gray-200 pb-3">
 					<div className="flex w-full">
-						<Link href={`user?page=${shared.author._id}`}>
+						<Link href={`user?page=${shared.author?._id}`}>
 							<div className="flex cursor-pointer">
 								<img className="w-12 h-12 rounded-full" src={shared.author?.image} alt="" />
 								<div className="ml-2 w-full">
@@ -54,15 +55,15 @@ const Shared = ({ shared }: { shared: any }) => {
 						</div>
 						{more ? (
 							<div className="text-sm p-2 leading-loose">
-								{shared.itemBody.slice(0, 250)}{" "}
+								{itemBody.slice(0, 250)}{" "}
 								<span className="text-warning underline" onClick={() => setMore(!more)}>
 									..see more
 								</span>
 							</div>
 						) : (
 							<div className="text-sm p-2 leading-loose">
-								{shared.itemBody}
-								{shared.itemBody.length > 250 ? (
+								{itemBody}
+								{itemBody.length > 250 ? (
 									<span className="text-warning underline" onClick={() => setMore(!more)}>
 										see less
 									</span>

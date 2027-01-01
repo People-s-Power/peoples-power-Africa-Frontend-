@@ -5,21 +5,38 @@ import {
   TwitterShareButton,
   WhatsappShareButton,
 } from "react-share";
-import { ICampaign } from "types/Applicant.types";
-import { BASEURL } from "utils/constants";
+import { useActingProfile } from "hooks/use-acting-profile";
+import { countExternalShare, ShareNetwork, shareUrlOf } from "utils/interactions";
 
 
 export const CampaignShareMenuList = ({
   camp,
   children,
-  orgs,
+  onTimelineShare,
+  onExternalShare,
+  orgs: _orgs,
   ...props
 }: {
-  camp: ICampaign;
+  camp: any;
   children: React.ReactChild;
+  /** After the item was shared on the timeline. */
+  onTimelineShare?: () => void;
+  /** With the new total, when the server counted a Facebook, X or WhatsApp share. */
+  onExternalShare?: (shares: number) => void;
+  /** No longer needed: the share box loads the member's organisations itself. */
   orgs?: any;
 }): JSX.Element => {
   const [open, setOpen] = useState(false)
+  const { actor } = useActingProfile()
+  const url = shareUrlOf(camp)
+
+  // Returns nothing on purpose: react-share waits for a promise before it opens the
+  // share window, and browsers then block that window as a pop-up.
+  const count = (network: ShareNetwork) => () => {
+    void countExternalShare(camp, network, actor).then((shares) => {
+      if (shares !== null) onExternalShare?.(shares)
+    })
+  }
 
   return (
     <div className="dropdown d-flex align-items-center">
@@ -34,32 +51,31 @@ export const CampaignShareMenuList = ({
           </button>
         </li>
         <li className="dropdown-menu-item mb-2 ">
-          <FacebookShareButton url={camp.__typename === 'Petition' ? `${BASEURL}/campaigns/${camp.slug}` : `${BASEURL}/${camp?.__typename}?page=${camp?._id}`}>
-            <button className="btn py-0 ">
+          <FacebookShareButton url={url} beforeOnClick={count("facebook")}>
+            <span className="btn py-0 ">
               <i className="fab fa-facebook-f text-facebook me-2"></i>
               Facebook
-            </button>
+            </span>
           </FacebookShareButton>
         </li>
         <li className="dropdown-menu-item mb-2 ">
-          <TwitterShareButton url={camp.__typename === 'Petition' ? `${BASEURL}/campaigns/${camp.slug}` : `${BASEURL}/${camp?.__typename}?page=${camp?._id}`}>
-            <button className="btn py-0 ">
+          <TwitterShareButton url={url} beforeOnClick={count("twitter")}>
+            <span className="btn py-0 ">
               <i className="fab fa-twitter text-twitter me-2"></i> Twitter
-            </button>
+            </span>
           </TwitterShareButton>
         </li>
         <li className="dropdown-menu-item mb-2 ">
-          <WhatsappShareButton url={camp.__typename === 'Petition' ? `${BASEURL}/campaigns/${camp.slug}` : `${BASEURL}/${camp?.__typename}?page=${camp?._id}`}>
-            <button className="btn py-0 ">
+          <WhatsappShareButton url={url} beforeOnClick={count("whatsapp")}>
+            <span className="btn py-0 ">
               <i className="fab fa-whatsapp text-whatsapp me-2 "></i>
               Whatsapp
-            </button>
+            </span>
           </WhatsappShareButton>
         </li>
 
       </ul>
-      <ShareModal open={open} handelClick={() => setOpen(!open)} single={camp} orgs={orgs} />
+      <ShareModal open={open} handelClick={() => setOpen(!open)} single={camp} onShared={onTimelineShare} />
     </div>
   );
 };
-

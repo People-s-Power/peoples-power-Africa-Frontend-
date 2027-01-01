@@ -16,7 +16,7 @@ import Slider from "../../components/camp-slider/Slider"
 import router, { useRouter } from "next/router"
 import { GET_ORGANIZATION, GET_ORGANIZATIONS, DELETE_ORG, GET_ORG_REQUESTS } from "apollo/queries/orgQuery"
 import { notTakingRequests } from "components/inbox/aiSettings"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import { SERVER_URL } from "utils/constants"
 import { MY_ADVERTS } from "apollo/queries/advertsQuery"
@@ -28,7 +28,7 @@ import CreateAdvert from "../../components/modals/CreateAdvert"
 import CreateEvent from "../../components/modals/CreateEvent"
 import StartPetition from "../../components/modals/StartPetition"
 import { Modal } from "rsuite"
-import { GET_ALL, GET_ALL_USERS, FOLLOW } from "apollo/queries/generalQuery"
+import { GET_ALL, GET_ALL_USERS } from "apollo/queries/generalQuery"
 
 import AdvertsComp from "components/AdvertsCard"
 import PetitionComp from "components/PetitionCard"
@@ -483,7 +483,6 @@ const org = () => {
 				<CreateAdvert open={openAd} handelClick={handelAdClick} advert={null} />
 				<StartPetition open={openPetition} handelClick={handelPetition} data={null} orgs={orgs} />
 				<FindExpartModal author={author} open={openFindExpart} handelClose={() => setOpenFindExpart(false)} orgs={orgs} />
-				<ToastContainer />
 			</>
 		</FrontLayout>
 	)

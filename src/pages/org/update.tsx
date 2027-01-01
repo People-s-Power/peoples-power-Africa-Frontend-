@@ -7,8 +7,7 @@ import { useRecoilValue } from "recoil";
 import { SERVER_URL } from "utils/constants";
 import FrontLayout from "layout/FrontLayout";
 import { Loader } from "rsuite";
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 import { apollo } from "apollo";
 import { useQuery } from "@apollo/client";
 import { UPDATE_ORG, GET_ORGANIZATION } from "apollo/queries/orgQuery";
@@ -154,7 +153,6 @@ const update = () => {
                         </button>
                     </div>
                 </div>
-                <ToastContainer />
 
             </div>
         </FrontLayout>

@@ -17,6 +17,7 @@ export const GET_ALL = gql`
       type
     }
 				likes {
+					_id
 					name
 				}
 				comments{
@@ -34,6 +35,8 @@ export const GET_ALL = gql`
 					authorId
 					authorImage
 					authorEmail
+					createdAt
+					likes
 					
 					}
 					likes
@@ -152,6 +155,7 @@ export const GET_ALL = gql`
 				numberOfPaidViewsCount
 				promoted
 				sponsored
+				shares
 				slug
 				status
 				target
@@ -247,6 +251,7 @@ export const GET_ALL = gql`
 						authorId
 						authorImage
 						authorEmail
+						likes
 						createdAt
 						}
 						likes
@@ -288,6 +293,7 @@ export const GET_ALL = gql`
 						authorId
 						authorImage
 						authorEmail
+						likes
 						createdAt
 						}
 						likes
@@ -394,6 +400,7 @@ export const GET_ALL = gql`
 				image
 				name
 				likes {
+					_id
 					name
 				}
 				type
@@ -480,6 +487,12 @@ export const LIKE = gql`
 	}
 `
 
+export const UNLIKE = gql`
+	mutation unlike($authorId: ID!, $itemId: ID!) {
+		unlike(authorId: $authorId, itemId: $itemId)
+	}
+`
+
 export const SHARE = gql`
 	mutation share($authorId: ID!, $itemId: ID!) {
 		share(authorId: $authorId, itemId: $itemId) {
@@ -522,11 +535,6 @@ mutation unhide($authorId: ID!, $itemId: ID!){
   unhide(authorId: $authorId, itemId: $itemId)
 }`
 
-// export const UNLIKE = gql
-// `mutation like($authorId: ID!, $itemId: ID!){
-//   like(authorId: $authorId, itemId: $itemId)
-// }`
-
 
 export const UPDATES = gql`
 	query getUpdate($id: ID!) {
@@ -568,6 +576,7 @@ export const UPDATES = gql`
 						authorId
 						authorImage
 						authorEmail
+						likes
 						createdAt
 						}
 						likes
@@ -609,6 +618,7 @@ export const UPDATES = gql`
 						authorId
 						authorImage
 						authorEmail
+						likes
 						createdAt
 						}
 						likes

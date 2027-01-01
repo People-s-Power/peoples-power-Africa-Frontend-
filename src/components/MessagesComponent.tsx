@@ -34,6 +34,7 @@ import MessengerMessageComponent from "./messenger/messenger-messaging-component
 import TwitterDmMessageComponent from "./twitter-dm/twitter-dm-messaging-component"
 import { EmailClient } from "./emailComponent"
 import { useActiveProfile } from "@/hooks/use-active-profile"
+import { operatesOrg } from "@/hooks/useActiveAccount"
 import { HTTP_URI, TOKEN_NAME } from "@/utils/constants"
 import { useWhatsAppConversations, useWhatsAppStatus } from "@/hooks/use-whatsapp"
 import { useTelegramConversations, useTelegramStatus } from "@/hooks/use-telegram"
@@ -264,7 +265,7 @@ const MessagesComponent = ({
 
 	const activeThread = show || draftRecipient
 	const requestedPageId = typeof query.page === "string" ? query.page : Array.isArray(query.page) ? query.page[0] : null
-	const explicitOrgActor = requestedPageId && queriedOrg?._id === requestedPageId ? queriedOrg : null
+	const explicitOrgActor = requestedPageId && queriedOrg?._id === requestedPageId && operatesOrg(user, queriedOrg) ? queriedOrg : null
 	const activeEntitySource = explicitOrgActor || active
 	const activeEntityId = String(activeEntitySource?.id || activeEntitySource?._id || "")
 	const activeEntityType = explicitOrgActor ? "org" : activeEntitySource?._id ? "org" : "user"
@@ -745,7 +746,8 @@ const MessagesComponent = ({
 	useEffect(() => {
 		const queryPage = typeof query.page === "string" ? query.page : Array.isArray(query.page) ? query.page[0] : null
 		const foundOrg =
-			(queriedOrg && queryPage && queriedOrg?._id === queryPage ? queriedOrg : null) ||
+			// Only an organisation the member runs: opening a chat with someone else's must not switch to it.
+			(queriedOrg && queryPage && queriedOrg?._id === queryPage && operatesOrg(user, queriedOrg) ? queriedOrg : null) ||
 			(queryPage && Array.isArray(orgs) ? orgs.find((org) => org._id === queryPage) : null)
 
 		if (foundOrg) {

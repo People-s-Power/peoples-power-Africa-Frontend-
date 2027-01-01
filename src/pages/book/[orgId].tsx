@@ -7,8 +7,7 @@ import FrontLayout from "layout/FrontLayout";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import { format, isBefore, startOfDay } from "date-fns";
-import { toast, ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
+import { toast } from "react-toastify";
 import { SERVER_URL } from "utils/constants";
 import { GET_ORGANIZATION } from "@/workspace/apollo/queries/orgQuery";
 import { print } from "graphql";
@@ -1283,7 +1282,6 @@ const ExternalBookingPage = () => {
                 <title>{orgDisplayName ? `Book | ${orgDisplayName}` : "Book Appointment"}</title>
             </Head>
             <FrontLayout showFooter={false} showHeader={false} msg={false}><>
-                <ToastContainer />
                 <div className="min-h-[100svh] bg-slate-50/60 relative py-4 px-3 sm:py-6">
                     {/* Decorative Blurs */}
                     <div className="absolute inset-0 -z-10 overflow-hidden">

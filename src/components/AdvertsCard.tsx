@@ -1,16 +1,11 @@
 import React, { useState } from "react"
 import { Dropdown } from "rsuite"
 import ReactTimeAgo from "react-time-ago"
-import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Interaction from "./Interaction"
+import FollowLink from "./FollowLink"
 import HideComp from "./HideComp"
-import { SERVER_URL } from "utils/constants"
-import { FOLLOW } from "apollo/queries/generalQuery"
-import { print } from "graphql"
 import Link from "next/link"
 import UnHideComp from "./UnHideComp"
 import ImageCarousel from "./ImageCarousel"
@@ -22,38 +17,11 @@ interface IProps {
 
 const AdvertsComp = ({ advert, timeLine }: IProps): JSX.Element => {
 	const author = useRecoilValue(UserAtom)
-	const [following, setFollowing] = useState(false)
 	const [more, setMore] = useState(advert.message.length > 250 ? true : false)
 	const [show, setShow] = useState(false)
 
 	const toggle = val => {
 		setShow(val)
-	}
-
-	const follow = async (id) => {
-		try {
-			const { data } = await axios.post(SERVER_URL + "/graphql", {
-				query: print(FOLLOW),
-				variables: {
-					followerId: author.id,
-					followId: id,
-				},
-			})
-			console.log(data)
-			setFollowing(true)
-		} catch (error) {
-			console.log(error)
-		}
-	}
-
-	function searchForValue(id) {
-		let matchingStrings = false;
-		for (const string of author.following) {
-			if (string.includes(id)) {
-				matchingStrings = true
-			}
-		}
-		return matchingStrings;
 	}
 
 	return (
@@ -75,9 +43,7 @@ const AdvertsComp = ({ advert, timeLine }: IProps): JSX.Element => {
 								</div>
 							</div>
 						</Link>
-						{timeLine ? searchForValue(advert.author._id) ? null : <div className="w-[15%] ml-auto text-sm">
-							{following ? <span>Following</span> : <span onClick={() => follow(advert.author._id)} className="cursor-pointer">+ Follow</span>}
-						</div> : <HideComp id={advert._id} toggle={toggle} />}
+						{timeLine ? <FollowLink profileId={advert.author?._id} /> : <HideComp id={advert._id} toggle={toggle} />}
 					</div>
 					{/* </div> */}
 					<div>sponsored</div>
@@ -119,7 +85,6 @@ const AdvertsComp = ({ advert, timeLine }: IProps): JSX.Element => {
 				</Dropdown> */}
 				</div>
 				<Interaction post={advert} />
-				<ToastContainer />
 			</div>
 			}
 			{show && <UnHideComp toggle={toggle} id={advert._id} />}

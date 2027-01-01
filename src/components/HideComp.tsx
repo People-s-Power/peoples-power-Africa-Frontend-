@@ -1,40 +1,31 @@
-import React, { useEffect, useState } from 'react';
-import { SERVER_URL } from "utils/constants"
-import axios from "axios"
-import { HIDE, UNHIDE } from "apollo/queries/generalQuery"
-import { print } from "graphql"
-import { useRecoilValue } from "recoil"
-import { UserAtom } from "atoms/UserAtom"
+import React from "react"
+import { toast } from "react-toastify"
+import { HIDE } from "apollo/queries/generalQuery"
+import { useActingProfile } from "hooks/use-acting-profile"
+import { interactionMessage, LOGIN_MESSAGE, runInteraction } from "utils/interactions"
 
 interface IProps {
   id: string;
-  toggle?: any
+  toggle?: (hidden: boolean) => void
 }
 
-
 const HideComp = ({ id, toggle }: IProps) => {
-  const author = useRecoilValue(UserAtom)
+  const { actor } = useActingProfile()
 
   const hide = async () => {
+    if (!actor) return toast.warn(LOGIN_MESSAGE, { toastId: "interaction-login" })
+    const fallback = "We couldn't hide this. Please try again."
     try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(HIDE),
-        variables: {
-          authorId: author.id,
-          itemId: id
-        },
-      })
-      console.log(data)
-      toggle(true)
+      await runInteraction(HIDE, "hideFor", { authorId: actor.id, itemId: id }, actor, fallback)
+      toggle?.(true)
     } catch (e) {
-      console.log(e.response)
+      toast.error(interactionMessage(e, fallback), { toastId: "interaction-error" })
     }
   }
 
-
   return (
     <div className='w-[10%] my-auto ml-auto'>
-      <img src="/images/close.png" onClick={() => hide()} className="cursor-pointer w-3 h-3 ml-auto my-auto" alt="" />
+      <img src="/images/close.png" onClick={() => hide()} className="cursor-pointer w-3 h-3 ml-auto my-auto" alt="Hide" />
     </div>
   );
 };

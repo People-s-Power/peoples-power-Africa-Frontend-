@@ -12,7 +12,7 @@ import NotificationCard from "components/NotificationCard"
 import notifications from "pages/notifications"
 import FindExpartModal from "./FindExpartModal"
 import CreateEvent from "./CreateEvent"
-import { ToastContainer, toast } from "react-toastify"
+import { toast } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import useActiveAccount from "hooks/useActiveAccount"
 import FieldAssist, { AiNotice } from "components/petition-assistant/FieldAssist"
@@ -360,7 +360,6 @@ const CreatePost = ({
 			{notication && <NotificationCard hide={notication} msg={msg} link={link} close={() => setNotication(!notication)} />}
 			<FindExpartModal author={author} open={openFindExpart} handelClose={() => setOpenFindExpart(false)} orgs={orgs} />
 			<CreateEvent open={openEvent} handelClick={handelEventClick} event={null} orgs={orgs} />
-			<ToastContainer />
 		</>
 	)
 }

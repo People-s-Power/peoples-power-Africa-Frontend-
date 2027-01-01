@@ -2,8 +2,7 @@ import axios from "axios";
 import React, { useState } from "react";
 import { Loader } from "rsuite";
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 
 const ChangePasswordComp = (): JSX.Element => {
 	const [loading, setLoading] = useState(false);
@@ -93,7 +92,6 @@ const ChangePasswordComp = (): JSX.Element => {
 					Cancel
 				</button>
 			</div>
-			<ToastContainer />
 		</form>
 	);
 };

@@ -3,8 +3,7 @@ import { Dropdown } from "rsuite"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import Link from "next/link"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { COMMENT, LIKE } from "@/workspace/apollo/queries/generalQuery"
 import axios from "axios"
 import { SERVER_URL } from "utils/constants"
@@ -136,7 +135,6 @@ const Updates = ({ updates }: { updates: any }): JSX.Element => {
 					</Link>
 				</div>
 				<Interaction post={updates} />
-				<ToastContainer />
 			</div>}
 
 			{show && <UnHideComp toggle={toggle} id={updates._id} />}

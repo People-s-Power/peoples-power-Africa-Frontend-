@@ -4,8 +4,7 @@ import { useRouter } from 'next/router'
 import axios from "axios";
 import { Loader } from "rsuite";
 
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import { toast } from 'react-toastify';
 
 
 const updates = () => {
@@ -41,7 +40,6 @@ const updates = () => {
                     onClick={handleSubmit}>{loading ? <Loader content="Processing" /> : "Send"} </button>
             </div>
         </div>
-        <ToastContainer />
 
     </div>;
 }

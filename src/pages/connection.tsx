@@ -8,6 +8,8 @@ import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import { SERVER_URL } from "utils/constants"
 import { CONNECTIONS, FOLLOW, UNFOLLOW, FOLLOWERS, FOLLOWING } from "apollo/queries/generalQuery"
+import { toast } from "react-toastify"
+import { interactionMessage, runInteraction } from "utils/interactions"
 
 /**
  * My Network: people you may know, your followers and the people you follow,
@@ -72,23 +74,22 @@ const MyNetwork = () => {
 
 	const followingIds = useMemo(() => new Set(following.map((p) => String(p._id))), [following])
 
-	const follow = async (p: Person) => {
-		setFollowing((prev) => (followingIds.has(String(p._id)) ? prev : [p, ...prev]))
-		try {
-			await gql(FOLLOW, { followerId: myId, followId: p._id })
-		} catch (e) {
-			setFollowing((prev) => prev.filter((x) => String(x._id) !== String(p._id)))
-		}
-	}
-	const unfollow = async (p: Person) => {
+	// This page manages the member's own network, whichever account is active.
+	const change = async (p: Person, on: boolean) => {
 		const before = following
-		setFollowing((prev) => prev.filter((x) => String(x._id) !== String(p._id)))
+		setFollowing((prev) => (on ? [p, ...prev.filter((x) => String(x._id) !== String(p._id))] : prev.filter((x) => String(x._id) !== String(p._id))))
+		const fallback = `We couldn't ${on ? "follow" : "unfollow"} ${p.name || "this profile"}. Please try again.`
+		const me = { id: String(myId), type: "user" as const }
 		try {
-			await gql(UNFOLLOW, { followerId: myId, unfollowId: p._id })
+			if (on) await runInteraction(FOLLOW, "follow", { followerId: me.id, followId: p._id }, me, fallback)
+			else await runInteraction(UNFOLLOW, "unfollow", { followerId: me.id, unfollowId: p._id }, me, fallback)
 		} catch (e) {
 			setFollowing(before)
+			toast.error(interactionMessage(e, fallback), { toastId: "interaction-follow" })
 		}
 	}
+	const follow = (p: Person) => change(p, true)
+	const unfollow = (p: Person) => change(p, false)
 
 	// Suggestions: not you, not already followed. Real profiles (photo, description) and
 	// people with more followers first, so the first cards are worth following.

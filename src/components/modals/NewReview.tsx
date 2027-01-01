@@ -4,8 +4,7 @@ import React, { useState } from 'react';
 import { Modal } from "rsuite"
 import { useRouter } from "next/router"
 import { print } from "graphql"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { SERVER_URL } from 'utils/constants';
 import { CREATE_REVIEW } from 'apollo/queries/reviews';
 
@@ -136,7 +135,6 @@ const Reviews = ({ open, handelClick, userId }) => {
                     </div>
                 </Modal.Body>
             </Modal>
-            <ToastContainer />
 
         </div>
     );

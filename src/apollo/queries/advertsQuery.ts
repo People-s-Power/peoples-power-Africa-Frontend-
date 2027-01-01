@@ -97,6 +97,7 @@ export const MY_ADVERTS = gql`
 				type
   	  }
 			likes {
+				_id
 				name
 			}
 			comments{
@@ -115,11 +116,14 @@ export const MY_ADVERTS = gql`
         authorId
         authorImage
         authorEmail
+        createdAt
+        likes
         date
         }
         likes
         createdAt
       }
+			shares
 			__typename
 			author {
 				_id
@@ -144,12 +148,14 @@ export const ADVERT = gql`
 			action
 			image
 			likes {
+				_id
 				name
 			}
 			asset{
 				url
 				type
   	  }
+			shares
 			__typename
 			author {
 				_id
@@ -171,6 +177,7 @@ export const ADVERT = gql`
         authorId
         authorImage
         authorEmail
+        likes
         createdAt
         }
         likes

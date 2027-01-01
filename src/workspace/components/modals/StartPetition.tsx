@@ -1,8 +1,7 @@
 /* eslint-disable react/react-in-jsx-scope */
 import { useState, useRef, useEffect } from "react"
 import axios from "axios"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { useRouter } from "next/router"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
@@ -354,7 +353,6 @@ const StartPetition = ({
 				</DialogContent>
 			</Dialog>
 
-			<ToastContainer />
 		</>
 	)
 }

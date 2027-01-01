@@ -9,8 +9,7 @@ import { GET_ORGANIZATIONS, GET_ORGANIZATION } from "@/workspace/apollo/queries/
 import { useQuery } from "@apollo/client"
 import { apollo } from "apollo"
 import { IOrg } from "types/Applicant.types"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
 import AddUpdates from "@/workspace/components/modals/AddUpdates"
@@ -191,8 +190,7 @@ const PetitionComp = ({ petition, timeLine }: IProps): JSX.Element => {
 				<AddUpdates open={openUpdates} handelClick={handelUpdates} petition={petition} update={null} />
 				<StartPetition open={openPetition} handelClick={handelPetition} data={petition} orgs={null} />
 				<CreateVictories open={openVictory} handelClick={handelVictory} victory={petition} />
-				<ToastContainer />
-				<ShareModal open={open} handelClick={() => setOpen(!open)} single={petition} orgs={orgs} />
+				<ShareModal open={open} handelClick={() => setOpen(!open)} single={petition} />
 			</div >}
 			{show && <UnHideComp toggle={toggle} id={petition._id} />}
 		</div>

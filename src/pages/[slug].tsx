@@ -1,5 +1,4 @@
 import React, { useState, useEffect, Fragment } from 'react';
-import { useRouter } from 'next/router';
 import FrontLayout from 'layout/FrontLayout';
 import AdvertsComp from 'components/AdvertsCard';
 import EventsCard from 'components/EventsCard';
@@ -8,269 +7,136 @@ import VictoryCard from 'components/VictoryCard';
 import CampComp from 'components/CampComp';
 import Updates from 'components/updates';
 import axios from 'axios';
-import { SERVER_URL } from 'utils/constants';
+import { BASEURL, SERVER_URL } from 'utils/constants';
 import { ADVERT } from 'apollo/queries/advertsQuery';
 import { VICTORY } from 'apollo/queries/victories';
 import { GET_POST } from 'apollo/queries/postQuery';
 import { EVENT } from 'apollo/queries/eventQuery';
 import { print } from "graphql"
 import { UPDATES } from 'apollo/queries/generalQuery';
-import { SINGLE_PETITION, SINGLE_PETITION_ID } from 'apollo/queries/petitionQuery';
-import { GetServerSideProps, InferGetServerSidePropsType } from 'next';
-import { ICampaign } from 'types/Applicant.types';
+import { SINGLE_PETITION_ID } from 'apollo/queries/petitionQuery';
+import { GetServerSideProps } from 'next';
 import Head from "next/head"
 
-
-export const getServerSideProps: GetServerSideProps<{ repo: ICampaign }> = async (ctx) => {
-  const slug = ctx?.query?.slug
-  const page = ctx?.query?.page
-
-  if (slug === "Advert") {
-    const { data } = await axios.post(SERVER_URL + "/graphql", {
-      query: print(ADVERT),
-      variables: {
-        advertId: page,
-      },
-    })
-    return {
-      props: {
-        repo: data.data.advert
-      },
-    }
-  } else if (slug === "Victory") {
-    const { data } = await axios.post(SERVER_URL + "/graphql", {
-      query: print(VICTORY),
-      variables: {
-        id: page,
-      },
-    })
-    return {
-      props: {
-        repo: data.data.victory
-      },
-    }
-  } else if (slug === "Post") {
-    const { data } = await axios.post(SERVER_URL + "/graphql", {
-      query: print(GET_POST),
-      variables: {
-        id: page,
-      },
-    })
-    return {
-      props: {
-        repo: data.data.getPost
-      },
-    }
-  }
-  else if (slug === "Event") {
-    const { data } = await axios.post(SERVER_URL + "/graphql", {
-      query: print(EVENT),
-      variables: {
-        eventId: page,
-      },
-    })
-    console.log(data)
-    return {
-      props: {
-        repo: data.data.event
-      },
-    }
-  }
-  else if (slug === "Update") {
-    const { data } = await axios.post(SERVER_URL + "/graphql", {
-      query: print(UPDATES),
-      variables: {
-        id: page,
-      },
-    })
-    return {
-      props: {
-        repo: data.data.getUpdate
-      },
-    }
-  }
-  // Unknown or client-only slugs ("Petition" is fetched client-side below).
-  // Previously this fell through and returned undefined, which made Next throw a
-  // 500 for any unmatched top-level path (e.g. /robots.txt when no static file existed).
-  if (slug === "Petition") {
-    return { props: { repo: null } }
-  }
-  return { notFound: true }
+/** The pages a shared link can open: /Post?page=<id>, /Event?page=<id> and so on. */
+const KINDS = {
+  Advert: { query: ADVERT, variable: "advertId", field: "advert" },
+  Event: { query: EVENT, variable: "eventId", field: "event" },
+  Petition: { query: SINGLE_PETITION_ID, variable: "id", field: "getPetitionByID" },
+  Post: { query: GET_POST, variable: "id", field: "getPost" },
+  Update: { query: UPDATES, variable: "id", field: "getUpdate" },
+  Victory: { query: VICTORY, variable: "id", field: "victory" },
 }
 
-const Single = ({ repo, }: InferGetServerSidePropsType<typeof getServerSideProps>) => {
-  const router = useRouter();
+type Kind = keyof typeof KINDS
+
+// "Cannot read properties of null" is how older servers answer an unknown event or advert.
+const MISSING = /not found|cannot read propert|cast to objectid/i
+
+/** The item, or null when it does not exist. Throws when the API can't answer. */
+const loadItem = async (kind: Kind, id: string) => {
+  const { query, variable, field } = KINDS[kind]
+  const { data } = await axios.post(SERVER_URL + "/graphql", { query: print(query), variables: { [variable]: id } })
+  const item = data?.data?.[field]
+  if (item) return item
+  const message = data?.errors?.[0]?.message
+  if (message && !MISSING.test(message)) throw new Error(message)
+  return null
+}
+
+interface IProps {
+  kind: Kind;
+  id: string;
+  /** Null when the API could not be reached: the page then loads the item in the browser. */
+  repo: any;
+}
+
+export const getServerSideProps: GetServerSideProps<IProps> = async (ctx) => {
+  const kind = String(ctx.params?.slug || "") as Kind
+  const id = String(ctx.query?.page || "")
+  if (!Object.prototype.hasOwnProperty.call(KINDS, kind) || !/^[a-f0-9]{24}$/i.test(id)) return { notFound: true }
+
+  try {
+    const repo = await loadItem(kind, id)
+    return repo ? { props: { kind, id, repo } } : { notFound: true }
+  } catch (error: any) {
+    console.log(`${kind} ${id}: ${error?.message}`)
+    return { props: { kind, id, repo: null } }
+  }
+}
+
+const Single = ({ kind, id, repo }: IProps) => {
+  // Cards are drawn in the browser only: their dates and menus depend on it.
   const [single, setData] = useState<any>(null)
-  // console.log(repo);
+  const [message, setMessage] = useState("")
 
-
-  const fetchAdvert = async () => {
+  const load = async () => {
+    setMessage("")
     try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(ADVERT),
-        variables: {
-          advertId: router.query.page,
-        },
-      })
-      // console.log(data)
-      setData(data.data.advert)
+      const item = await loadItem(kind, id)
+      setData(item)
+      if (!item) setMessage("This item is no longer available.")
     } catch (e) {
-      console.log(e.response)
-    }
-  }
-
-  const fetchVictory = async () => {
-    try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(VICTORY),
-        variables: {
-          id: router.query.page,
-        },
-      })
-      // console.log(data)
-      setData(data.data.victory)
-    } catch (e) {
-      console.log(e.response)
-    }
-  }
-  const fetchPost = async () => {
-    try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(GET_POST),
-        variables: {
-          id: router.query.page,
-        },
-      })
-      // console.log(data)
-      setData(data.data.getPost)
-    } catch (e) {
-      console.log(e.response)
-    }
-  }
-
-  const fetchEvent = async () => {
-    try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(EVENT),
-        variables: {
-          eventId: router.query.page,
-        },
-      })
-      console.log(data)
-      setData(data.data.event)
-    } catch (e) {
-      console.log(e.response)
-    }
-  }
-  const fetchUpdate = async () => {
-    try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(UPDATES),
-        variables: {
-          id: router.query.page,
-        },
-      })
-      // console.log(data)
-      setData(data.data.getUpdate)
-    } catch (e) {
-      console.log(e.response)
-    }
-  }
-
-  const petition = async () => {
-    try {
-      const { data } = await axios.post(SERVER_URL + "/graphql", {
-        query: print(SINGLE_PETITION_ID),
-        variables: {
-          id: router.query.page,
-        },
-      })
-      // console.log(data)
-      setData(data.data.getPetitionByID)
-    } catch (e) {
-      console.log(e.response)
+      setMessage("We couldn't load this. Please check your connection.")
     }
   }
 
   useEffect(() => {
-    // console.log(router.query)
-    if (router.query.slug === "Advert") {
-      fetchAdvert()
-    } else if (router.query.slug === "Victory") {
-      fetchVictory()
-    } else if (router.query.slug === "Post") {
-      fetchPost()
+    if (repo) {
+      setMessage("")
+      setData(repo)
+    } else {
+      setData(null)
+      load()
     }
-    else if (router.query.slug === "Event") {
-      fetchEvent()
-    }
-    else if (router.query.slug === "Update") {
-      fetchUpdate()
-    }
-    else if (router.query.slug === "Petition") {
-      petition()
-    }
-  })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, id, repo])
+
+  const title = `${kind} || ${String(repo?.title || repo?.name || repo?.caption || repo?.body || "").slice(0, 120)}`
+  const description = String(repo?.body || repo?.description || repo?.message || "").slice(0, 300)
+  const image = repo?.asset?.[0]?.url
 
   return (
     <Fragment>
       <Head>
         {repo ? (
           <>
-            <title key="title">{`${repo.__typename} || ${repo.title || repo.body || repo.caption || repo.name || ""}`}</title>
+            <title key="title">{title}</title>
             <meta key="og:type" property="og:type" content="website" />
-            <meta key="og:title" property="og:title" content={repo.__typename + ' || ' + (repo.title || repo.body || repo.caption || repo.name || "")} />
-            <meta key="og:description" property="og:description" content={repo.body} />
-            {repo.asset?.[0]?.url ? <meta key="og:image" property="og:image" content={repo.asset[0].url} /> : null}
-            <meta key="og:url" property="og:url" content={`https://peoplespower.live/${repo.__typename}?page=${repo._id}`} />
-            <meta key="twitter:title" name="twitter:title" content={repo.__typename + ' || ' + (repo.title || repo.body || repo.caption || repo.name || "")} />
-            <meta key="twitter:description" name="twitter:description" content={repo.body} />
-            {repo.asset?.[0]?.url ? <meta key="twitter:image" name="twitter:image" content={repo.asset[0].url} /> : null}
+            <meta key="og:title" property="og:title" content={title} />
+            <meta key="og:description" property="og:description" content={description} />
+            {image ? <meta key="og:image" property="og:image" content={image} /> : null}
+            <meta key="og:url" property="og:url" content={`${BASEURL}/${kind}?page=${id}`} />
+            <meta key="twitter:title" name="twitter:title" content={title} />
+            <meta key="twitter:description" name="twitter:description" content={description} />
+            {image ? <meta key="twitter:image" name="twitter:image" content={image} /> : null}
           </>
         ) : null}
       </Head>
       <FrontLayout showFooter={false}>
         <div className='lg:w-1/2 sm:p-6 mx-auto'>
-          {(() => {
-            switch (router.query.slug) {
+          {message ? (
+            <div className="p-10 text-center text-sm text-gray-600">
+              <p>{message}</p>
+              <button onClick={load} className="mt-4 rounded-full bg-warning px-6 py-2 text-white">Try again</button>
+            </div>
+          ) : null}
+          {single ? (() => {
+            switch (kind) {
               case "Advert":
-                return (
-                  <div>
-                    {single !== null ? <AdvertsComp advert={single} /> : null}
-                  </div>
-                )
+                return <AdvertsComp key={id} advert={single} />
               case "Event":
-                return (
-                  <div>
-                    {single !== null ? <EventsCard event={single} /> : null}
-                  </div>
-                )
+                return <EventsCard key={id} event={single} />
               case "Petition":
-                return (
-                  <div>
-                    {single !== null ? <PetitionComp petition={single} /> : null}
-                  </div>
-                )
+                return <PetitionComp key={id} petition={single} />
               case "Victory":
-                return (
-                  <div>
-                    {single !== null ? <VictoryCard post={single} /> : null}
-                  </div>
-                )
+                return <VictoryCard key={id} post={single} />
               case "Post":
-                return (
-                  <div>
-                    {single && <CampComp post={single} />}
-                  </div>
-                )
+                return <CampComp key={id} post={single} />
               case "Update":
-                return (
-                  <div>
-                    {single && <Updates updates={single} />}
-                  </div>
-                )
+                return <Updates key={id} updates={single} />
             }
-          })()}
+          })() : null}
         </div>
       </FrontLayout>
     </Fragment>

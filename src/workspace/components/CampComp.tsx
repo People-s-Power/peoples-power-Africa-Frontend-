@@ -2,8 +2,6 @@ import React, { useState, useEffect, useCallback } from "react"
 import ReactTimeAgo from "react-time-ago"
 import { useRecoilValue } from "recoil"
 import { UserAtom } from "atoms/UserAtom"
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
 import Interaction from "@/workspace/components/Interaction"
 import HideComp from "@/components/HideComp"
 import { SERVER_URL } from "utils/constants"
@@ -166,7 +164,6 @@ const CampComp: React.FC<IProps> = ({ post, open, openPetition, timeLine, onHash
 						) : null}
 					</div>
 					<Interaction post={post} />
-					<ToastContainer />
 				</div>
 			}
 			{show && <UnHideComp toggle={toggle} id={post._id} />}

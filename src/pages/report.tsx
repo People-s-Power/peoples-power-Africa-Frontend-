@@ -5,8 +5,7 @@ import Link from "next/link"
 import { UserAtom } from "atoms/UserAtom"
 import { useRecoilValue } from "recoil"
 
-import { ToastContainer, toast } from "react-toastify"
-import "react-toastify/dist/ReactToastify.css"
+import { toast } from "react-toastify"
 
 export enum ReportEnum {
 	Deceptive = "Deceptive and fraudulent",
@@ -119,7 +118,6 @@ const report = () => {
 					Your report will be reviewed by our admin to access if they are in breach of our userguide, Terms of service and privacy policies.
 				</div>
 			</div>
-			<ToastContainer />
 		</div>
 	)
 }
