@@ -22,6 +22,7 @@ type Connection = {
 	profilePicture?: string;
 	isActive: boolean;
 	lastError?: string;
+	reconnectBy?: string | null;
 };
 type AutoShare = { petitions: boolean; posts: boolean };
 
@@ -39,6 +40,13 @@ const FALLBACK: Platform[] = SHOWN.map((id) => ({ id, name: LOOK[id]?.label || i
 
 // The provider rejected the saved login (expired / revoked): the member must sign in to it again.
 const needsReconnect = (c: Connection) => !!c.lastError && /authori[sz]|reconnect|expired|revoked|token|permission/i.test(c.lastError);
+
+// LinkedIn logins last about 60 days: days left once it is within two weeks, otherwise null.
+const daysLeft = (c?: Connection) => {
+	if (!c?.reconnectBy) return null;
+	const days = Math.ceil((new Date(c.reconnectBy).getTime() - Date.now()) / 86400000);
+	return days <= 14 ? days : null;
+};
 
 const errText = (e: any, d: string) => e?.response?.data?.message || e?.response?.data?.error || d;
 
@@ -214,9 +222,13 @@ const SocialConnect = ({ orgId, orgName }: { orgId?: string; orgName?: string } 
 					{platforms.map((p) => {
 						const look = LOOK[p.id] || { icon: "fas fa-globe", color: "#00401c" };
 						const name = look.label || p.name;
-						const conn = connections.find((c) => c.platform === p.id);
+						// One row per connected page, so each can be paused or disconnected on its own.
+						const mine = connections.filter((c) => c.platform === p.id);
+						return (mine.length ? mine : [undefined]).map((conn) => {
+						const left = daysLeft(conn);
+						const expired = !!conn && (needsReconnect(conn) || (left !== null && left <= 0));
 						return (
-							<li key={p.id} className="plat">
+							<li key={conn?.id || p.id} className="plat">
 								<span className="plat-ico" style={{ background: look.color }}>
 									{look.icon ? <i className={look.icon}></i> : <b className="glyph">{(look as any).glyph}</b>}
 								</span>
@@ -230,12 +242,18 @@ const SocialConnect = ({ orgId, orgName }: { orgId?: string; orgName?: string } 
 									) : (
 										<small>{p.requiresImage ? "Shares posts that have a photo" : "Not connected"}</small>
 									)}
-									{conn?.lastError && <small className="err">{needsReconnect(conn) ? "Sign-in expired. Tap Reconnect." : `Last post failed: ${conn.lastError}`}</small>}
+									{expired ? (
+										<small className="err">Sign-in expired. Tap Reconnect.</small>
+									) : conn?.lastError ? (
+										<small className="err">{`Last post failed: ${conn.lastError}`}</small>
+									) : left !== null ? (
+										<small className="err">{`Sign-in ends in ${left} day${left === 1 ? "" : "s"}. Tap Reconnect to keep sharing.`}</small>
+									) : null}
 								</span>
 								<span className="plat-actions">
 									{conn ? (
 										<>
-											{needsReconnect(conn) ? (
+											{expired || left !== null ? (
 												<button className="btn-pp" disabled={!!busy || loading} onClick={() => connect(p.id)}>
 													{busy === p.id ? "Opening…" : "Reconnect"}
 												</button>
@@ -256,6 +274,7 @@ const SocialConnect = ({ orgId, orgName }: { orgId?: string; orgName?: string } 
 								</span>
 							</li>
 						);
+						});
 					})}
 				</ul>
 			</section>

@@ -26,9 +26,9 @@ const ImageCarousel = ({ image }: { image: any }) => {
           {
             image?.slice(0, 3).map((image, index) =>
               !image ? null : image.type === 'image' ?
-                // Phones: one picture is a 4:3 frame, two or more share a square-ish row; desktop keeps h-80.
-                <MotionImage key={index} onClick={() => openImageViewer(index)} frameClassName="w-full rounded-md" className={`w-full cursor-pointer h-80 rounded-md object-cover sm:h-auto ${multi ? 'sm:aspect-[4/5]' : 'sm:aspect-[4/3]'}`} src={image.url} alt="" loading="lazy" decoding="async" />
-                : image.type === 'video' ? <video key={index} onClick={() => openImageViewer(index)} autoPlay controls muted loop playsInline className={`w-full h-80 object-cover rounded-md sm:h-auto ${multi ? 'sm:aspect-[4/5]' : 'sm:aspect-video'}`}>
+                // The whole picture always shows. One picture keeps its own shape (capped height); two or more share a row.
+                <MotionImage key={index} onClick={() => openImageViewer(index)} frameClassName="w-full rounded-md" className={`w-full cursor-pointer rounded-md object-contain bg-[#f1f5f2] ${multi ? 'h-80 sm:h-auto sm:aspect-[4/5]' : 'h-auto max-h-[620px]'}`} src={image.url} alt="" loading="lazy" decoding="async" />
+                : image.type === 'video' ? <video key={index} onClick={() => openImageViewer(index)} autoPlay controls muted loop playsInline className={`w-full object-contain bg-black rounded-md ${multi ? 'h-80 sm:h-auto sm:aspect-[4/5]' : 'h-auto max-h-[620px]'}`}>
                   <source src={image.url} type="video/mp4" />
                 </video> : null
             )
